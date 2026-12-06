@@ -282,7 +282,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-07 00:07", BUILD_NOTE = "\uac00\uaca9 \uc22b\uc790\ub97c \uc7a1\uace0 \ub04c\uc5b4 \uc190\uc808\u00b7\uc775\uc808\u00b7\uc9c0\uc815\uac00 \uc62e\uae30\uae30 \u00b7 \ub208\uae08 \uc606 + \ub85c \uc9c0\uc815\uac00(\uc190\uc808\u00b7\uc775\uc808 \uc785\ub825 \uac00\ub2a5) \u00b7 \ud3ec\uc9c0\uc158 \uc190\uc808\u00b7\uc775\uc808 \uc124\uc815";
+const BUILD = "2026-12-07 03:51", BUILD_NOTE = "\uc694\uc57d \uc0c1\uc790 \ubb38\uad6c\ub97c \uc27d\uac8c: '\uc6b0\uc138' \ub300\uc2e0 \uc2dc\uc7a5\uac00 \ub9e4\uc218\u00b7\ub9e4\ub3c4\uac00 \ub354 \ub9ce\uc74c / \uc9c0\uc815\uac00\uac00 \ubc1b\uc544\ub0c4(\uc9c0\uc9c0\u00b7\uc800\ud56d)";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -745,10 +745,11 @@ function calc(B, nC, P, X, tfMs) {
     const net = cvd[last] - cvd[last - P.sumLen]; let gross = 0; for (let k = 0; k < P.sumLen; k++) gross += Math.abs(dl[last - k]);
     const pct = gross > 0 ? Math.abs(net) / gross * 100 : 0, pc = c[last] - c[last - P.sumLen];
     const dP = Math.abs(pc) < atr[last] ? 0 : pc > 0 ? 1 : -1, dC = pct < 15 ? 0 : net > 0 ? 1 : -1;
-    const s1 = "최근 " + P.sumLen + "봉 줄다리기: " + (dC > 0 ? "사는 쪽 우세" : dC < 0 ? "파는 쪽 우세" : "팽팽") + " (강도 " + pct.toFixed(0) + "%)";
-    const st = dP > 0 && dC > 0 ? "가격↑ CVD↑ 같이 오름 → 건강한 상승" : dP < 0 && dC < 0 ? "가격↓ CVD↓ 같이 내림 → 건강한 하락" :
-               dP > 0 ? "가격↑인데 사는 힘 약함 → 하락 주의" : dP < 0 ? "가격↓인데 파는 힘 약함 → 반등 주의" :
-               dC > 0 ? "가격 제자리 + 사는 쪽 우세 → 위에서 받아내는 중(흡수)" : dC < 0 ? "가격 제자리 + 파는 쪽 우세 → 아래에서 받아내는 중(흡수)" : "가격·CVD 모두 제자리 → 관망";
+    // '우세'는 누가 이겼냐가 아니라 누가 시장가로 먼저 들이밀었냐(공격). 받아내는 쪽은 지정가(수비)
+    const s1 = "최근 " + P.sumLen + "봉 시장가 체결: " + (dC > 0 ? "매수가 더 많음" : dC < 0 ? "매도가 더 많음" : "비슷함") + " (차이 " + pct.toFixed(0) + "%)";
+    const st = dP > 0 && dC > 0 ? "가격↑ + 시장가 매수 많음 → 건강한 상승" : dP < 0 && dC < 0 ? "가격↓ + 시장가 매도 많음 → 건강한 하락" :
+               dP > 0 ? "가격↑인데 시장가 매수 약함 → 하락 주의" : dP < 0 ? "가격↓인데 시장가 매도 약함 → 반등 주의" :
+               dC > 0 ? "시장가로 사는데 안 오름 → 위 지정가 매도가 받아냄 (흡수·저항)" : dC < 0 ? "시장가로 파는데 안 빠짐 → 아래 지정가 매수가 받아냄 (흡수·지지)" : "가격·체결 모두 제자리 → 관망";
     const sc = dP > 0 && dC > 0 ? PC.green : dP < 0 && dC < 0 ? PC.red : dP > 0 ? PC.red : dP < 0 ? PC.green : PC.gray;
     const T = smT[last], s0 = smName + ": " + (T > 0 ? "상승 ↑" : T < 0 ? "하락 ↓" : "판단 전") +
       (nan(smF[last]) ? "" : " · " + fmt(smF[last]) + (T > 0 ? " 아래 마감 시 하락 전환" : " 위 마감 시 상승 전환")) +
