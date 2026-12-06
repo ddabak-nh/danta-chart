@@ -278,7 +278,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-06 22:29", BUILD_NOTE = "\uc0c8 \ubc84\uc804 \uc54c\ub9bc\u00b7\uc5c5\ub370\uc774\ud2b8 \ubc84\ud2bc \ucd94\uac00 \u00b7 \uc120 \uc774\ub984\ud45c \uc67c\ucabd \u00b7 \uc704 \uc815\ubcf4 \uc0c1\uc790 EMA25 \ud55c \uc904";
+const BUILD = "2026-12-06 22:52", BUILD_NOTE = "\uac00\uaca9 \ub208\uae08 \uc67c\ucabd\uc73c\ub85c \u00b7 \uc120 \uc774\ub984\ud45c\ub294 \uc624\ub978\ucabd \ub05d(\uc7a1\uace0 \ub04c\uae30) \u00b7 + \ub294 \uc67c\ucabd \ub208\uae08 \uc606";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -782,7 +782,7 @@ const DEF = {
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
   showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
-  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
+  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7,
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
@@ -1199,13 +1199,17 @@ const MOB = matchMedia("(max-width: 900px)").matches;
 const chart = LW.createChart($("chart"), {
   autoSize:true, layout:{ background:{ type:"solid", color:"#ffffff" }, textColor:"#131722", fontSize:11, panes:{ separatorColor:"#e0e3eb", enableResize:true } },
   grid:{ vertLines:{ color:"#f0f3fa" }, horzLines:{ color:"#f0f3fa" } },
-  rightPriceScale:{ borderColor:"#e0e3eb" }, timeScale:{ borderColor:"#e0e3eb", rightOffset:MOB ? 14 : 30, barSpacing:MOB ? 6 : 7, timeVisible:true, secondsVisible:false },
+  rightPriceScale:{ borderColor:"#e0e3eb", visible:!P.axisL }, leftPriceScale:{ borderColor:"#e0e3eb", visible:!!P.axisL }, timeScale:{ borderColor:"#e0e3eb", rightOffset:MOB ? 14 : 30, barSpacing:MOB ? 6 : 7, timeVisible:true, secondsVisible:false },
   crosshair:{ mode:0 }, localization:{ priceFormatter:p => fmtP(p) }
 });
-const sC = chart.addSeries(LW.CandlestickSeries, { upColor:"#26a69a", downColor:"#ef5350", borderVisible:false, wickUpColor:"#26a69a", wickDownColor:"#ef5350", priceLineVisible:true });
-const sE = chart.addSeries(LW.LineSeries, { color:col(PC.orange, 25), lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, title:"" });
+// 가격 눈금 위치 (기본 왼쪽 — 오른쪽 최근 봉·신호가 가려지지 않게). 📊 메뉴에서 바꾸면 다시 불러옴
+const PSIDE = () => P.axisL ? "left" : "right";
+const axW = () => { try { return chart.priceScale(PSIDE()).width(); } catch (e) { return 0; } };
+const paneX0 = () => P.axisL ? axW() : 0;                               // 차트 상자 왼쪽에서 그림 영역이 시작하는 x
+const sC = chart.addSeries(LW.CandlestickSeries, { priceScaleId:PSIDE(), upColor:"#26a69a", downColor:"#ef5350", borderVisible:false, wickUpColor:"#26a69a", wickDownColor:"#ef5350", priceLineVisible:true });
+const sE = chart.addSeries(LW.LineSeries, { priceScaleId:PSIDE(), color:col(PC.orange, 25), lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, title:"" });
 // 이격 기준선: EMA25 × (1 ± 기준%)
-const bandOpt = c => ({ color:c, lineWidth:1, lineStyle:2, priceLineVisible:false, lastValueVisible:true, crosshairMarkerVisible:false });
+const bandOpt = c => ({ priceScaleId:PSIDE(), color:c, lineWidth:1, lineStyle:2, priceLineVisible:false, lastValueVisible:true, crosshairMarkerVisible:false });
 const sBu = chart.addSeries(LW.LineSeries, bandOpt("rgba(156,39,176,0.75)")), sBd = chart.addSeries(LW.LineSeries, bandOpt("rgba(41,98,255,0.75)"));
 const DEVC = { lo:"#2962FF", hi:"#9C27B0" };        // 기준 넘은 캔들 색: 아래로 넘음 파랑, 위로 넘음 보라
 // 아래 보조지표 창 (RSI · 델타/CVD): 끄면 창 자체를 없애고, 켜면 다시 만듦
@@ -1298,8 +1302,9 @@ function ltagDraw(cx, size) { LTAG.rects = [];
   if (!it.length) return; const h = 18; cx.font = "600 11px sans-serif"; cx.textBaseline = "middle"; let last = -1e9;
   it.forEach(x => { x.yc = Math.max(x.y, last + h + 1); last = x.yc; });                     // 겹치면 아래로 밀기
   const over = last + h / 2 - size.height; if (over > 0) it.forEach(x => { x.yc -= over; });   // 아래로 넘치면 전체를 조금 올림
-  it.forEach(x => { const w = Math.ceil(cx.measureText(x.text).width) + 12, bx = 4, by = Math.round(x.yc - h / 2);
-    if (Math.abs(x.yc - x.y) > 1) { cx.strokeStyle = x.color; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(bx + w, x.yc); cx.lineTo(bx + w + 8, x.y); cx.stroke(); }
+  const R = !!P.axisL;                                                   // 눈금이 왼쪽이면 이름표는 오른쪽 끝 (+ 는 왼쪽 눈금 옆)
+  it.forEach(x => { const w = Math.ceil(cx.measureText(x.text).width) + 12, bx = R ? size.width - w - 4 : 4, by = Math.round(x.yc - h / 2);
+    if (Math.abs(x.yc - x.y) > 1) { cx.strokeStyle = x.color; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(R ? bx : bx + w, x.yc); cx.lineTo(R ? bx - 8 : bx + w + 8, x.y); cx.stroke(); }
     cx.fillStyle = x.color; cx.beginPath(); if (cx.roundRect) cx.roundRect(bx, by, w, h, 3); else cx.rect(bx, by, w, h); cx.fill();
     cx.fillStyle = "#fff"; cx.fillText(x.text, bx + 6, by + h / 2 + 0.5);
     LTAG.rects.push({ x0:bx, y0:by, x1:bx + w, y1:by + h, meta:x.meta }); }); }
@@ -1310,9 +1315,9 @@ const paneLayer = new Layer(() => G.R ? { segs:G.R.paneSegs } : null);
 function buildPanes() {
   for (const s of [sR, sD, sV]) if (s) chart.removeSeries(s);          // 빈 창은 같이 없어짐
   sR = sD = sV = null; let pi = 1, vis = true; try { vis = !DR.hideInd; } catch (e) {}   // 처음엔 DR 이 아직 없음
-  if (paneOn("paneRsi")) { sR = chart.addSeries(LW.LineSeries, { color:"#7e57c2", lineWidth:1, priceLineVisible:false, visible:vis, priceFormat:{ type:"price", precision:1, minMove:0.1 } }, pi++);
+  if (paneOn("paneRsi")) { sR = chart.addSeries(LW.LineSeries, { priceScaleId:PSIDE(), color:"#7e57c2", lineWidth:1, priceLineVisible:false, visible:vis, priceFormat:{ type:"price", precision:1, minMove:0.1 } }, pi++);
     [70, 50, 30].forEach(v => sR.createPriceLine({ price:v, color:v === 50 ? "#b2b5be" : "#9598a1", lineWidth:1, lineStyle:2, axisLabelVisible:false })); }
-  if (paneOn("paneDelta")) { sD = chart.addSeries(LW.HistogramSeries, { priceLineVisible:false, lastValueVisible:false, visible:vis, priceFormat:{ type:"volume" } }, pi);
+  if (paneOn("paneDelta")) { sD = chart.addSeries(LW.HistogramSeries, { priceScaleId:PSIDE(), priceLineVisible:false, lastValueVisible:false, visible:vis, priceFormat:{ type:"volume" } }, pi);
     sV = chart.addSeries(LW.LineSeries, { color:"#9c7cf4", lineWidth:2, priceScaleId:"cvd", priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, visible:vis }, pi);
     chart.priceScale("cvd", pi).applyOptions({ visible:false, scaleMargins:{ top:0.1, bottom:0.1 } }); sV.attachPrimitive(paneLayer); }
   paneHeights(); }
@@ -1427,14 +1432,14 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 15
 function fitInit() { chart.timeScale().applyOptions({ secondsVisible:TFS[P.tf].ms < 60e3 });
   const n = G.bars.length, w = MOB ? 70 : 160; chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - w), to:n + (MOB ? 12 : 25) }); paneHeights(); }
 // ⟲ 화면 원래대로: 좌우 확대·축소, 가격 눈금 늘림, 아래 창 높이를 처음 모양으로 (Alt+R · 차트 오른쪽 아래 버튼 · 🔍 메뉴)
-function resetView() { fitInit(); chart.panes().forEach((p, i) => { try { chart.priceScale("right", i).applyOptions({ autoScale:true }); } catch (e) {} });
+function resetView() { fitInit(); chart.panes().forEach((p, i) => { try { chart.priceScale(PSIDE(), i).applyOptions({ autoScale:true }); } catch (e) {} });
   try { if (typeof DR !== "undefined") DR.zoomStack = []; } catch (e) {} setTimeout(viewChk, 50); }
 function viewChk() { const b = $("rvBtn"); if (!b) return; const n = G.bars.length, r = chart.timeScale().getVisibleLogicalRange(); let ch = false;
-  try { ch = chart.panes().some((p, i) => chart.priceScale("right", i).options().autoScale === false); } catch (e) {}
+  try { ch = chart.panes().some((p, i) => chart.priceScale(PSIDE(), i).options().autoScale === false); } catch (e) {}
   if (r && n) { const w = MOB ? 82 : 185, span = r.to - r.from; if (r.to < n - 3 || span < w * 0.6 || span > w * 1.6) ch = true; }
   b.style.display = ch ? "flex" : "none"; if (!ch) return;
-  let pw = 56, th = 28; try { pw = chart.priceScale("right").width(); th = chart.timeScale().height(); } catch (e) {}
-  b.style.right = (pw + 6) + "px"; b.style.bottom = (th + 6) + "px"; }
+  let pw = 56, th = 28; try { pw = axW(); th = chart.timeScale().height(); } catch (e) {}
+  b.style.right = (P.axisL ? 6 : pw + 6) + "px"; b.style.bottom = (th + 6) + "px"; }
 $("rvBtn").onclick = resetView;
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(viewChk.t); viewChk.t = setTimeout(viewChk, 150); });
 setInterval(viewChk, 800);
@@ -1946,8 +1951,8 @@ setInterval(() => { if (DR.cursor === "demo" && DR.trail && DR.trail.length) dra
 
 // ---------- 마우스 조작 ----------
 const WRAP = $("wrap"); let consume = false, drag = null;
-function paneXY(e) { const r = $("chart").getBoundingClientRect(), ps = chart.panes(), H = ps.length ? ps[0].getHeight() : r.height, W = r.width - chart.priceScale("right").width();
-  const x = e.clientX - r.left, y = e.clientY - r.top; return { x, y, W, H, inPane:x >= 0 && x <= W && y >= 0 && y <= H }; }
+function paneXY(e) { const r = $("chart").getBoundingClientRect(), ps = chart.panes(), H = ps.length ? ps[0].getHeight() : r.height, W = r.width - axW();
+  const x = e.clientX - r.left - paneX0(), y = e.clientY - r.top; return { x, y, W, H, inPane:x >= 0 && x <= W && y >= 0 && y <= H }; }   // 그림 영역 기준 (눈금이 왼쪽이면 그만큼 뺌)
 const isTool = m => !!TOOLS[m];
 function startCreate(type, pt, raw) { const T = TOOLS[type]; DR.creating = { type, n:T.n, pts:[], o:defO(type), cur:null };
   if (T.screen) DR.creating.screen = true; addCreatePt(pt, raw); }
@@ -2828,7 +2833,7 @@ function lineAt(y, tol, x) {
   if (x != null && typeof LTAG !== "undefined") { const pad = tol > 6 ? 6 : 3, r = LTAG.rects.find(r => r.meta && x >= r.x0 - pad && x <= r.x1 + pad && y >= r.y0 - pad && y <= r.y1 + pad); if (r) return r.meta; }   // 왼쪽 이름표를 잡음
   if (x != null && x < oxSegX() - 10) return null; let best = null; for (const m of OX.lineMeta || []) { const yy = sC.priceToCoordinate(m.price); if (yy == null) continue; const d = Math.abs(yy - y);
   if (d <= tol && (!best || d < best.d)) best = { m, d }; } return best && best.m; }
-function chartXY(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height; const x = e.clientX - r.left, y = e.clientY - r.top;
+function chartXY(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height; const x = e.clientX - r.left - paneX0(), y = e.clientY - r.top;
   return { x, y, ok:x >= 0 && x <= r.width && y >= 0 && y <= H }; }
 WRAP.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !e.target.closest("#chart") || !OX.keys || !OX.lineMeta || !OX.lineMeta.length || DR.mode !== "cursor" || DR.creating) return;
@@ -2972,7 +2977,7 @@ function indRender() {
   const M = $("indMenu"); if (!M.classList.contains("open")) return;
   const row = (k, lab, sub, id) => '<label class="irow"><input type="checkbox" data-ik="' + k + '"' + (P[k] ? " checked" : "") + "><span>" + lab + (sub != null ? "<small" + (id ? ' id="' + id + '"' : "") + ">" + sub + "</small>" : "") + "</span></label>";
   const nd = devFor(P.tf);
-  M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
+  M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
     row("absOn", "흡수 태그 + 작은 알림", absStatus(), "iAbsSt") +
     '<div class="fh">EMA25 · 이격</div><div class="irow ndev">' + TFNAME[P.tf] + '봉 이격 기준 <input id="iDev" type="number" step="' + (nd < 1 ? 0.05 : 0.1) + '" min="0.05" value="' + nd + '"> %<small>봉마다 따로 저장돼요</small></div>' +
     row("showE25", "EMA25 선") + row("devBand", "이격 기준선 (EMA25 ±" + nd + "%)") + row("devCandle", "기준 넘은 캔들 색칠", "종가가 아래로 넘으면 파랑 · 위로 넘으면 보라") + row("devTag", "꼭짓점마다 이격 % 표시", "기준의 절반 넘게 벌어진 저점·고점") + row("showDvT", "현재 캔들 이격 라벨") +
@@ -2985,6 +2990,7 @@ function indRender() {
     '<div class="irow2"><button id="iUpd">🔄 새 버전 확인 <small style="opacity:.7">지금 ' + (typeof BUILD !== "undefined" ? BUILD : "–") + "</small></button></div>" +
     (PWA.bip ? '<div class="irow2"><button id="iInst" class="pri">📲 앱으로 설치 (홈 화면 · 바탕화면)</button></div>' : PWA.standalone() ? "" : '<div class="irow2"><button id="iInstHow">📲 앱으로 설치하는 방법</button></div>');
   M.querySelectorAll("[data-ik]").forEach(el => el.onchange = async () => { const k = el.dataset.ik; P[k] = el.checked; save(); buildForm();
+    if (k === "axisL") { setTimeout(() => location.reload(), 150); return; }
     if (k === "sound") { if (P.sound) { await unlockAudio(); playTone(true); } sndBtn(); indRender(); return; }
     if (k.startsWith("pane")) setPanes(); else if (k === "absOn") { ABS.rebuild(); recompute(true); }
     else if (k === "smcOn" || k === "showDvT") { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(true); }); } else recompute(true); indRender(); });
@@ -3023,8 +3029,13 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 window.addEventListener("keydown", e => { if (e.key === "Escape" && isFs() && !(typeof DR !== "undefined" && (DR.creating || DR.tmp || DR.sel))) exitFs(); });
 $("fsBtn").onclick = () => isFs() ? exitFs() : enterFs();
 // 버튼은 가격 눈금과 시간 눈금이 만나는 오른쪽 아래 빈칸에
-function placeFs() { const b = $("fsBtn"); let w = 0, h = 0; try { w = chart.priceScale("right").width(); h = chart.timeScale().height(); } catch (e) {}
-  if (w > 10 && h > 10) { b.style.width = w + "px"; b.style.height = h + "px"; } }
+function placeFs() { const b = $("fsBtn"); let w = 0, h = 0; try { w = axW(); h = chart.timeScale().height(); } catch (e) {}
+  if (w > 10 && h > 10) { b.style.width = w + "px"; b.style.height = h + "px"; }
+  b.style.left = P.axisL ? "0" : "auto"; b.style.right = P.axisL ? "auto" : "0";            // 눈금이 있는 쪽 아래 모서리
+  // 위 정보 상자·즐겨찾기 막대·요약 상자도 눈금을 피해서
+  const x0 = paneX0(); $("lg").style.left = (x0 + (MOB ? 4 : 8)) + "px"; $("favbar").style.left = (x0 + (MOB ? 4 : 8)) + "px";
+  $("sum").style.right = P.axisL ? "8px" : ""; }
+setInterval(placeFs, 2000);
 afterFs();
 window.addEventListener("resize", () => placeFs());
 
@@ -3309,25 +3320,27 @@ if (OXS.qkOn) qkOpenWin();
 const CO = { px:0, y:0, tap:null };
 if (OXS.clickOrd == null) OXS.clickOrd = true;                          // 처음엔 켜 둠 (마우스를 올릴 때만 보여서 방해 안 됨)
 function coSet(on) { OXS.clickOrd = !!on; oxSave(); coPlusHide(); coClose(); qkRender(); if (typeof indRender === "function") indRender(); }
-function coGeo(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height, aw = chart.priceScale("right").width(), W = r.width - aw;
-  return { r, H, W, aw, x:e.clientX - r.left, y:e.clientY - r.top }; }
+// x 는 차트 상자 기준. 눈금이 왼쪽이면 [0, aw] 가 눈금, + 는 눈금 바로 오른쪽 · 오른쪽이면 [W, 끝] 이 눈금, + 는 바로 왼쪽
+function coGeo(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height, aw = axW(), L = !!P.axisL, W = r.width - aw;
+  const x = e.clientX - r.left, onAxis = L ? x >= 0 && x <= aw : x >= W && x <= r.width, near = L ? x >= 0 && x <= aw + 26 : x >= W - 26 && x <= r.width;
+  return { r, H, W, aw, L, x, y:e.clientY - r.top, onAxis, near, plusX:L ? aw + 4 : W - 22 }; }
 function coPlusHide() { $("coPlus").classList.remove("on"); }
 WRAP.addEventListener("pointermove", e => {
   if (!OXS.clickOrd || e.pointerType === "touch" || LD.drag || DR.mode !== "cursor" || $("coMenu").classList.contains("open")) return;
   if (e.target.closest("#coPlus")) return;                              // + 위에 있으면 그대로
-  const g = coGeo(e); if (g.y < 4 || g.y > g.H - 4 || g.x < g.W - 26 || g.x > g.r.width) { coPlusHide(); return; }
+  const g = coGeo(e); if (g.y < 4 || g.y > g.H - 4 || !g.near) { coPlusHide(); return; }
   const p = sC.coordinateToPrice(g.y); if (p == null || !(p > 0)) { coPlusHide(); return; }
   const ii = OX.inst[qkInst()], tk = ii ? ii.tick : 0.1; CO.px = roundTick(p, tk); CO.y = e.clientY;
-  const B = $("coPlus"); B.style.left = (g.W - 22) + "px"; B.style.top = (g.y - 9) + "px"; B.title = fmtTick(CO.px, tk) + " 에 지정가 주문"; B.classList.add("on"); });
+  const B = $("coPlus"); B.style.left = g.plusX + "px"; B.style.top = (g.y - 9) + "px"; B.title = fmtTick(CO.px, tk) + " 에 지정가 주문"; B.classList.add("on"); });
 WRAP.addEventListener("pointerleave", () => coPlusHide());
 $("coPlus").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); }, true);
-$("coPlus").addEventListener("click", e => { e.stopPropagation(); const r = $("coPlus").getBoundingClientRect(); coPlusHide(); coOpen(CO.px, r.left - 262, r.top + 9); });
+$("coPlus").addEventListener("click", e => { e.stopPropagation(); const r = $("coPlus").getBoundingClientRect(); coPlusHide(); coOpen(CO.px, P.axisL ? r.right + 6 : r.left - 262, r.top + 9); });
 // 휴대폰: 가격 눈금을 톡 (끌면 원래대로 눈금 늘이기·줄이기)
 WRAP.addEventListener("pointerdown", e => { CO.tap = null; if (!OXS.clickOrd || e.pointerType !== "touch" || LD.drag || !e.target.closest("#chart")) return; const g = coGeo(e);
-  if (g.x >= g.W && g.x <= g.r.width && g.y >= 0 && g.y <= g.H) CO.tap = { x:g.x, y:g.y, cx:e.clientX, cy:e.clientY, t:Date.now() }; }, true);
+  if (g.onAxis && g.y >= 0 && g.y <= g.H) CO.tap = { x:g.x, y:g.y, cx:e.clientX, cy:e.clientY, t:Date.now() }; }, true);
 window.addEventListener("pointerup", e => { const d = CO.tap; CO.tap = null; if (!d) return; const g = coGeo(e);
   if (Math.hypot(g.x - d.x, g.y - d.y) > 8 || Date.now() - d.t > 600) return; const p = sC.coordinateToPrice(d.y); if (p == null || !(p > 0)) return;
-  coOpen(p, Math.min(d.cx - 262, window.innerWidth - 262), d.cy); });
+  coOpen(p, P.axisL ? d.cx + 12 : Math.min(d.cx - 262, window.innerWidth - 262), d.cy); });
 document.addEventListener("pointerdown", e => { if ($("coMenu").classList.contains("open") && !e.target.closest("#coMenu, #coPlus")) coClose(); }, true);
 window.addEventListener("keydown", e => { if (e.key === "Escape") coClose(); });
 function coClose() { $("coMenu").classList.remove("open"); }
