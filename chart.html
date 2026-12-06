@@ -123,6 +123,8 @@
   .dsf { display:flex; gap:6px; padding:8px 12px 10px; border-top:1px solid #e0e3eb; }
   @media (max-width:900px) { #dset { top:auto; bottom:0; left:0; right:0; transform:none; width:100%; border-radius:14px 14px 0 0; max-height:80dvh; padding-bottom:env(safe-area-inset-bottom); } .dslv { grid-template-columns:1fr; } .dsl input[type=number] { width:90px; font-size:16px; } }
   #fsBtn { position:absolute; right:0; bottom:0; width:56px; height:28px; z-index:5; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:0; background:rgba(255,255,255,.92); color:#6a6d78; }
+  #rvBtn { position:absolute; z-index:5; display:none; align-items:center; gap:3px; padding:3px 9px; font-size:12px; border:1px solid #d1d4dc; border-radius:14px; background:rgba(255,255,255,.95); color:#131722; box-shadow:0 1px 5px rgba(0,0,0,.15); cursor:pointer; }
+  #rvBtn:hover { background:#f0f3fa; color:#2962FF; }
   #fsBtn:hover { background:#f0f3fa; color:#131722; } body.fs #fsBtn { background:#2962FF; color:#fff; }
   body.fs header, body.fs #tb, body.fs aside, body.fs #favbar { display:none !important; }
   body.fs main { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -211,6 +213,9 @@
     body.msplit aside { border-radius:0; box-shadow:0 -2px 10px rgba(0,0,0,.18); }
     #msplitH { position:relative; height:16px; flex:none; cursor:ns-resize; touch-action:none; background:#f0f3fa; border-bottom:1px solid #e0e3eb; }
     #msplitH::after { content:""; position:absolute; left:50%; top:6px; width:44px; height:4px; margin-left:-22px; border-radius:2px; background:#b2b5be; }
+    /* 차트가 작을 때(주문 창·빠른 주문 열림): 위 정보 상자는 한 줄만, 아래 요약 글자는 숨김 */
+    body.msplit #lg, body.qkdock #lg { max-height:14px; line-height:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:10px; padding:0 4px; background:rgba(255,255,255,.7); }
+    body.msplit #sum, body.qkdock #sum { display:none !important; }
     body.msplit #msplitH { display:block; z-index:7; } body.msplit #ordPanel, body.msplit #panel { top:16px; }
     #toasts { top:auto; bottom:70px; } .toast.sm .tsub { display:none; } #qk { width:220px; } .qb { padding:10px 4px; font-size:15px; } .qgrip { display:none; } #alertBox { top:50px; } #alOk { padding:14px; font-size:16px; } .rng input { width:110px; } #ordPanel { padding-top:6px; } .levr input[type=range]::-webkit-slider-thumb { width:26px; height:26px; } .levt { font-size:12px; } .levt span { padding:2px 5px; } .ofs input, .ofs select { font-size:16px; } .mbox { width:96vw; }
   }
@@ -233,7 +238,7 @@
 </header>
 <main>
   <div id="tb"></div>
-  <div id="wrap"><div id="chart"></div><div id="lg"></div><div id="sum"></div><div id="prop"></div><div id="favbar"></div><div id="dbar"><span id="dbTxt"></span><button id="dbOk">완료</button><button id="dbNo">취소</button></div><button id="fsBtn"></button><button id="coPlus">+</button></div>
+  <div id="wrap"><div id="chart"></div><div id="lg"></div><div id="sum"></div><div id="prop"></div><div id="favbar"></div><div id="dbar"><span id="dbTxt"></span><button id="dbOk">완료</button><button id="dbNo">취소</button></div><button id="fsBtn"></button><button id="rvBtn" title="화면 원래대로 (Alt+R)">⟲ 원래대로</button><button id="coPlus">+</button></div>
   <aside>
     <h2><span>신호 기록</span><span><span id="nEv" style="color:#6a6d78;font-weight:400"></span> <button id="sheetX" class="mob">✕ 닫기</button></span></h2>
     <div id="list"></div>
@@ -1201,7 +1206,9 @@ const sBu = chart.addSeries(LW.LineSeries, bandOpt("rgba(156,39,176,0.75)")), sB
 const DEVC = { lo:"#2962FF", hi:"#9C27B0" };        // 기준 넘은 캔들 색: 아래로 넘음 파랑, 위로 넘음 보라
 // 아래 보조지표 창 (RSI · 델타/CVD): 끄면 창 자체를 없애고, 켜면 다시 만듦
 let sR = null, sD = null, sV = null;
-function paneHeights() { const ps = chart.panes(), f = [MOB ? 0.7 : 0.64]; if (P.paneRsi) f.push(MOB ? 0.12 : 0.14); if (P.paneDelta) f.push(MOB ? 0.18 : 0.22);
+// 휴대폰에서 주문 창·빠른 주문을 열어 차트가 작아지면 아래 보조지표 창(RSI·델타)은 잠깐 숨김
+const paneOn = k => P[k] && !(typeof G !== "undefined" && G.compactPanes);
+function paneHeights() { const ps = chart.panes(), f = [MOB ? 0.7 : 0.64]; if (paneOn("paneRsi")) f.push(MOB ? 0.12 : 0.14); if (paneOn("paneDelta")) f.push(MOB ? 0.18 : 0.22);
   ps.forEach((p, i) => { if (f[i]) p.setStretchFactor(f[i]); }); }
 
 // 그림 층 (상자·선·라벨·배경): 차트 봉 번호(논리 좌표)와 가격으로 그림
@@ -1276,9 +1283,9 @@ const paneLayer = new Layer(() => G.R ? { segs:G.R.paneSegs } : null);
 function buildPanes() {
   for (const s of [sR, sD, sV]) if (s) chart.removeSeries(s);          // 빈 창은 같이 없어짐
   sR = sD = sV = null; let pi = 1, vis = true; try { vis = !DR.hideInd; } catch (e) {}   // 처음엔 DR 이 아직 없음
-  if (P.paneRsi) { sR = chart.addSeries(LW.LineSeries, { color:"#7e57c2", lineWidth:1, priceLineVisible:false, visible:vis, priceFormat:{ type:"price", precision:1, minMove:0.1 } }, pi++);
+  if (paneOn("paneRsi")) { sR = chart.addSeries(LW.LineSeries, { color:"#7e57c2", lineWidth:1, priceLineVisible:false, visible:vis, priceFormat:{ type:"price", precision:1, minMove:0.1 } }, pi++);
     [70, 50, 30].forEach(v => sR.createPriceLine({ price:v, color:v === 50 ? "#b2b5be" : "#9598a1", lineWidth:1, lineStyle:2, axisLabelVisible:false })); }
-  if (P.paneDelta) { sD = chart.addSeries(LW.HistogramSeries, { priceLineVisible:false, lastValueVisible:false, visible:vis, priceFormat:{ type:"volume" } }, pi);
+  if (paneOn("paneDelta")) { sD = chart.addSeries(LW.HistogramSeries, { priceLineVisible:false, lastValueVisible:false, visible:vis, priceFormat:{ type:"volume" } }, pi);
     sV = chart.addSeries(LW.LineSeries, { color:"#9c7cf4", lineWidth:2, priceScaleId:"cvd", priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, visible:vis }, pi);
     chart.priceScale("cvd", pi).applyOptions({ visible:false, scaleMargins:{ top:0.1, bottom:0.1 } }); sV.attachPrimitive(paneLayer); }
   paneHeights(); }
@@ -1369,7 +1376,7 @@ function renderTable() {
   T.style.display = "block";
   T.innerHTML = R.table.map(r => '<div style="background:' + r.bg + '">' + r.text + "</div>").join("");
   const ps = chart.panes();                                             // 델타 창이 있으면 그 창 위쪽, 없으면 큰 차트 아래쪽
-  if (P.paneDelta && ps.length >= 2) T.style.top = (ps.slice(0, ps.length - 1).reduce((s, p) => s + p.getHeight(), 0) + 4) + "px";
+  if (paneOn("paneDelta") && ps.length >= 2) T.style.top = (ps.slice(0, ps.length - 1).reduce((s, p) => s + p.getHeight(), 0) + 4) + "px";
   else T.style.top = Math.max(30, ps[0].getHeight() - T.offsetHeight - 6) + "px";
 }
 // 마우스 올린 봉 정보 (트레이딩뷰 상태줄·데이터 창 대신)
@@ -1389,6 +1396,19 @@ chart.subscribeCrosshairMove(p => { legend(p && p.logical != null ? Math.round(p
 chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 15) loadMore(); });
 function fitInit() { chart.timeScale().applyOptions({ secondsVisible:TFS[P.tf].ms < 60e3 });
   const n = G.bars.length, w = MOB ? 70 : 160; chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - w), to:n + (MOB ? 12 : 25) }); paneHeights(); }
+// ⟲ 화면 원래대로: 좌우 확대·축소, 가격 눈금 늘림, 아래 창 높이를 처음 모양으로 (Alt+R · 차트 오른쪽 아래 버튼 · 🔍 메뉴)
+function resetView() { fitInit(); chart.panes().forEach((p, i) => { try { chart.priceScale("right", i).applyOptions({ autoScale:true }); } catch (e) {} });
+  try { if (typeof DR !== "undefined") DR.zoomStack = []; } catch (e) {} setTimeout(viewChk, 50); }
+function viewChk() { const b = $("rvBtn"); if (!b) return; const n = G.bars.length, r = chart.timeScale().getVisibleLogicalRange(); let ch = false;
+  try { ch = chart.panes().some((p, i) => chart.priceScale("right", i).options().autoScale === false); } catch (e) {}
+  if (r && n) { const w = MOB ? 82 : 185, span = r.to - r.from; if (r.to < n - 3 || span < w * 0.6 || span > w * 1.6) ch = true; }
+  b.style.display = ch ? "flex" : "none"; if (!ch) return;
+  let pw = 56, th = 28; try { pw = chart.priceScale("right").width(); th = chart.timeScale().height(); } catch (e) {}
+  b.style.right = (pw + 6) + "px"; b.style.bottom = (th + 6) + "px"; }
+$("rvBtn").onclick = resetView;
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(viewChk.t); viewChk.t = setTimeout(viewChk, 150); });
+setInterval(viewChk, 800);
+window.addEventListener("keydown", e => { if (e.altKey && (e.code === "KeyR" || e.key === "r" || e.key === "R") && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) { e.preventDefault(); resetView(); } });
 
 // 실시간 갱신: 봉 마감 = 전체 다시 계산, 체결 = 1초마다 가볍게
 function mainTick() {
@@ -2208,7 +2228,7 @@ function openFly(g, b) {
     toolsOf(g).forEach(k => { const T = TOOLS[k], s = T.sub || ({ line:"선", fib:"피보나치", pat:"차트 패턴", fc:"예측", shape:"도형", text:"텍스트·노트" })[g]; if (s !== last) { h += '<div class="fsub">' + s + "</div>"; last = s; } h += row(k, T.nm, DR.mode === k, true); }); }
   else if (g === "icons") { h = '<div class="ftabs">' + [["emoji", "이모지"], ["sticker", "스티커"], ["icon", "아이콘"]].map(([k, nm]) => '<span class="ftab' + ((DR.iconTab || "emoji") === k ? " on" : "") + '" data-tab="' + k + '">' + nm + "</span>").join("") + "</div>" +
       '<div class="fgrid ' + (DR.iconTab || "emoji") + '">' + ICON_SETS[DR.iconTab || "emoji"].map(c => '<span data-ch="' + c + '">' + c + "</span>").join("") + "</div>"; }
-  else if (g === "zoom") h = row("z:in", "확대 (영역을 드래그)", DR.mode === "zoom") + row("z:out", "축소 (이전 화면으로)") + row("z:fit", "최근 봉으로 돌아가기");
+  else if (g === "zoom") h = row("z:in", "확대 (영역을 드래그)", DR.mode === "zoom") + row("z:out", "축소 (이전 화면으로)") + row("z:fit", "화면 원래대로 (Alt+R)");
   else if (g === "magnet") h = row("m:0", "자석 끄기", !DR.magnet) + row("m:1", "약한 자석 (가까우면 시가·고가·저가·종가에 붙음)", DR.magnet === 1) + row("m:2", "강한 자석 (항상 붙음)", DR.magnet === 2);
   else if (g === "hide") h = row("h:draw", (DR.hideDraw ? "✓ " : "") + "그림 숨기기") + row("h:ind", (DR.hideInd ? "✓ " : "") + "지표 숨기기 (신호·선·EMA·RSI·델타)") + row("h:all", "모두 숨기기") + row("h:none", "모두 보이기");
   else if (g === "trash") h = row("t:all", "그림 " + DR.list.length + "개 모두 지우기") + (DR.sel ? row("t:sel", "선택한 그림 지우기") : "") + row("t:undo", "되돌리기 (Ctrl+Z)") + row("t:redo", "다시 실행 (Ctrl+Y)");
@@ -2221,7 +2241,7 @@ function openFly(g, b) {
     if (TOOLS[id]) { pickTool(id); return; }
     const [a, v] = id.split(":"); closeFly();
     if (a === "cur") { if (v === "eraser") { setMode("eraser"); } else { DR.cursor = v; saveCfg(); setMode("cursor"); } }
-    else if (a === "z") { const ts = chart.timeScale(); if (v === "in") setMode("zoom"); else if (v === "out") { const r0 = DR.zoomStack.pop(); if (r0) ts.setVisibleLogicalRange(r0); else { const r1 = ts.getVisibleLogicalRange(); if (r1) { const w = r1.to - r1.from; ts.setVisibleLogicalRange({ from:r1.from - w / 2, to:r1.to + w / 2 }); } } } else fitInit(); }
+    else if (a === "z") { const ts = chart.timeScale(); if (v === "in") setMode("zoom"); else if (v === "out") { const r0 = DR.zoomStack.pop(); if (r0) ts.setVisibleLogicalRange(r0); else { const r1 = ts.getVisibleLogicalRange(); if (r1) { const w = r1.to - r1.from; ts.setVisibleLogicalRange({ from:r1.from - w / 2, to:r1.to + w / 2 }); } } } else resetView(); }
     else if (a === "m") { DR.magnet = +v; saveCfg(); renderTB(); }
     else if (a === "h") { if (v === "draw") DR.hideDraw = !DR.hideDraw; else if (v === "ind") DR.hideInd = !DR.hideInd; else if (v === "all") { DR.hideDraw = DR.hideInd = true; } else { DR.hideDraw = DR.hideInd = false; } applyHide(); renderTB(); }
     else if (a === "t") { if (v === "all") { if (DR.list.length) { snapshot(); DR.list = []; DR.sel = null; saveDrawings(); propBar(); status("그림을 모두 지웠어요 (Ctrl+Z로 되돌리기)"); setTimeout(() => status(""), 4000); } }
@@ -3237,6 +3257,7 @@ function mLayout() {
   const mob = window.innerWidth <= 900, B = document.body, fs = B.classList.contains("fs");
   const sheet = mob && !fs && B.classList.contains("sheet"), dock = mob && !fs && !sheet && qk.classList.contains("open");
   B.classList.toggle("msplit", sheet); B.classList.toggle("qkdock", dock);
+  const cp = sheet || dock; if (typeof G !== "undefined" && !!G.compactPanes !== cp) { G.compactPanes = cp; if (typeof setPanes === "function") setPanes(); }
   const top = main.getBoundingClientRect().top, H = window.innerHeight;
   if (sheet) { const y = Math.round(Math.max(top + 120, Math.min(H - 180, H * ML.r))); as.style.top = y + "px"; main.style.flex = "none"; main.style.height = (y - top) + "px"; }
   else if (dock) { as.style.top = ""; main.style.flex = "none"; main.style.height = Math.max(140, H - qk.offsetHeight - top) + "px"; }
