@@ -2556,10 +2556,33 @@ async function oxBalNow(withFund) {
   OX.bal = balParse(b); if (fd) { const u = fd.find(x => x.ccy === "USDT"); OX.fund = u ? +(u.availBal || u.bal || 0) : 0; } return OX.bal; }
 // 증거금 = Trading 계정 가용 잔고 전부 (수수료·가격 흔들림 몫만 조금 남김)
 //  얼마를 걸지는 OKX에서 Funding ↔ Trading으로 옮겨서 정함
-function autoMg(lev) { if (!OX.bal) return 0; const l = Math.max(1, +lev || 1); return Math.max(0, Math.floor(OX.bal.avail / (1 + l * 0.0015) * 100) / 100); }
+// 교차는 배율이 코인마다 하나 (OKX 앱과 같음): 새 배율로 주문하면 같은 코인 교차 포지션 배율도 같이 바뀜
+//  배율을 올리면 그 포지션에 묶인 증거금(포지션 크기 ÷ 배율)이 줄어서 가용 잔고가 늘어남 → 그만큼 새 주문에 씀
+//  (3배 숏 → 8배로 바꾸고 롱: 숏에 묶였던 증거금 일부가 풀려서 롱을 살 수 있음)
+function levShift(lev, mgn) { const id = P.sym + "-USDT-SWAP", ii = OX.inst[id], out = { freed:0, list:[] }; lev = Math.max(1, +lev || 1);
+  if ((mgn || OXS.mgn) !== "cross") return out;
+  OX.pos.filter(p => p.instId === id && p.mgnMode === "cross" && +p.lever && +p.lever !== lev).forEach(p => {
+    const no = Math.abs(+p.notionalUsd) || Math.abs(+p.pos) * (ii ? ii.ct : 0.01) * (+p.markPx || +p.avgPx), im = +p.imr || no / +p.lever, d = im - no / lev;
+    out.freed += d; out.list.push({ p, from:+p.lever, to:lev, d }); });
+  return out; }
+function levShiftTxt(lev, mgn) { const S = levShift(lev, mgn); if (!S.list.length) return "";
+  return S.list.map(x => { const lg = x.p.posSide === "long" || (x.p.posSide === "net" && +x.p.pos > 0); return (lg ? "롱" : "숏") + " " + Math.abs(+x.p.pos) + "계약(교차) " + x.from + "x → " + x.to + "x"; }).join(", ") +
+    (S.freed >= 0 ? " · 묶인 증거금 약 " + S.freed.toFixed(2) + " USDT 풀림" : " · 증거금 약 " + (-S.freed).toFixed(2) + " USDT 더 묶임"); }
+function autoMg(lev) { if (!OX.bal) return 0; const l = Math.max(1, +lev || 1), av = OX.bal.avail + levShift(l).freed; return Math.max(0, Math.floor(av / (1 + l * 0.0015) * 100) / 100); }
 function autoSz(ii, px, lev) { const mg = autoMg(lev); return px > 0 ? +(Math.floor((mg * lev) / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6) : 0; }
 const mgTxt = () => "Trading 가용 전부";
 const noBalMsg = "Trading 계정에 쓸 수 있는 잔고가 없어요 — OKX 앱에서 자금(Funding) → 거래(Trading)로 옮겨 주세요";
+// 가용 잔고가 0일 때 이유를 상황에 맞게: 이미 들고 있는 포지션에 증거금이 다 들어간 경우가 대부분
+//  양방향 모드에서 숏을 들고 롱을 사면 숏이 닫히지 않고 롱이 따로 생겨서 증거금이 또 필요함 → 먼저 청산
+function noBalWhy(lg) { const id = P.sym + "-USDT-SWAP", ps = OX.pos.filter(p => p.instId === id); if (!ps.length) return noBalMsg;
+  const isL = p => p.posSide === "long" || (p.posSide === "net" && +p.pos > 0), nm = l => l ? "롱" : "숏";
+  const held = ps.map(p => nm(isL(p)) + " " + Math.abs(+p.pos) + "계약 " + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리")).join(", ");
+  let m = "Trading 가용 잔고가 0이에요 — 지금 " + held + " 포지션에 증거금이 다 들어가 있어요.";
+  if (lg != null && ps.some(p => isL(p) !== lg)) m += OX.posMode === "long_short_mode"
+    ? " " + nm(lg) + "으로 바꾸려면 먼저 '" + nm(!lg) + " 청산'을 누르세요 — 양방향 모드라 " + nm(lg) + "을 사도 " + nm(!lg) + "이 닫히지 않고 따로 하나 더 생겨요."
+    : " 먼저 청산 버튼으로 정리하세요.";
+  else m += " 더 넣으려면 OKX에서 자금 → 거래로 옮기세요.";
+  return m; }
 // 보내기 직전: OKX가 알려주는 최대 수량(수수료 포함)을 넘지 않게 줄임
 async function capSz(id, tdMode, lg, lev, px, sz, ii, limit) {
   try { const d = (await priv("GET", "/api/v5/account/max-size?instId=" + id + "&tdMode=" + tdMode + "&leverage=" + lev + (limit ? "&px=" + px : "")))[0];
@@ -2626,7 +2649,7 @@ async function oxCalc() {
   const qty = sz * ii.ct, notional = qty * px, sl = +OXS.sl, tp = +OXS.tp, errs = [];
   if (!(px > 0)) errs.push("가격을 아직 몰라요");
   if (!OX.bal) errs.push("잔고를 아직 못 불러왔어요 — 잠시 뒤 다시 눌러 주세요");
-  else if (!(mg > 0)) errs.push(noBalMsg);
+  else if (!(mg > 0)) errs.push(noBalWhy(lg));
   else if (sz < ii.min) errs.push("수량이 최소(" + ii.min + "계약 = " + (ii.min * ii.ct) + " " + P.sym + ")보다 작아요 — Trading 잔고를 늘리거나 레버리지를 올려 주세요");
   if (lev > OXS.maxLev) errs.push("레버리지 " + lev + "배가 내 안전 한도 " + OXS.maxLev + "배를 넘어요 — 배율을 낮추거나, 주문 버튼 아래 '안전 한도'에서 최대 레버리지를 올려 주세요");
   if (lev > ii.maxLev) errs.push("이 코인 최대 레버리지는 " + ii.maxLev + "배예요");
@@ -2707,7 +2730,7 @@ async function oxSummary() { const el = $("oSum"); if (!el) return; const r = aw
     h.innerHTML = "가격 " + (pp >= 0 ? "+" : "") + pp.toFixed(2) + '% → 증거금 <b class="' + (mgp >= 0 ? "up" : "dn") + '">' + (mgp >= 0 ? "+" : "") + mgp.toFixed(0) + "%</b> · 약 " + (usd >= 0 ? "+" : "") + usd.toFixed(2) + " USDT (수수료 포함)"; };
   hint("oSlH", r.sl, true); hint("oTpH", r.tp, false); levPaint();
   ["sl", "tp"].forEach(q => { const rg = $("oR_" + q); if (rg && document.activeElement !== rg) { rg.value = pcToT(pcOf(q), pcMax(q)); pcPaint(q); } });
-  const mt = $("oMgT"); if (mt) mt.innerHTML = OX.bal ? mgTxt() + " <b>" + r.mg.toFixed(2) + " USDT</b> × " + r.lev + "배" : "잔고 불러오는 중…";
+  const mt = $("oMgT"), lt = levShiftTxt(r.lev); if (mt) mt.innerHTML = OX.bal ? mgTxt() + " <b>" + r.mg.toFixed(2) + " USDT</b> × " + r.lev + "배" + (lt ? '<br><span class="note" style="margin:0">배율 바꾸면 ' + esc(lt) + "</span>" : "") : "잔고 불러오는 중…";
   el.innerHTML = "수량 <b>" + r.sz + "계약</b> = " + +r.qty.toFixed(6) + " " + P.sym + " (명목 " + r.notional.toFixed(1) + " USDT)" +
     (r.loss != null ? '<br>손절 시 약 <b class="dn">-' + (r.loss + r.fee).toFixed(2) + " USDT</b> (증거금의 " + ((r.loss + r.fee) / Math.max(r.mg, 1e-9) * 100).toFixed(0) + "%)" : '<br><span class="dn">손절 없음 — 강제청산까지 갈 수 있어요</span>') +
     (r.gain != null ? '<br>익절 시 약 <b class="up">+' + (r.gain - r.fee).toFixed(2) + " USDT</b>" + (r.loss ? " · 손익비 " + (r.gain / r.loss).toFixed(2) : "") : "") +
@@ -2724,10 +2747,10 @@ async function oxReview() {
   const held = OX.pos.filter(p => p.instId === id).map(p => ((p.posSide === "long" || (p.posSide === "net" && +p.pos > 0)) ? "롱 " : "숏 ") + Math.abs(+p.pos) + "계약 " + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리")).join(", ")
     + (OX.pos.some(p => p.instId === id && p.mgnMode !== OXS.mgn) ? " — 이번 주문은 " + (OXS.mgn === "cross" ? "교차" : "격리") + "라서 다른 방식 포지션과는 합쳐지지 않고 따로 생겨요" : "");
   oxConfirm((real ? "⚠ 실거래 " : "모의투자 ") + (r.lg ? "롱" : "숏") + " 주문" + (tg ? " · " + tg.name + " 태그" : ""),
-    (tg ? '<div class="tgi">' + tg.html + "</div>" : "") + (held ? '<div class="bad">이미 ' + esc(held) + " 보유 중이에요 — 같은 방향이면 늘어나고, 반대면 줄어들어요</div>" : "") +
+    (tg ? '<div class="tgi">' + tg.html + "</div>" : "") + (held ? '<div class="bad">이미 ' + esc(held) + " 보유 중이에요 — " + (OX.posMode === "long_short_mode" ? "같은 방향이면 늘어나고, 반대 방향은 닫히지 않고 따로 생겨요 (양방향 모드)" : "같은 방향이면 늘어나고, 반대면 줄어들어요") + "</div>" : "") +
     "<table>" + [["코인", id], ["방향", r.lg ? "롱 (매수)" : "숏 (매도)"], ["주문", OXS.ordType === "market" ? "시장가 (지금 가격 ≈ " + fmtTick(r.px, r.ii.tick) + ")" : "지정가 " + fmtTick(r.px, r.ii.tick)],
-      ["수량", r.sz + "계약 = " + +r.qty.toFixed(6) + " " + P.sym], ["증거금·레버리지", r.mg.toFixed(2) + " USDT (" + mgTxt() + ") × " + r.lev + "배 (" + (OXS.mgn === "cross" ? "교차" : "격리") + ")"],
-      ["손절", r.sl > 0 ? fmtTick(r.sl, r.ii.tick) + " (약 -" + (r.loss + r.fee).toFixed(2) + " USDT)" : "없음"], ["익절", r.tp > 0 ? fmtTick(r.tp, r.ii.tick) + " (약 +" + (r.gain - r.fee).toFixed(2) + " USDT)" : "없음"]]
+      ["수량", r.sz + "계약 = " + +r.qty.toFixed(6) + " " + P.sym], ["증거금·레버리지", r.mg.toFixed(2) + " USDT (" + mgTxt() + ") × " + r.lev + "배 (" + (OXS.mgn === "cross" ? "교차" : "격리") + ")"]].concat(levShiftTxt(r.lev) ? [["기존 포지션 배율", levShiftTxt(r.lev)]] : []).concat([
+      ["손절", r.sl > 0 ? fmtTick(r.sl, r.ii.tick) + " (약 -" + (r.loss + r.fee).toFixed(2) + " USDT)" : "없음"], ["익절", r.tp > 0 ? fmtTick(r.tp, r.ii.tick) + " (약 +" + (r.gain - r.fee).toFixed(2) + " USDT)" : "없음"]])
       .map(([a, b]) => "<tr><td>" + a + "</td><td><b>" + esc(b) + "</b></td></tr>").join("") + "</table>" + (real ? '<div class="bad">실제 돈으로 주문이 나가요. 내용이 맞는지 한 번 더 확인하세요.</div>' : ""),
     real ? "실거래 주문 보내기" : "모의 주문 보내기", async () => {
       const lsm = OX.posMode === "long_short_mode", posSide = r.lg ? "long" : "short";
@@ -3085,9 +3108,10 @@ async function qkUpdate() {
   $("qk").classList.toggle("real", !OX.demo);
   $("qkPx").textContent = px > 0 ? fmtP(px) : "–";
   const f2 = x => (+x).toLocaleString("en-US", { maximumFractionDigits:2 });
-  let info = !OX.bal ? "잔고 불러오는 중…" : !(mg > 0) ? '<b class="dn">Trading 가용 잔고 0 — OKX에서 자금 → 거래로 옮겨 주세요</b>'
+  let info = !OX.bal ? "잔고 불러오는 중…" : !(mg > 0) ? '<b class="dn">' + (OX.pos.some(p => p.instId === qkInst()) ? "Trading 가용 잔고 0 — 지금 포지션에 증거금이 다 들어가 있어요. 반대로 바꾸려면 먼저 청산하세요" : "Trading 가용 잔고 0 — OKX에서 자금 → 거래로 옮겨 주세요") + "</b>"
     : "증거금 " + mgTxt() + " <b>" + f2(mg) + " USDT</b> × " + lev + "배 (" + (OXS.mgn === "cross" ? "교차" : "격리") + ")";
   if (ii && px > 0 && mg > 0) info += " = <b>" + autoSz(ii, px, lev) + "계약</b>";
+  const lt = levShiftTxt(lev); if (lt) info = '<span class="qwarn" style="display:block;margin:0 0 3px">⚙ 이 배율로 주문하면 ' + esc(lt) + " (교차는 코인마다 배율 하나)</span>" + info;
   const over = lev > OXS.maxLev; info += over ? '<br><b class="dn">내 한도 ' + OXS.maxLev + "배 넘음</b>" : "";
   if (OX.fund != null) info += '<br><span class="note" style="margin:0">자금(Funding) ' + f2(OX.fund) + " USDT — 주문엔 안 써요</span>";
   $("qkInfo").innerHTML = info;
@@ -3134,7 +3158,7 @@ async function qkOpen(lg) {
   try { await oxBalNow(); } catch (e) {}                                // 방금 잔고로 계산
   const mg = autoMg(lev); let sz = autoSz(ii, px, lev);
   const errs = [];
-  if (!(px > 0)) errs.push("가격을 아직 몰라요"); if (!OX.bal) errs.push("잔고를 아직 못 불러왔어요"); else if (!(mg > 0)) errs.push(noBalMsg);
+  if (!(px > 0)) errs.push("가격을 아직 몰라요"); if (!OX.bal) errs.push("잔고를 아직 못 불러왔어요"); else if (!(mg > 0)) errs.push(noBalWhy(lg));
   if (lev > OXS.maxLev) errs.push("배율 " + lev + "배가 내 안전 한도 " + OXS.maxLev + "배를 넘어요 — 배율을 낮추거나 💱 주문 창 아래 '안전 한도'에서 올려 주세요"); if (lev > ii.maxLev) errs.push("이 코인 최대 배율은 " + ii.maxLev + "배예요");
   if (mg > 0 && sz < ii.min) errs.push("수량이 최소보다 작아요 (Trading 잔고나 배율을 늘려 주세요)");
   if (errs.length) return qkMsg(errs[0], 1);
@@ -3218,6 +3242,7 @@ async function coOpen(p, cx, cy) {
       return '<button class="qb ' + (lg ? "up" : "dn") + (now ? " now" : "") + '" data-co="' + (lg ? "L" : "S") + '">' + (lg ? "롱" : "숏") + " 지정가<small>" + (now ? "지금 가격보다 " + (lg ? "위" : "아래") + " → 바로 체결" : (st.sl ? "손절 " + f(st.sl) : "손절 없음") + (st.tp ? " · 익절 " + f(st.tp) : "")) + "</small></button>"; };
     M.innerHTML = '<div class="coh"><b>📍 ' + f(px) + "</b><span>지금 " + f(last) + " 대비 " + (gap >= 0 ? "+" : "") + gap.toFixed(2) + '%</span><button id="coX">✕</button></div>' +
       '<div class="qinfo">' + (OX.demo ? '<span class="badge demo">모의투자</span> ' : '<span class="badge real">실거래</span> ') + (OX.bal && mg > 0 ? mgTxt() + " " + mg.toFixed(2) + " USDT × " + lev + "배 = <b>" + sz + "계약</b>" : '<b class="dn">Trading 가용 잔고가 없어요</b>') +
+      (levShiftTxt(lev) ? '<br><span class="qwarn" style="display:block">⚙ ' + esc(levShiftTxt(lev)) + "</span>" : "") +
       (mg > 0 && sz < ii.min ? ' <b class="dn">최소 수량보다 작아요</b>' : "") + (lev > OXS.maxLev ? ' <b class="dn">배율이 내 한도 ' + OXS.maxLev + "배 넘음</b>" : "") + "</div>" +
       '<div class="qgrid">' + btn(true, L) + btn(false, S) + "</div>" +
       '<div class="qinfo">손절·익절은 ⚡ 빠른 주문 ⚙ 설정 값이에요 (' + (OXS.qBasis === "mg" ? "증거금" : "가격") + " 기준, 지정가에서 계산).</div>";
@@ -3231,7 +3256,7 @@ async function coSend(lg, px) {
     const ii = await instInfo(P.sym), id = qkInst(), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), lev = +OXS.lev, lsm = OX.posMode === "long_short_mode";
     try { await oxBalNow(); } catch (e) {}
     const mg = autoMg(lev); let sz = autoSz(ii, px, lev); const errs = [];
-    if (!OX.bal) errs.push("잔고를 아직 못 불러왔어요"); else if (!(mg > 0)) errs.push(noBalMsg); if (lev > OXS.maxLev) errs.push("배율 " + lev + "배가 내 안전 한도 " + OXS.maxLev + "배를 넘어요 — 배율을 낮추거나 💱 주문 창 아래 '안전 한도'에서 올려 주세요"); if (lev > ii.maxLev) errs.push("이 코인 최대 배율은 " + ii.maxLev + "배예요");
+    if (!OX.bal) errs.push("잔고를 아직 못 불러왔어요"); else if (!(mg > 0)) errs.push(noBalWhy(lg)); if (lev > OXS.maxLev) errs.push("배율 " + lev + "배가 내 안전 한도 " + OXS.maxLev + "배를 넘어요 — 배율을 낮추거나 💱 주문 창 아래 '안전 한도'에서 올려 주세요"); if (lev > ii.maxLev) errs.push("이 코인 최대 배율은 " + ii.maxLev + "배예요");
     if (mg > 0 && sz < ii.min) errs.push("수량이 최소보다 작아요 (Trading 잔고나 배율을 늘려 주세요)");
     if (errs.length) { toast(errs[0], "dn", null, 6000); return; }
     const lv = { instId:id, lever:String(lev), mgnMode:OXS.mgn }; if (OXS.mgn === "isolated" && lsm) lv.posSide = lg ? "long" : "short";
