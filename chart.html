@@ -6,6 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="단타차트">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23131722'/%3E%3Cpath d='M14 44l10-12 8 6 16-20' stroke='%2326a69a' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"><link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23131722'/%3E%3Cpath d='M14 44l10-12 8 6 16-20' stroke='%2326a69a' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
 <title>단타 차트</title>
 <style>
   * { box-sizing:border-box; }
@@ -2342,11 +2343,30 @@ async function pinKey(pin, salt) { const base = await crypto.subtle.importKey("r
   return crypto.subtle.deriveKey({ name:"PBKDF2", salt, iterations:200000, hash:"SHA-256" }, base, { name:"AES-GCM", length:256 }, false, ["encrypt", "decrypt"]); }
 async function storeKeys(keys, demo, pin) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), k = await pinKey(pin, salt);
   const ct = await crypto.subtle.encrypt({ name:"AES-GCM", iv }, k, enc.encode(JSON.stringify(keys)));
-  localStorage.setItem("okxchart_keys", JSON.stringify({ s:b64(salt), i:b64(iv), c:b64(ct), demo })); }
+  localStorage.setItem("okxchart_keys", JSON.stringify({ s:b64(salt), i:b64(iv), c:b64(ct), demo })); return k; }
 async function unlockKeys(pin) { const st = JSON.parse(localStorage.getItem("okxchart_keys") || "null"); if (!st) throw new Error("저장된 키가 없어요");
   const k = await pinKey(pin, unb64(st.s)); let pt;
   try { pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(st.i) }, k, unb64(st.c)); } catch (e) { throw new Error("PIN이 맞지 않아요"); }
-  return { keys:JSON.parse(new TextDecoder().decode(pt)), demo:st.demo }; }
+  return { keys:JSON.parse(new TextDecoder().decode(pt)), demo:st.demo, k }; }
+// ---------- PIN 기억 (앱을 다시 열 때 PIN 안 묻기) ----------
+//  PIN으로 만든 복호화 열쇠(밖으로 꺼낼 수 없는 CryptoKey)만 이 기기 IndexedDB에 둠 · PIN 자체는 저장 안 함
+//  기억 기간은 '마지막으로 쓴 뒤' 기준 · 연결 끊기·키 지우기를 누르면 바로 잊음
+const PINMEM = { "0":["안 함", 0], "1h":["1시간", 36e5], "12h":["12시간", 432e5], "7d":["7일", 6048e5], "inf":["계속 (직접 끊을 때까지)", -1] };
+const secDb = () => secDb.p || (secDb.p = new Promise((res, rej) => { const r = indexedDB.open("okxchart_sec", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const secOp = (mode, f) => secDb().then(db => new Promise(res => { try { const q = f(db.transaction("kv", mode).objectStore("kv")); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch (e) { res(null); } })).catch(() => null);
+const pinMemDur = () => (PINMEM[OXS.pinMem] || PINMEM["12h"])[1];
+async function pinRemember(k) { const d = pinMemDur(); if (!k || !d) return secForget(); await secOp("readwrite", st => st.put({ k, dur:d, until:d > 0 ? Date.now() + d : 0 }, "pin")); }
+const secForget = () => secOp("readwrite", st => st.delete("pin"));
+async function pinAuto() {
+  if (OX.keys || !canCrypto() || !hasStored()) return; const r = await secOp("readonly", st => st.get("pin")); if (!r || !r.k) return;
+  if (r.until && Date.now() > r.until) { secForget(); return; }
+  let got; try { const st = JSON.parse(localStorage.getItem("okxchart_keys")); const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(st.i) }, r.k, unb64(st.c));
+    got = { keys:JSON.parse(new TextDecoder().decode(pt)), demo:st.demo }; } catch (e) { secForget(); return; }      // 키를 새로 저장했으면 예전 열쇠는 버림
+  try { oxMsg("PIN 기억 중이라 자동으로 연결하는 중…"); await oxConnect(got.keys, got.demo); oxMsg("자동으로 연결됐어요 (" + (got.demo ? "모의투자" : "실거래") + " · PIN 기억 중)");
+    if (r.dur > 0) secOp("readwrite", st => st.put(Object.assign({}, r, { until:Date.now() + r.dur }), "pin")); }
+  catch (e) { oxMsg("자동 연결 실패 — " + e.message + " (VPN·IP 확인 후 PIN으로 다시 열어 주세요)", 1); } }
+const pinSel = () => '<label>PIN 기억 <select id="oPinMem">' + Object.keys(PINMEM).map(k => '<option value="' + k + '"' + ((OXS.pinMem || "12h") === k ? " selected" : "") + ">" + PINMEM[k][0] + "</option>").join("") + "</select></label>" +
+  '<div class="note" style="margin:2px 0 6px">기억하는 동안은 이 기기에서 PIN 없이 주문할 수 있어요. 휴대폰·노트북 화면 잠금을 꼭 걸어 두세요.</div>';
 const hasStored = () => { try { return !!localStorage.getItem("okxchart_keys"); } catch (e) { return false; } };
 
 // ---------- OKX 개인 API ----------
@@ -2378,7 +2398,7 @@ async function oxConnect(keys, demo, savePin) {
   OX.keys = keys; OX.demo = demo; await syncTime();
   try { const c = (await priv("GET", "/api/v5/account/config"))[0]; OX.posMode = c.posMode; OX.acctLv = c.acctLv; }
   catch (e) { OX.keys = null; throw e; }
-  if (savePin) await storeKeys(keys, demo, savePin);
+  if (savePin) await pinRemember(await storeKeys(keys, demo, savePin));
   await oxRefresh(true); oxRender(); }
 // ---------- 포지션 분할 청산 ----------
 // pct% 만큼 시장가로 줄임 (100%면 전량 청산 + 걸린 익절·손절 취소). 돌려주는 값 = 보낸 계약 수
@@ -2475,21 +2495,23 @@ function oxRender() {
   $("ordBtn").classList.toggle("real", !!OX.keys && !OX.demo);
   const C = $("oConn");
   if (!canCrypto()) { C.innerHTML = '<div class="note">이 주소(http)에서는 브라우저가 암호 기능을 막아서 주문을 쓸 수 없어요. 깃허브 주소(https://…github.io)나 PC 파일로 열어 주세요.</div>'; $("oAcct").innerHTML = ""; $("oForm").innerHTML = ""; return; }
-  if (OX.keys) C.innerHTML = '<div class="orow"><span>OKX 연결됨 · ' + (OX.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + ' 모드</span><button id="oLock">연결 끊기</button></div>' +
+  if (OX.keys) C.innerHTML = '<div class="orow"><span>OKX 연결됨 · ' + (OX.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드" + (hasStored() && pinMemDur() ? ' <small class="note" style="margin:0">· 🔓 PIN 기억 ' + PINMEM[OXS.pinMem || "12h"][0] + "</small>" : "") + '</span><button id="oLock">연결 끊기</button></div>' +
       (OX.acctLv === "1" ? '<div class="bad">이 계정은 현물 전용 모드라 선물 주문이 안 돼요. OKX 앱 → 거래 설정 → 계정 모드를 바꿔 주세요.</div>' : "");
-  else if (hasStored()) C.innerHTML = '<div class="ofs"><b>저장된 키 잠금 해제</b><div class="orow"><input id="oPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button id="oUnlock" class="pri">잠금 해제</button></div>' +
+  else if (hasStored()) C.innerHTML = '<div class="ofs"><b>저장된 키 잠금 해제</b><div class="orow"><input id="oPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button id="oUnlock" class="pri">잠금 해제</button></div>' + pinSel() +
       '<button id="oForget" class="lnk">저장된 키 지우기</button></div>';
   else C.innerHTML = '<div class="ofs"><b>OKX API 키 연결</b>' +
       '<div class="note">OKX → API에서 키를 만들 때 <b>읽기 + 거래</b>만 켜고 <b>출금은 꺼 두세요</b>. 처음엔 <b>모의투자(데모) 키</b>로 연습하세요. 키를 대화창에 붙여 넣지 마세요 — 이 화면에만 입력해요.</div>' +
       '<label>API Key <input id="oK" autocomplete="off" spellcheck="false"></label><label>Secret Key <input id="oS" type="password" autocomplete="off"></label>' +
       '<label>Passphrase <input id="oP" type="password" autocomplete="off"></label>' +
       '<div class="orow"><label class="cb"><input type="radio" name="oDemo" value="1" checked> 모의투자</label><label class="cb"><input type="radio" name="oDemo" value="0"> 실거래</label></div>' +
-      '<label class="cb"><input type="checkbox" id="oSave" checked> 이 기기에 PIN으로 암호화해서 저장</label><label>PIN (4자리 이상) <input id="oNewPin" type="password" inputmode="numeric" autocomplete="off"></label>' +
+      '<label class="cb"><input type="checkbox" id="oSave" checked> 이 기기에 PIN으로 암호화해서 저장</label><label>PIN (4자리 이상) <input id="oNewPin" type="password" inputmode="numeric" autocomplete="off"></label>' + pinSel() +
       '<button id="oConnect" class="pri">연결</button></div>';
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-  on("oLock", () => { oxLock(); oxMsg("연결을 끊었어요. 저장한 키는 PIN으로 다시 열 수 있어요."); });
-  on("oForget", () => { if ($("oForget").dataset.sure) { localStorage.removeItem("okxchart_keys"); oxRender(); oxMsg("저장된 키를 지웠어요."); } else { $("oForget").dataset.sure = 1; $("oForget").textContent = "한 번 더 누르면 지워져요"; } });
-  on("oUnlock", async () => { try { oxMsg("잠금 해제 중…"); const r = await unlockKeys($("oPin").value); await oxConnect(r.keys, r.demo); oxMsg("연결됐어요 (" + (r.demo ? "모의투자" : "실거래") + ")"); } catch (e) { oxMsg(e.message, 1); } });
+  on("oLock", () => { secForget(); oxLock(); oxMsg("연결을 끊었어요. PIN 기억도 지웠어요 — 저장한 키는 PIN으로 다시 열 수 있어요."); });
+  const pi = $("oPin"); if (pi) pi.onkeydown = e => { if (e.key === "Enter") $("oUnlock").click(); };
+  const pm = $("oPinMem"); if (pm) pm.onchange = () => { OXS.pinMem = pm.value; oxSave(); };
+  on("oForget", () => { if ($("oForget").dataset.sure) { localStorage.removeItem("okxchart_keys"); secForget(); oxRender(); oxMsg("저장된 키를 지웠어요."); } else { $("oForget").dataset.sure = 1; $("oForget").textContent = "한 번 더 누르면 지워져요"; } });
+  on("oUnlock", async () => { try { oxMsg("잠금 해제 중…"); const r = await unlockKeys($("oPin").value); await oxConnect(r.keys, r.demo); await pinRemember(r.k); oxMsg("연결됐어요 (" + (r.demo ? "모의투자" : "실거래") + ")" + (pinMemDur() ? " · PIN " + PINMEM[OXS.pinMem || "12h"][0] + " 기억" : "")); } catch (e) { oxMsg(e.message, 1); } });
   on("oConnect", async () => {
     const k = $("oK").value.trim(), s = $("oS").value.trim(), p = $("oP").value, demo = document.querySelector("input[name=oDemo]:checked").value === "1", sv = $("oSave").checked, pin = $("oNewPin").value;
     if (!k || !s || !p) return oxMsg("API Key·Secret·Passphrase를 모두 넣어 주세요", 1);
@@ -2880,6 +2902,9 @@ $("oClose").onclick = () => { $("ordPanel").classList.remove("open"); document.b
 setInterval(() => { if ($("ordPanel").classList.contains("open") && OX.keys) oxSummary(); }, 2000);
 oxRender();
 
+// 앱(또는 페이지)을 다시 열면: PIN 기억 중이면 자동 연결
+setTimeout(pinAuto, 300);
+
 // ====================================================================
 // 작은 알림(토스트) + 흡수 알림 + 지표 메뉴 + 차트만 전체화면
 // ====================================================================
@@ -2923,7 +2948,8 @@ function indRender() {
     '<div class="fh">알림</div>' + row("sound", "🔔 소리 켜기", P.sound && !audioReady() ? "화면을 한 번 누르면 소리가 준비돼요" : null) + row("alOn", "매수·매도 신호 알림", (P.sound ? "소리 켜짐" : "소리 꺼짐") + " · " + ({ 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인할 때까지" })[P.alDur] + " · 크기 " + P.alVol + "%") +
     '<div class="irow2"><button id="iAlSet">알림 설정 (어떤 신호 · 소리 크기 · 울리는 시간)…</button></div>' +
     '<div class="irow2"><button id="iAbsSet">흡수 설정 (봉 · 민감도 · 지난 체결)…</button></div>' +
-    '<div class="irow2"><button id="iFs">' + FS_ICON + " 차트만 크게 보기</button></div>";
+    '<div class="irow2"><button id="iFs">' + FS_ICON + " 차트만 크게 보기</button></div>" +
+    (PWA.bip ? '<div class="irow2"><button id="iInst" class="pri">📲 앱으로 설치 (홈 화면 · 바탕화면)</button></div>' : PWA.standalone() ? "" : '<div class="irow2"><button id="iInstHow">📲 앱으로 설치하는 방법</button></div>');
   M.querySelectorAll("[data-ik]").forEach(el => el.onchange = async () => { const k = el.dataset.ik; P[k] = el.checked; save(); buildForm();
     if (k === "sound") { if (P.sound) { await unlockAudio(); playTone(true); } sndBtn(); indRender(); return; }
     if (k.startsWith("pane")) setPanes(); else if (k === "absOn") { ABS.rebuild(); recompute(true); }
@@ -2933,7 +2959,9 @@ function indRender() {
   const openSet = re => { closeInd(); $("ordPanel").classList.remove("open"); $("panel").classList.add("open"); document.body.classList.add("sheet");
     const fs = [...document.querySelectorAll("#form fieldset")].find(f => re.test(f.querySelector("legend").textContent)); if (fs) setTimeout(() => fs.scrollIntoView({ block:"start", behavior:"smooth" }), 50); };
   $("iAbsSet").onclick = () => openSet(/흡수/); $("iAlSet").onclick = () => openSet(/신호 알림/);
-  $("iFs").onclick = () => { closeInd(); enterFs(); }; }
+  $("iFs").onclick = () => { closeInd(); enterFs(); };
+  const ib = $("iInst"); if (ib) ib.onclick = () => { closeInd(); pwaInstall(); };
+  const ih = $("iInstHow"); if (ih) ih.onclick = () => { closeInd(); pwaHow(); }; }
 function openInd() { const M = $("indMenu"), r = $("indBtn").getBoundingClientRect(); M.classList.add("open");
   if (!MOB) { M.style.left = Math.min(r.left, window.innerWidth - 290) + "px"; M.style.top = r.bottom + 6 + "px"; } indRender(); }
 function closeInd() { $("indMenu").classList.remove("open"); }
@@ -2969,6 +2997,27 @@ setInterval(() => {
   $("cnt").textContent = (G.nTr ? "· 체결 " + G.nTr.toLocaleString() + "건" : "") + (P.absOn ? " · 흡수 " + absStatus(true) : "");
   const st = $("iAbsSt"); if (st) st.textContent = absStatus();
   placeFs(); }, 1000);
+
+// ====================================================================
+// 📲 앱으로 설치 (PWA) — 깃허브 주소(https)에서만. 휴대폰·노트북 모두 홈 화면/바탕화면 아이콘으로 열림
+//  sw.js · manifest.webmanifest · icon-*.png 를 chart.html 과 같은 곳에 올려야 함
+// ====================================================================
+const PWA = { bip:null, standalone:() => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true };
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); PWA.bip = e; indRender();
+  if (!sessionStorage.getItem("okxchart_instTip")) { try { sessionStorage.setItem("okxchart_instTip", "1"); } catch (x) {}
+    toast('📲 이 차트를 앱으로 설치할 수 있어요 — <a href="#" id="tInst">지금 설치</a> (또는 📊 메뉴 → 앱으로 설치)', "", null, 12000);
+    setTimeout(() => { const a = $("tInst"); if (a) a.onclick = ev => { ev.preventDefault(); pwaInstall(); }; }, 50); } });
+window.addEventListener("appinstalled", () => { PWA.bip = null; toast("📲 앱으로 설치했어요 — 홈 화면(휴대폰)·시작 메뉴/바탕화면(노트북)에서 열면 돼요", "", null, 9000); indRender(); });
+async function pwaInstall() { if (!PWA.bip) return pwaHow(); const e = PWA.bip; PWA.bip = null; e.prompt(); try { await e.userChoice; } catch (x) {} indRender(); }
+function pwaHow() {
+  const https = location.protocol === "https:";
+  oxConfirm("📲 앱으로 설치하기", (https ? "" : '<div class="bad">지금은 PC 파일(file://)로 열려 있어서 설치가 안 돼요. 깃허브 주소 <b>https://ddabak-nh.github.io/danta-chart/chart.html</b> 로 열어서 설치하세요.</div>') +
+    "<table><tr><td>안드로이드 (크롬)</td><td>오른쪽 위 ⋮ → <b>앱 설치</b> (또는 '홈 화면에 추가' → 설치)</td></tr>" +
+    "<tr><td>노트북 (크롬)</td><td>주소창 오른쪽 끝 <b>설치 아이콘(⊕ 모니터 모양)</b> → 설치</td></tr>" +
+    "<tr><td>노트북 (엣지)</td><td>주소창의 <b>앱 사용 가능</b> 아이콘 → 설치 (또는 ⋯ → 앱 → 이 사이트를 앱으로 설치)</td></tr></table>" +
+    '<div class="note">설치한 앱은 주소창 없이 따로 열려요. 키·그림·설정은 브라우저 주소마다 따로 저장돼서, 처음 한 번은 OKX 키를 다시 넣어야 해요. 주문 창의 \'PIN 기억\'을 켜 두면 다시 열 때 PIN을 안 물어봐요.</div>',
+    "확인", async () => {}); }
 
 // ====================================================================
 // 신호 알림: 지표 매수·매도 신호 → 알림 상자 + 소리(크기·종류) + 진동
