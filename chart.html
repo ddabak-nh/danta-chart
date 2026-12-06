@@ -124,6 +124,8 @@
   .dsf { display:flex; gap:6px; padding:8px 12px 10px; border-top:1px solid #e0e3eb; }
   @media (max-width:900px) { #dset { top:auto; bottom:0; left:0; right:0; transform:none; width:100%; border-radius:14px 14px 0 0; max-height:80dvh; padding-bottom:env(safe-area-inset-bottom); } .dslv { grid-template-columns:1fr; } .dsl input[type=number] { width:90px; font-size:16px; } }
   #fsBtn { position:absolute; right:0; bottom:0; width:56px; height:28px; z-index:5; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:0; background:rgba(255,255,255,.92); color:#6a6d78; }
+  #updBar { position:fixed; left:50%; top:52px; transform:translateX(-50%); z-index:70; display:none; align-items:center; gap:10px; background:#131722; color:#fff; padding:8px 10px 8px 14px; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.3); font-size:13px; max-width:94vw; }
+  #updBar.on { display:flex; } #updBar small { opacity:.8; font-size:11.5px; } #updBar button { white-space:nowrap; } #updX { background:none; border:0; color:#fff; padding:2px 6px; }
   #rvBtn { position:absolute; z-index:5; display:none; align-items:center; gap:3px; padding:3px 9px; font-size:12px; border:1px solid #d1d4dc; border-radius:14px; background:rgba(255,255,255,.95); color:#131722; box-shadow:0 1px 5px rgba(0,0,0,.15); cursor:pointer; }
   #rvBtn:hover { background:#f0f3fa; color:#2962FF; }
   #fsBtn:hover { background:#f0f3fa; color:#131722; } body.fs #fsBtn { background:#2962FF; color:#fff; }
@@ -276,6 +278,7 @@
 
 </script>
 <script>
+const BUILD = "2026-12-06 22:29", BUILD_NOTE = "\uc0c8 \ubc84\uc804 \uc54c\ub9bc\u00b7\uc5c5\ub370\uc774\ud2b8 \ubc84\ud2bc \ucd94\uac00 \u00b7 \uc120 \uc774\ub984\ud45c \uc67c\ucabd \u00b7 \uc704 \uc815\ubcf4 \uc0c1\uc790 EMA25 \ud55c \uc904";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -779,7 +782,7 @@ const DEF = {
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
   showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
-  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
+  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7,
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
@@ -1200,7 +1203,7 @@ const chart = LW.createChart($("chart"), {
   crosshair:{ mode:0 }, localization:{ priceFormatter:p => fmtP(p) }
 });
 const sC = chart.addSeries(LW.CandlestickSeries, { upColor:"#26a69a", downColor:"#ef5350", borderVisible:false, wickUpColor:"#26a69a", wickDownColor:"#ef5350", priceLineVisible:true });
-const sE = chart.addSeries(LW.LineSeries, { color:col(PC.orange, 25), lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, title:"EMA25" });
+const sE = chart.addSeries(LW.LineSeries, { color:col(PC.orange, 25), lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, title:"" });
 // 이격 기준선: EMA25 × (1 ± 기준%)
 const bandOpt = c => ({ color:c, lineWidth:1, lineStyle:2, priceLineVisible:false, lastValueVisible:true, crosshairMarkerVisible:false });
 const sBu = chart.addSeries(LW.LineSeries, bandOpt("rgba(156,39,176,0.75)")), sBd = chart.addSeries(LW.LineSeries, bandOpt("rgba(41,98,255,0.75)"));
@@ -1280,6 +1283,29 @@ function drawLayer(ly, z, cx, size) {
 }
 const mainLayer = new Layer(() => G.R && !(typeof DR !== "undefined" && DR.hideInd) ? { bg:G.R.bg, boxes:G.R.boxes, segs:(G.R.segs || []).concat(G.R.absSeg || []), labels:(G.R.devLab || []).concat(G.R.labels), cur:G.R.cur, abs:G.R.absLab || [] } : null);
 sC.attachPrimitive(mainLayer);
+// ---------- 가격선 이름표는 차트 왼쪽 끝에 (오른쪽은 최근 봉·신호가 가려지지 않게 비워 둠) ----------
+//  이름(내 익절·손절·지정가, 구간 POC, EMA25, ±3% …)은 왼쪽 상자, 가격 숫자는 오른쪽 눈금에 그대로
+//  내 주문 선 이름표는 잡고 위아래로 끌면 가격 변경 (오른쪽 눈금 옆 + 는 지정가 주문 — 한 줄에서 왼쪽·오른쪽으로 나뉨)
+const SER_TTL = new Map([[sE, "EMA25"]]);
+const LTAG = { rects:[] };
+function ltagItems() { const out = [], n = G.bars.length;
+  SER_TTL.forEach((t, s) => { try { const o = s.options(); if (!t || o.visible === false) return; const d = s.dataByIndex(n + 500, -1); if (!d || !(d.value > 0)) return; out.push({ price:d.value, text:t, color:o.color }); } catch (e) {} });
+  if (vpLine && vpLine._ttl) { try { const o = vpLine.options(); out.push({ price:o.price, text:vpLine._ttl, color:o.color }); } catch (e) {} }
+  if (typeof OX !== "undefined") OX.lines.forEach(l => { if (!l._ttl) return; let o; try { o = l.options(); } catch (e) { return; } out.push({ price:o.price, text:l._ttl, color:o.color, meta:(OX.lineMeta || []).find(x => x.line === l) }); });
+  return out; }
+function ltagDraw(cx, size) { LTAG.rects = [];
+  const it = ltagItems().map(x => Object.assign(x, { y:sC.priceToCoordinate(x.price) })).filter(x => x.y != null && x.y > -12 && x.y < size.height + 12).sort((a, b) => a.y - b.y);
+  if (!it.length) return; const h = 18; cx.font = "600 11px sans-serif"; cx.textBaseline = "middle"; let last = -1e9;
+  it.forEach(x => { x.yc = Math.max(x.y, last + h + 1); last = x.yc; });                     // 겹치면 아래로 밀기
+  const over = last + h / 2 - size.height; if (over > 0) it.forEach(x => { x.yc -= over; });   // 아래로 넘치면 전체를 조금 올림
+  it.forEach(x => { const w = Math.ceil(cx.measureText(x.text).width) + 12, bx = 4, by = Math.round(x.yc - h / 2);
+    if (Math.abs(x.yc - x.y) > 1) { cx.strokeStyle = x.color; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(bx + w, x.yc); cx.lineTo(bx + w + 8, x.y); cx.stroke(); }
+    cx.fillStyle = x.color; cx.beginPath(); if (cx.roundRect) cx.roundRect(bx, by, w, h, 3); else cx.rect(bx, by, w, h); cx.fill();
+    cx.fillStyle = "#fff"; cx.fillText(x.text, bx + 6, by + h / 2 + 0.5);
+    LTAG.rects.push({ x0:bx, y0:by, x1:bx + w, y1:by + h, meta:x.meta }); }); }
+class LTagLayer { constructor() { this.v = { zOrder:() => "top", renderer:() => ({ draw:tg => tg.useMediaCoordinateSpace(({ context, mediaSize }) => ltagDraw(context, mediaSize)) }) }; }
+  attached(p) { this.req = p.requestUpdate; } detached() {} updateAllViews() {} paneViews() { return [this.v]; } }
+sC.attachPrimitive(new LTagLayer());
 const paneLayer = new Layer(() => G.R ? { segs:G.R.paneSegs } : null);
 function buildPanes() {
   for (const s of [sR, sD, sV]) if (s) chart.removeSeries(s);          // 빈 창은 같이 없어짐
@@ -1330,7 +1356,7 @@ function recompute(full) {
     sC.setData(B.map((b, i) => cdl(b, R.e25[i], ND)));
     sE.applyOptions({ visible:!hide && P.showE25 });
     sE.setData(P.showE25 ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] })) : []);
-    sBu.applyOptions({ visible:!hide && P.devBand, title:"+" + ND + "%" }); sBd.applyOptions({ visible:!hide && P.devBand, title:"-" + ND + "%" });
+    sBu.applyOptions({ visible:!hide && P.devBand, title:"" }); sBd.applyOptions({ visible:!hide && P.devBand, title:"" }); SER_TTL.set(sBu, "+" + ND + "%"); SER_TTL.set(sBd, "-" + ND + "%");
     sBu.setData(P.devBand ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] * (1 + ND / 100) })) : []);
     sBd.setData(P.devBand ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] * (1 - ND / 100) })) : []);
     if (sR) sR.setData(B.map((b, i) => nan(R.r14[i]) ? { time:toT(b.t) } : { time:toT(b.t), value:R.r14[i] }));
@@ -1369,7 +1395,7 @@ function vpPoc() {
     for (let k = i0; k <= i1; k++) vol[k] += s; }                      // 봉 거래량을 저가~고가에 고르게
   let m = 0; for (let k = 1; k < N; k++) if (vol[k] > vol[m]) m = k;
   G.vpPoc = lo + (m + 0.5) * step;
-  vpLine = sC.createPriceLine({ price:G.vpPoc, color:"#E91E63", lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"구간 POC" }); }
+  vpLine = sC.createPriceLine({ price:G.vpPoc, color:"#E91E63", lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"" }); vpLine._ttl = "구간 POC"; }
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => { clearTimeout(vpT); vpT = setTimeout(vpPoc, 120); });
 function renderTable() {
   const T = $("sum"); const R = G.R;
@@ -1386,6 +1412,9 @@ function legend(i) {
   if (i == null || i < 0 || i >= B.length) i = B.length - 1;
   const b = B[i], e = R.e25[i], d = (x) => ((x / e - 1) * 100);
   const sg = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+  // 위 정보 상자: 기본은 EMA25 대비 한 줄만 (📊 메뉴에서 전체 보기)
+  const lgE = '<span class="k">EMA25 대비 (기준 ±' + devFor(P.tf) + '%)</span> 종가 <b' + (Math.abs(d(b.c)) >= devFor(P.tf) ? ' style="color:' + (d(b.c) < 0 ? DEVC.lo : DEVC.hi) + '"' : "") + ">" + sg(d(b.c)) + "</b> · 고가 <b>" + sg(d(b.h)) + "</b> · 저가 <b>" + sg(d(b.l)) + '</b> &nbsp;<span class="k">RSI</span> <b>' + (nan(R.r14[i]) ? "–" : R.r14[i].toFixed(1)) + "</b>";
+  if (!P.lgFull) { $("lg").innerHTML = lgE; return; }
   $("lg").innerHTML = '<b>' + P.sym + " · " + TFNAME[P.tf] + "</b> " + (TFS[P.tf].ms < 60e3 ? hm(b.t) + ":" + z2(new Date(b.t).getSeconds()) : hm(b.t)) + " &nbsp;시 " + fmtP(b.o) + " 고 " + fmtP(b.h) + " 저 " + fmtP(b.l) + " 종 " + fmtP(b.c) +
     '<br><span class="k">EMA25 대비 (기준 ±' + devFor(P.tf) + '%)</span> 종가 <b' + (Math.abs(d(b.c)) >= devFor(P.tf) ? ' style="color:' + (d(b.c) < 0 ? DEVC.lo : DEVC.hi) + '"' : "") + ">" + sg(d(b.c)) + "</b> · 고가 <b>" + sg(d(b.h)) + "</b> · 저가 <b>" + sg(d(b.l)) + '</b> &nbsp;<span class="k">RSI</span> <b>' + (nan(R.r14[i]) ? "–" : R.r14[i].toFixed(1)) +
     '</b><br><span class="k">델타</span> <b style="color:' + (b.dl >= 0 ? "#b8901f" : "#2f8fa8") + '">' + (b.dl >= 0 ? "+" : "") + fmtQ(b.dl) + "</b> " + P.sym + (b.real ? " (실제 체결)" : b.live ? " (앞부분 추정+실제)" : TFS[P.tf].agg ? " (1초봉으로 추정)" : " (1분봉 등으로 추정)") +
@@ -2460,7 +2489,7 @@ function oxLines() {
   if (LD.drag) return;                                                 // 선을 끄는 중에는 다시 그리지 않음
   OX.lines.forEach(l => { try { sC.removePriceLine(l); } catch (e) {} }); OX.lines = []; OX.lineMeta = [];
   if (!OX.keys || !OXS.showLines) return; const id = P.sym + "-USDT-SWAP";
-  const add = (price, color, title, style, meta) => { if (!(+price > 0)) return; const l = sC.createPriceLine({ price:+price, color, lineWidth:2, lineStyle:style == null ? 2 : style, lineVisible:false, axisLabelVisible:true, title });
+  const add = (price, color, title, style, meta) => { if (!(+price > 0)) return; const l = sC.createPriceLine({ price:+price, color, lineWidth:2, lineStyle:style == null ? 2 : style, lineVisible:false, axisLabelVisible:true, title:"" }); l._ttl = title;
     OX.lines.push(l); if (meta) OX.lineMeta.push(Object.assign({ line:l, price:+price, color, title }, meta)); };
   OX.pos.filter(p => p.instId === id).forEach(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0);
     add(p.avgPx, lg ? "#089981" : "#F23645", "내 " + (lg ? "롱" : "숏") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가"); });
@@ -2472,6 +2501,8 @@ function oxLines() {
     // 아직 안 체결된 지정가에 붙은 익절·손절 (체결되면 포지션 익절·손절이 됨)
     const at = (o.attachAlgoOrds && o.attachAlgoOrds.length) ? o.attachAlgoOrds : (o.tpTriggerPx || o.slTriggerPx) ? [{ tpTriggerPx:o.tpTriggerPx, slTriggerPx:o.slTriggerPx, legacy:true }] : [];
     at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "지정가 익절 ↕", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "지정가 손절 ↕", 3, { kind:"asl", ord:o, at:x }); }); }); }
+// 이름은 왼쪽 이름표(LTAG)로 그리므로 LWC 제목은 비워 둠
+function plSet(line, o) { if ("title" in o) { line._ttl = o.title; o = Object.assign({}, o, { title:"" }); } line.applyOptions(o); }
 // 주문 관련 선은 지금 캔들부터 오른쪽으로만 그림 (지난 차트는 가리지 않게) — 가격표·이름표는 그대로
 function oxSegX() { const n = G.bars ? G.bars.length : 0; if (!n) return 0; const x = chart.timeScale().logicalToCoordinate(n - 1); return x == null ? 0 : Math.max(0, x); }
 function oxSegDraw(cx, size) { if (!OX.lines.length) return; const x0 = oxSegX(); if (x0 >= size.width) return;
@@ -2793,7 +2824,9 @@ function oxConfirm(title, html, okTxt, fn, onNo) {
 // 선(또는 오른쪽 가격 상자)을 잡고 위아래로 끌어 놓으면 그 가격으로 익절·손절을 바꿈 (OKX amend-algos)
 // 지금 가격을 넘어서 놓으면(롱 익절을 현재가 아래로, 숏 익절을 현재가 위로 등) 바로 닿는 자리라 → 확인 후 시장가 청산
 const LD = { drag:null };
-function lineAt(y, tol, x) { if (x != null && x < oxSegX() - 10) return null; let best = null; for (const m of OX.lineMeta || []) { const yy = sC.priceToCoordinate(m.price); if (yy == null) continue; const d = Math.abs(yy - y);
+function lineAt(y, tol, x) {
+  if (x != null && typeof LTAG !== "undefined") { const pad = tol > 6 ? 6 : 3, r = LTAG.rects.find(r => r.meta && x >= r.x0 - pad && x <= r.x1 + pad && y >= r.y0 - pad && y <= r.y1 + pad); if (r) return r.meta; }   // 왼쪽 이름표를 잡음
+  if (x != null && x < oxSegX() - 10) return null; let best = null; for (const m of OX.lineMeta || []) { const yy = sC.priceToCoordinate(m.price); if (yy == null) continue; const d = Math.abs(yy - y);
   if (d <= tol && (!best || d < best.d)) best = { m, d }; } return best && best.m; }
 function chartXY(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height; const x = e.clientX - r.left, y = e.clientY - r.top;
   return { x, y, ok:x >= 0 && x <= r.width && y >= 0 && y <= H }; }
@@ -2809,14 +2842,14 @@ window.addEventListener("pointermove", e => {
   const d = LD.drag, m = d.m, p = sC.coordinateToPrice(Math.max(0, q.y)); if (p == null) return; if (Math.abs(q.y - d.y0) > 3) d.moved = true;
   const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1; d.px = roundTick(p, tk);
   const cross = lineCross(m, d.px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind];
-  m.line.applyOptions({ price:d.px, title:nm + " → " + fmtTick(d.px, tk) + (cross ? (m.kind === "ord" ? " (놓으면 바로 체결)" : " (놓으면 시장가 청산)") : " (놓으면 변경)"), color:cross ? "#f5a623" : m.color }); }, { passive:true });
+  plSet(m.line, { price:d.px, title:nm + " → " + fmtTick(d.px, tk) + (cross ? (m.kind === "ord" ? " (놓으면 바로 체결)" : " (놓으면 시장가 청산)") : " (놓으면 변경)"), color:cross ? "#f5a623" : m.color }); }, { passive:true });
 window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; chart.applyOptions({ handleScroll:true, handleScale:true });
-  if (!d.moved || !(d.px > 0) || Math.abs(d.px - d.m.price) < 1e-9) { d.m.line.applyOptions({ price:d.m.price, title:d.m.title, color:d.m.color }); return; }
+  if (!d.moved || !(d.px > 0) || Math.abs(d.px - d.m.price) < 1e-9) { plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); return; }
   lineMove(d.m, d.px); });
 async function lineMove(m, px) {
   if (m.kind === "ord" || m.kind === "atp" || m.kind === "asl") return lineMoveOrd(m, px);
   const a = m.algo, id = a.instId, ii = await instInfo(P.sym), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), last = lastPx(), lg = a.side === "sell", nm = m.kind === "tp" ? "익절" : "손절";
-  const back = () => { m.line.applyOptions({ price:m.price, title:m.title, color:m.color }); };
+  const back = () => { plSet(m.line, { price:m.price, title:m.title, color:m.color }); };
   const cross = m.kind === "tp" ? (lg ? px <= last : px >= last) : (lg ? px >= last : px <= last);
   if (cross) {
     const lsm = OX.posMode === "long_short_mode", p = OX.pos.find(x => x.instId === id && (lsm ? x.posSide === a.posSide : (lg ? +x.pos > 0 : +x.pos < 0)));
@@ -2831,15 +2864,15 @@ async function lineMove(m, px) {
         toast("<b>" + (lg ? "롱" : "숏") + " " + sz + "계약</b> 시장가 청산 보냈어요", "", null, 6000); oxMsg("시장가 청산을 보냈어요"); oxAfter(); }, back); }
   const body = { instId:id, algoId:a.algoId }; const K = m.kind === "tp" ? "Tp" : "Sl";
   body["new" + K + "TriggerPx"] = f(px); body["new" + K + "OrdPx"] = "-1"; body["new" + K + "TriggerPxType"] = "last";
-  try { await priv("POST", "/api/v5/trade/amend-algos", body); m.price = px; m.line.applyOptions({ price:px, title:m.title, color:m.color });
+  try { await priv("POST", "/api/v5/trade/amend-algos", body); m.price = px; plSet(m.line, { price:px, title:m.title, color:m.color });
     toast("<b>" + nm + "</b> " + f(m.kind === "tp" ? a.tpTriggerPx : a.slTriggerPx) + " → " + f(px) + "로 바꿨어요", m.kind === "tp" ? "up" : "dn", null, 5000); oxAfter(); }
   catch (e) { back(); toast(nm + " 변경 실패: " + esc(e.message), "dn", null, 8000); } }
 
 // 아직 안 체결된 지정가: 진입가 또는 거기 붙은 익절·손절 바꾸기 (OKX amend-order)
 async function lineMoveOrd(m, px) {
   const o = m.ord, id = o.instId, ii = await instInfo(P.sym), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), last = lastPx(), lg = o.side === "buy";
-  const back = () => { m.line.applyOptions({ price:m.price, title:m.title, color:m.color }); };
-  const send = async (body, done) => { try { await priv("POST", "/api/v5/trade/amend-order", body); m.price = px; m.line.applyOptions({ price:px, title:m.title, color:m.color }); toast(done, lg ? "up" : "dn", null, 5000); oxAfter(); }
+  const back = () => { plSet(m.line, { price:m.price, title:m.title, color:m.color }); };
+  const send = async (body, done) => { try { await priv("POST", "/api/v5/trade/amend-order", body); m.price = px; plSet(m.line, { price:px, title:m.title, color:m.color }); toast(done, lg ? "up" : "dn", null, 5000); oxAfter(); }
     catch (e) { back(); toast("지정가 변경 실패: " + esc(e.message), "dn", null, 8000); } };
   if (m.kind === "ord") {
     const it = ordIntent(o), body = { instId:id, ordId:o.ordId, newPx:f(px) }, done = "<b>" + it.txt + " 지정가</b> " + f(o.px) + " → " + f(px) + "로 바꿨어요";
@@ -2939,7 +2972,7 @@ function indRender() {
   const M = $("indMenu"); if (!M.classList.contains("open")) return;
   const row = (k, lab, sub, id) => '<label class="irow"><input type="checkbox" data-ik="' + k + '"' + (P[k] ? " checked" : "") + "><span>" + lab + (sub != null ? "<small" + (id ? ' id="' + id + '"' : "") + ">" + sub + "</small>" : "") + "</span></label>";
   const nd = devFor(P.tf);
-  M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
+  M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
     row("absOn", "흡수 태그 + 작은 알림", absStatus(), "iAbsSt") +
     '<div class="fh">EMA25 · 이격</div><div class="irow ndev">' + TFNAME[P.tf] + '봉 이격 기준 <input id="iDev" type="number" step="' + (nd < 1 ? 0.05 : 0.1) + '" min="0.05" value="' + nd + '"> %<small>봉마다 따로 저장돼요</small></div>' +
     row("showE25", "EMA25 선") + row("devBand", "이격 기준선 (EMA25 ±" + nd + "%)") + row("devCandle", "기준 넘은 캔들 색칠", "종가가 아래로 넘으면 파랑 · 위로 넘으면 보라") + row("devTag", "꼭짓점마다 이격 % 표시", "기준의 절반 넘게 벌어진 저점·고점") + row("showDvT", "현재 캔들 이격 라벨") +
@@ -2949,6 +2982,7 @@ function indRender() {
     '<div class="irow2"><button id="iAlSet">알림 설정 (어떤 신호 · 소리 크기 · 울리는 시간)…</button></div>' +
     '<div class="irow2"><button id="iAbsSet">흡수 설정 (봉 · 민감도 · 지난 체결)…</button></div>' +
     '<div class="irow2"><button id="iFs">' + FS_ICON + " 차트만 크게 보기</button></div>" +
+    '<div class="irow2"><button id="iUpd">🔄 새 버전 확인 <small style="opacity:.7">지금 ' + (typeof BUILD !== "undefined" ? BUILD : "–") + "</small></button></div>" +
     (PWA.bip ? '<div class="irow2"><button id="iInst" class="pri">📲 앱으로 설치 (홈 화면 · 바탕화면)</button></div>' : PWA.standalone() ? "" : '<div class="irow2"><button id="iInstHow">📲 앱으로 설치하는 방법</button></div>');
   M.querySelectorAll("[data-ik]").forEach(el => el.onchange = async () => { const k = el.dataset.ik; P[k] = el.checked; save(); buildForm();
     if (k === "sound") { if (P.sound) { await unlockAudio(); playTone(true); } sndBtn(); indRender(); return; }
@@ -2960,6 +2994,8 @@ function indRender() {
     const fs = [...document.querySelectorAll("#form fieldset")].find(f => re.test(f.querySelector("legend").textContent)); if (fs) setTimeout(() => fs.scrollIntoView({ block:"start", behavior:"smooth" }), 50); };
   $("iAbsSet").onclick = () => openSet(/흡수/); $("iAlSet").onclick = () => openSet(/신호 알림/);
   $("iFs").onclick = () => { closeInd(); enterFs(); };
+  const iu = $("iUpd"); if (iu) iu.onclick = async () => { closeInd(); if (location.protocol !== "https:") return toast("PC 파일 버전은 제가 바로 바꿔 드려요 — 새로고침(F5)만 하면 돼요", "", null, 6000);
+    UPD.seen = null; await updChk(true); setTimeout(() => { if (!UPD.seen) toast("✅ 지금이 최신 버전이에요 (" + BUILD + ")", "", null, 4000); }, 1500); };
   const ib = $("iInst"); if (ib) ib.onclick = () => { closeInd(); pwaInstall(); };
   const ih = $("iInstHow"); if (ih) ih.onclick = () => { closeInd(); pwaHow(); }; }
 function openInd() { const M = $("indMenu"), r = $("indBtn").getBoundingClientRect(); M.classList.add("open");
@@ -3009,6 +3045,22 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); PWA.bi
     toast('📲 이 차트를 앱으로 설치할 수 있어요 — <a href="#" id="tInst">지금 설치</a> (또는 📊 메뉴 → 앱으로 설치)', "", null, 12000);
     setTimeout(() => { const a = $("tInst"); if (a) a.onclick = ev => { ev.preventDefault(); pwaInstall(); }; }, 50); } });
 window.addEventListener("appinstalled", () => { PWA.bip = null; toast("📲 앱으로 설치했어요 — 홈 화면(휴대폰)·시작 메뉴/바탕화면(노트북)에서 열면 돼요", "", null, 9000); indRender(); });
+// ---------- 🔄 새 버전 알림 (깃허브 주소·설치한 앱에서만) ----------
+//  version.json 의 build 가 지금 화면(BUILD)보다 새것이면 알림 → 누르면 새 버전으로 다시 열기 (?v= 로 캐시 우회)
+const UPD = { seen:null, t:0 };
+async function updChk(force) {
+  if (location.protocol !== "https:" || typeof BUILD === "undefined") return; if (!force && Date.now() - UPD.t < 60e3) return; UPD.t = Date.now();
+  let j; try { j = await fetch("version.json?t=" + Date.now(), { cache:"no-store" }).then(r => r.ok ? r.json() : null); } catch (e) { return; }
+  if (!j || !j.build || j.build <= BUILD || UPD.seen === j.build) return; UPD.seen = j.build;
+  const busy = typeof OX !== "undefined" && (LD.drag || QW.busy || ($("oModal") && $("oModal").style.display === "flex"));
+  let B = $("updBar"); if (!B) { B = document.createElement("div"); B.id = "updBar"; document.body.appendChild(B); }
+  B.innerHTML = '<span>🔄 <b>새 버전이 있어요</b> <small>' + esc(j.build) + "</small>" + (j.note ? "<br><small>" + esc(j.note) + "</small>" : "") + (busy ? "<br><small>주문 중이면 끝나고 누르세요</small>" : "") + "</span>" +
+    '<button id="updGo" class="pri">업데이트</button><button id="updX" title="나중에">✕</button>';
+  B.classList.add("on"); $("updGo").onclick = () => updGo(j.build); $("updX").onclick = () => B.classList.remove("on"); }
+function updGo(v) { try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } catch (e) {}
+  location.replace(location.pathname.replace(/[^/]*$/, "") + "chart.html?v=" + encodeURIComponent(v)); }
+setTimeout(() => updChk(true), 6000); setInterval(() => { if (!document.hidden) updChk(); }, 10 * 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) updChk(); });
 async function pwaInstall() { if (!PWA.bip) return pwaHow(); const e = PWA.bip; PWA.bip = null; e.prompt(); try { await e.userChoice; } catch (x) {} indRender(); }
 function pwaHow() {
   const https = location.protocol === "https:";
