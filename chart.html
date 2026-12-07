@@ -113,6 +113,8 @@
     background:#2962FF; color:#fff; border:0; box-shadow:0 1px 4px rgba(0,0,0,.3); cursor:pointer; } #coPlus.on { display:flex; } #coPlus:hover { background:#1e4fd6; transform:scale(1.15); }
   #coMenu { position:fixed; z-index:58; width:266px; background:#fff; border:1px solid #d1d4dc; border-radius:10px; box-shadow:0 8px 26px rgba(0,0,0,.22); padding:7px 9px 9px; display:none; font-size:12.5px; }
   #coMenu.open { display:block; } #coMenu.busy { opacity:.6; pointer-events:none; } .coh { display:flex; align-items:center; gap:6px; margin-bottom:4px; } .coh b { font-size:14px; } .coh span { flex:1; color:#6a6d78; font-size:11px; } #coX { padding:1px 7px; }
+  .cocl { display:flex; align-items:center; gap:4px; margin:3px 0; font-size:12px; } .cocl span { flex:1; font-weight:600; } .cocl button { padding:2px 7px; font-size:11.5px; } .cocl button.arm { background:#f5a623; color:#fff; border-color:#f5a623; }
+  .qpct button { white-space:nowrap; } .qcm button { padding:3px 10px; } .qcm2 input { flex:1; min-width:0; width:auto; padding:3px 6px; font-size:12.5px; } .qcm2 button { padding:3px 7px; white-space:nowrap; } .qpct span { white-space:nowrap; }
   .cos { margin:4px 0 6px; } .cos button { padding:4px 0; } #coMenu .seg button.on.up, #coMenu .seg button.on.dn { color:#fff; }
   .cof, .psl { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 2px; } .cof input { width:130px; padding:4px 6px; } .psl input { width:170px; padding:5px 7px; }
   .coq { display:flex; gap:4px; justify-content:flex-end; margin-bottom:3px; } .coq button { padding:1px 7px; font-size:11.5px; }
@@ -282,7 +284,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-07 03:51", BUILD_NOTE = "\uc694\uc57d \uc0c1\uc790 \ubb38\uad6c\ub97c \uc27d\uac8c: '\uc6b0\uc138' \ub300\uc2e0 \uc2dc\uc7a5\uac00 \ub9e4\uc218\u00b7\ub9e4\ub3c4\uac00 \ub354 \ub9ce\uc74c / \uc9c0\uc815\uac00\uac00 \ubc1b\uc544\ub0c4(\uc9c0\uc9c0\u00b7\uc800\ud56d)";
+const BUILD = "2026-12-07 16:34", BUILD_NOTE = "\ud3ec\uc9c0\uc158 \uc9c0\uc815\uac00 \uc815\ub9ac: \uc8fc\ubb38 \ucc3d(\uc9c0\uc815\uac00\ub85c \uc815\ub9ac\u2026) \u00b7 \ube60\ub978 \uc8fc\ubb38(\uccad\uc0b0 \ubc29\uc2dd \uc9c0\uc815\uac00) \u00b7 \uac00\uaca9 \uc606 + \ucc3d";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -2449,6 +2451,38 @@ async function closePart(p, pct) {
   if (sz < ii.min) throw new Error((lg ? "롱 " : "숏 ") + tot + "계약의 " + pct + "%는 " + sz + "계약이라 최소 " + ii.min + "계약보다 작아요 — 비율을 늘려 주세요");
   const body = { instId:p.instId, tdMode:p.mgnMode, side:lg ? "sell" : "buy", ordType:"market", sz:String(sz) }; if (lsm) body.posSide = p.posSide; else body.reduceOnly = true;
   await step("부분 청산", () => priv("POST", "/api/v5/trade/order", body)); return sz; }
+// 지정가로 정리: pct% 를 그 가격에 반대 방향 지정가 (양방향 모드는 posSide 로, 단방향은 reduceOnly 로 '정리 전용')
+async function closeLimit(p, pct, px) {
+  const sym = p.instId.split("-")[0], ii = await instInfo(sym), lsm = OX.posMode === "long_short_mode", lg = isLongPos(p), tot = Math.abs(+p.pos);
+  let sz = pct >= 100 ? tot : +(Math.floor(tot * pct / 100 / ii.lot + 1e-9) * ii.lot).toFixed(6);
+  if (sz < ii.min) throw new Error((lg ? "롱 " : "숏 ") + tot + "계약의 " + pct + "%는 " + sz + "계약이라 최소 " + ii.min + "계약보다 작아요 — 비율을 늘려 주세요");
+  const body = { instId:p.instId, tdMode:p.mgnMode, side:lg ? "sell" : "buy", ordType:"limit", px:fmtTick(roundTick(px, ii.tick), ii.tick), sz:String(sz) };
+  if (lsm) body.posSide = p.posSide; else body.reduceOnly = true;
+  await step("지정가 정리", () => priv("POST", "/api/v5/trade/order", body)); return sz; }
+// 주문 창 포지션의 '지정가 정리' 창: 가격(현재가·평단·% 버튼) + 비율 → 확인
+async function posLimitClose(p, px0) {
+  const ii = await instInfo(p.instId.split("-")[0]), lg = isLongPos(p), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), ap = +p.avgPx, tot = Math.abs(+p.pos), last = lastPx(), M = $("oModal");
+  let pct = 100;
+  M.innerHTML = '<div class="mbox"><h3>' + (OX.demo ? "모의투자 " : "⚠ 실거래 ") + p.instId.replace("-USDT-SWAP", "") + " " + (lg ? "롱" : "숏") + " " + tot + "계약 · 지정가로 정리</h3>" +
+    '<div class="note" style="margin:0 0 8px">평단 <b>' + f(ap) + "</b> · 지금 " + f(last) + " · " + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리") + "</div>" +
+    '<label class="psl">' + (lg ? "팔" : "살") + ' 가격 <input id="plPx" inputmode="decimal" value="' + f(px0 || last) + '"></label>' +
+    '<div class="qk"><button data-plx="now">현재가</button><button data-plx="avg">평단(본전)</button>' + [0.5, 1, 2].map(x => '<button data-plx="' + x + '">' + (lg ? "+" : "-") + x + "%</button>").join("") + "</div>" +
+    '<div class="orow" style="margin:6px 0"><span>정리 비율</span><div class="seg sm" id="plPct">' + [25, 50, 75, 100].map(x => '<button data-plp="' + x + '" class="' + (x === pct ? "on" : "") + '">' + (x === 100 ? "전량" : x + "%") + "</button>").join("") + "</div></div>" +
+    '<div class="ohint" id="plH" style="text-align:left"></div><div id="plErr" class="bad"></div>' +
+    '<div class="note">이 가격에 ' + (lg ? "매도" : "매수") + ' 지정가를 걸어 포지션을 줄여요(정리 전용). 대기 주문에 생기고, 왼쪽 가격 숫자를 끌어서 옮길 수 있어요.</div>' +
+    '<div class="mbtn"><button id="mNo">취소</button><button id="mOk" class="' + (OX.demo ? "pri" : "dang") + '">지정가 정리 걸기</button></div></div>';
+  M.style.display = "flex";
+  const upd = () => { const px = +$("plPx").value || 0, sz = pct >= 100 ? tot : Math.floor(tot * pct / 100 / ii.lot + 1e-9) * ii.lot, usd = (px - ap) * sz * ii.ct * (lg ? 1 : -1), now = lg ? px <= last : px >= last;
+    $("plH").innerHTML = +sz.toFixed(6) + "계약 @ " + (px > 0 ? f(px) : "–") + (px > 0 ? ' · 평단 대비 약 <b class="' + (usd >= 0 ? "up" : "dn") + '">' + (usd >= 0 ? "+" : "") + usd.toFixed(2) + " USDT</b>" : "") +
+      (now && px > 0 ? '<br><b style="color:#f5a623">지금 가격보다 ' + (lg ? "낮아서" : "높아서") + " 바로 체결돼요 (시장가와 비슷)</b>" : ""); };
+  upd(); $("plPx").oninput = upd;
+  M.querySelectorAll("[data-plx]").forEach(b => b.onclick = () => { const v = b.dataset.plx; $("plPx").value = f(v === "now" ? lastPx() : v === "avg" ? ap : ap * (1 + (lg ? 1 : -1) * +v / 100)); upd(); });
+  M.querySelectorAll("[data-plp]").forEach(b => b.onclick = () => { pct = +b.dataset.plp; M.querySelectorAll("[data-plp]").forEach(x => x.classList.toggle("on", x === b)); upd(); });
+  $("mNo").onclick = () => { M.style.display = "none"; };
+  $("mOk").onclick = async () => { const px = +$("plPx").value || 0; if (!(px > 0)) return $("plErr").textContent = "가격을 넣어 주세요";
+    $("mOk").disabled = true; $("mOk").textContent = "보내는 중…";
+    try { const sz = await closeLimit(p, pct, px); M.style.display = "none"; const m = (lg ? "롱 " : "숏 ") + sz + "계약 지정가 정리 " + f(px) + " 걸었어요"; toast("<b>" + m + "</b>", lg ? "up" : "dn", null, 6000); oxMsg(m); oxAfter(); }
+    catch (e) { $("mOk").disabled = false; $("mOk").textContent = "지정가 정리 걸기"; $("plErr").textContent = e.message; } }; }
 // ---------- 체결 알림 ----------
 // 4초마다 받는 최근 체결(fills)에서 새로 생긴 것만 알림: 시장가·지정가 체결, 익절·손절 발동, 청산까지
 function oxAfter() { [700, 2500, 6000].forEach(t => setTimeout(() => oxRefresh(true), t)); }    // 주문 직후엔 빨리 확인
@@ -2585,6 +2619,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
         "<br>수량 " + Math.abs(+p.pos) + "계약 · 진입 " + pxTxt(p.avgPx, p.instId) + " · 청산가 " + (p.liqPx ? (+p.liqPx).toFixed(1) : "–") +
         '<br>손익 <b class="' + (u >= 0 ? "up" : "dn") + '">' + (u >= 0 ? "+" : "") + f2(u) + " USDT (" + (+p.uplRatio * 100).toFixed(2) + '%)</b>' +
         "<br>" + posTpSlTxt(p) + ' <button class="lnk" data-pst="' + i + '">손절·익절 설정</button>' +
+        '<div class="pcl"><button data-plc="' + i + '">지정가로 정리…</button></div>' +
         '<div class="pcl">시장가로 ' + [25, 50, 75].map(x => '<button data-pc="' + i + ':' + x + '">' + x + "%</button>").join("") + '<button class="dang" data-close="' + i + '">전량</button></div></div></div>'; }).join("") : '<div class="note">없음</div>');
   const ords = OX.ords.map((o, i) => ({ k:"o", i, t:o.instId.replace("-USDT-SWAP", "") + " " + ordIntent(o).txt + " 지정가 (" + ordIntent(o).act + ") " + o.sz + "계약 @ " + o.px }))
     .concat(OX.algos.map((a, i) => ({ k:"a", i, t:a.instId.replace("-USDT-SWAP", "") + " " + (a.tpTriggerPx ? "익절 " + a.tpTriggerPx + " " : "") + (a.slTriggerPx ? "손절 " + a.slTriggerPx : "") })));
@@ -2602,6 +2637,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
       const body = { instId:p.instId, mgnMode:p.mgnMode, autoCxl:true }; if (OX.posMode === "long_short_mode") body.posSide = p.posSide;
       await priv("POST", "/api/v5/trade/close-position", body); oxMsg("청산 주문을 보냈어요"); oxAfter(); }); });
   A.querySelectorAll("[data-pst]").forEach(b => b.onclick = () => { const p = OX.pos[+b.dataset.pst]; if (p) posTpSl(p); });
+  A.querySelectorAll("[data-plc]").forEach(b => b.onclick = () => { const p = OX.pos[+b.dataset.plc]; if (p) posLimitClose(p); });
   A.querySelectorAll("[data-pc]").forEach(b => b.onclick = () => { const [i, pc] = b.dataset.pc.split(":").map(Number), p = OX.pos[i]; if (!p) return;
     const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0), tot = Math.abs(+p.pos);
     oxConfirm((OX.demo ? "모의투자 " : "⚠ 실거래 ") + "포지션 " + pc + "% 시장가 청산", p.instId + " " + (lg ? "롱" : "숏") + " " + tot + "계약 (" + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리") + ") 중 <b>" + pc + "%</b>를 시장가로 팔아요." +
@@ -3252,6 +3288,8 @@ function qkRender() {
     '<div class="qgrid"><button class="qb up" data-q="openL">롱 오픈<small>시장가</small></button><button class="qb dn" data-q="openS">숏 오픈<small>시장가</small></button>' +
     '<button class="qb cl" data-q="closeL">롱 청산<small>' + qkPctTxt() + '</small></button><button class="qb cl" data-q="closeS">숏 청산<small>' + qkPctTxt() + "</small></button></div>" +
     '<div class="qpct"><span>청산 비율</span>' + [25, 50, 75, 100].map(x => '<button data-qp="' + x + '" class="' + ((+OXS.qPct || 100) === x ? "on" : "") + '">' + (x === 100 ? "전량" : x + "%") + "</button>").join("") + "</div>" +
+    '<div class="qpct qcm"><span>청산 방식</span><button data-qcm="m" class="' + (OXS.qCloseLmt ? "" : "on") + '">시장가</button><button data-qcm="l" class="' + (OXS.qCloseLmt ? "on" : "") + '">지정가</button>' +
+      "</div>" + (OXS.qCloseLmt ? '<div class="qcm2 qpct"><span>정리 가격</span><input id="qkCpx" inputmode="decimal" value="' + esc(OXS.qClosePx || "") + '" placeholder="가격"><button id="qkCnow" title="현재가로">현재가</button></div>' : "") +
     '<label class="qco"><input type="checkbox" id="qkCo"' + (OXS.clickOrd ? " checked" : "") + '> 📍 가격 눈금 옆 + 로 지정가 주문</label>' +
     '<div id="qkPosTxt" class="qpos"></div><div id="qkMsg"></div><button id="qkPnl" class="lnk" style="font-size:12px;margin-top:3px">📈 손익 보기</button>';
   const setLev = v => { const mx = levSteps()[levSteps().length - 1]; v = Math.max(1, Math.min(mx, Math.round(v))); OXS.lev = String(v); oxSave(); $("qkLev").value = v; $("qkLevR").value = levIdx(v); qkUpdate(); if ($("oLev")) { $("oLev").value = v; levPaint(); oxSummary(); } };
@@ -3260,6 +3298,9 @@ function qkRender() {
   $("qkLevR").oninput = () => setLev(levSteps()[+$("qkLevR").value]);
   W.querySelectorAll("[data-q]").forEach(b => b.onclick = () => qkPress(b));
   W.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => { OXS.qPct = +b.dataset.qp; oxSave(); qkRender(); });
+  W.querySelectorAll("[data-qcm]").forEach(b => b.onclick = () => { OXS.qCloseLmt = b.dataset.qcm === "l"; if (OXS.qCloseLmt && !(+OXS.qClosePx > 0)) { const ii = OX.inst[qkInst()]; OXS.qClosePx = ii ? fmtTick(lastPx(), ii.tick) : String(lastPx()); } oxSave(); qkRender(); });
+  const cpx = $("qkCpx"); if (cpx) cpx.oninput = () => { OXS.qClosePx = cpx.value.trim(); oxSave(); W.querySelectorAll('[data-q^="close"] small').forEach(s => { s.textContent = qkPctTxt(); }); };
+  const cnw = $("qkCnow"); if (cnw) cnw.onclick = () => { const ii = OX.inst[qkInst()]; OXS.qClosePx = ii ? fmtTick(lastPx(), ii.tick) : String(lastPx()); oxSave(); qkRender(); };
   $("qkCo").onchange = () => coSet($("qkCo").checked); $("qkPnl").onclick = () => pnlOpen();
   W.querySelectorAll("input[name=qkB]").forEach(r => r.onchange = () => { OXS.qBasis = r.value; oxSave(); qkRender(); });
   W.querySelectorAll("[data-qv]").forEach(el => el.oninput = () => { OXS[el.dataset.qv] = el.value.trim(); oxSave(); qkUpdate(); });
@@ -3339,10 +3380,16 @@ async function qkOpen(lg) {
   const d = await step("주문", () => priv("POST", "/api/v5/trade/order", body));
   qkMsg((lg ? "롱 오픈 " : "숏 오픈 ") + sz + "계약 시장가 주문 보냄 — 체결 확인 중…" + (st.sl ? " · 손절 " + f(st.sl) : "") + (st.tp ? " · 익절 " + f(st.tp) : "") + " (" + (d[0] && d[0].ordId) + ")" + (!lsm && qkPos(lg ? "short" : "long").length ? " · 단방향 모드라 반대 포지션이 먼저 줄어요" : ""));
   oxAfter(); }
-function qkPctTxt() { const p = +OXS.qPct || 100; return p >= 100 ? "전량 시장가" : p + "% 시장가"; }
+function qkPctTxt() { const p = +OXS.qPct || 100, a = p >= 100 ? "전량" : p + "%"; return OXS.qCloseLmt ? a + " 지정가 " + (+OXS.qClosePx > 0 ? fmtP(+OXS.qClosePx) : "–") : a + " 시장가"; }
 // 청산 비율만큼 시장가로 (같은 방향 포지션이 교차·격리 둘이면 둘 다 같은 비율로)
 async function qkClose(dir) {
   const ps = qkPos(dir), pct = +OXS.qPct || 100, nm = dir === "long" ? "롱" : "숏"; if (!ps.length) return qkMsg(P.sym + " " + nm + " 포지션이 없어요", 1);
+  if (OXS.qCloseLmt) {                                                 // 지정가로 정리
+    const px = +OXS.qClosePx; if (!(px > 0)) return qkMsg("청산 가격을 넣어 주세요 (청산 방식 → 지정가 옆 칸)", 1);
+    qkMsg(nm + " " + (pct >= 100 ? "전량" : pct + "%") + " 지정가 정리 거는 중…"); let n = 0;
+    for (const p of ps) n += await closeLimit(p, pct, px);
+    qkMsg(nm + " " + +n.toFixed(6) + "계약 지정가 정리 " + fmtP(px) + " 걸었어요 — 대기 주문에 있고, 가격 숫자를 끌어서 옮길 수 있어요" + ((dir === "long" ? px <= lastPx() : px >= lastPx()) ? " (지금 가격 넘어서 바로 체결될 수 있어요)" : ""));
+    return oxAfter(); }
   qkMsg(nm + " " + (pct >= 100 ? "전량" : pct + "%") + " 청산 보내는 중…"); let n = 0;
   for (const p of ps) n += await closePart(p, pct);
   qkMsg(nm + " " + +n.toFixed(6) + "계약 (" + (pct >= 100 ? "전량, 걸려 있던 익절·손절도 취소" : pct + "%" + (ps.length > 1 ? ", 교차·격리 각각" : "")) + ") 시장가 청산 보냄 — 체결 확인 중…");
@@ -3425,6 +3472,9 @@ function coRender(ii) {
       (levShiftTxt(lev) ? '<br><span class="qwarn" style="display:block">⚙ ' + esc(levShiftTxt(lev)) + "</span>" : "") +
       (mg > 0 && sz < ii.min ? ' <b class="dn">최소 수량보다 작아요</b>' : "") + (lev > OXS.maxLev ? ' <b class="dn">배율이 내 한도 ' + OXS.maxLev + "배 넘음</b>" : "") + "</div>" +
     '<div id="coErr" class="bad" style="font-size:11.5px"></div>' +
+    (OX.pos.some(p => p.instId === qkInst()) ? '<div class="qinfo" style="margin-top:6px"><b>이 가격에 포지션 지정가 정리</b></div>' + OX.pos.filter(p => p.instId === qkInst()).map(p => { const plg = isLongPos(p), k = OX.pos.indexOf(p);
+      return '<div class="cocl"><span class="' + (plg ? "up" : "dn") + '">' + (plg ? "롱" : "숏") + " " + Math.abs(+p.pos) + (p.mgnMode === "cross" ? " 교차" : " 격리") + "</span>" +
+        [50, 100].map(x => '<button data-ccl="' + k + ':' + x + '">' + (x === 100 ? "전량" : x + "%") + " " + (plg ? "매도" : "매수") + "</button>").join("") + "</div>"; }).join("") : "") +
     '<button class="qb ' + (lg ? "up" : "dn") + (now ? " now" : "") + '" id="coGo" style="width:100%">' + (lg ? "롱" : "숏") + " 지정가 주문<small>" + (now ? "지금 가격보다 " + (lg ? "위" : "아래") + " → 바로 체결돼요" : sz + "계약 @ " + f(px)) + "</small></button>";
   const hint = () => { const sl = +$("coSl").value || 0, tp = +$("coTp").value || 0, q = sz * ii.ct, t = [];
     if (sl > 0) t.push('손절 시 약 <b class="dn">' + ((sl - px) * q * (lg ? 1 : -1)).toFixed(2) + "</b>"); if (tp > 0) t.push('익절 시 약 <b class="up">+' + ((tp - px) * q * (lg ? 1 : -1)).toFixed(2) + "</b>");
@@ -3434,6 +3484,12 @@ function coRender(ii) {
   M.querySelectorAll("[data-cs]").forEach(b => b.onclick = () => { CO.lg = b.dataset.cs === "L"; coDefaults(ii); coRender(ii); });
   M.querySelectorAll("[data-cq]").forEach(b => b.onclick = () => { const [q, x] = b.dataset.cq.split(":"), k = ((q === "sl") === lg ? -1 : 1) * +x / 100; CO[q] = f(px * (1 + k)); $(q === "sl" ? "coSl" : "coTp").value = CO[q]; hint(); });
   $("coGo").onclick = () => coSend(lg, px, +$("coSl").value || 0, +$("coTp").value || 0);
+  // 포지션 정리 버튼: 한 번 누르면 '한 번 더', 다시 누르면 지정가 정리
+  M.querySelectorAll("[data-ccl]").forEach(b => b.onclick = async () => {
+    if (!b.classList.contains("arm")) { M.querySelectorAll("[data-ccl].arm").forEach(x => { x.classList.remove("arm"); x.textContent = x.dataset.t; }); b.dataset.t = b.textContent; b.classList.add("arm"); b.textContent = "한 번 더 → 정리"; setTimeout(() => { if (b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = b.dataset.t; } }, 3000); return; }
+    const [k, pc] = b.dataset.ccl.split(":").map(Number), p = OX.pos[k]; if (!p) return; M.classList.add("busy");
+    try { const sz = await closeLimit(p, pc, px); coClose(); toast("<b>" + (isLongPos(p) ? "롱" : "숏") + " " + sz + "계약 지정가 정리</b> " + f(px) + " 걸었어요", isLongPos(p) ? "up" : "dn", null, 6000); oxAfter(); }
+    catch (e) { const er = $("coErr"); if (er) er.textContent = e.message; } finally { M.classList.remove("busy"); } });
   $("coX").onclick = coClose; }
 async function coSend(lg, px, sl, tp) {
   const M = $("coMenu"); if (M.classList.contains("busy")) return; const er = $("coErr"); if (er) er.textContent = "";
