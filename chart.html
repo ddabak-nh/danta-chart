@@ -113,6 +113,7 @@
   #lnGrip { position:absolute; z-index:8; display:flex; align-items:center; justify-content:center; gap:3px; height:22px; border-radius:5px; color:#fff; font:700 11.5px/1 sans-serif; white-space:nowrap;
     cursor:ns-resize; user-select:none; touch-action:none; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.25); opacity:0; pointer-events:none; transform:translateY(1px) scale(.96); transition:opacity .1s, transform .12s, box-shadow .12s; }
   #lnGrip.on { opacity:1; pointer-events:auto; transform:translateY(-2px) scale(1.06); box-shadow:0 5px 12px rgba(0,0,0,.38); }
+  #lnGrip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnGrip.drag { transform:translateY(-2px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); }
   #coPlus { position:absolute; z-index:6; width:18px; height:18px; padding:0; display:none; align-items:center; justify-content:center; font:700 14px/1 sans-serif; border-radius:4px;
     background:#2962FF; color:#fff; border:0; box-shadow:0 1px 4px rgba(0,0,0,.3); cursor:pointer; } #coPlus.on { display:flex; } #coPlus:hover { background:#1e4fd6; transform:scale(1.15); }
@@ -289,7 +290,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-07 19:56", BUILD_NOTE = "\uac00\uaca9\ud45c \uc704\uc5d0 \ub9c8\uc6b0\uc2a4\ub97c \uc62c\ub9ac\uba74 \uc190\uc7a1\uc774\uac00 \ub5a0\uc624\ub974\uace0, \uadf8\uac78 \ub04c\uba74 \uc190\uc808\u00b7\uc775\uc808\u00b7\uc9c0\uc815\uac00 \ubcc0\uacbd (\ucc28\ud2b8 \ub208\uae08 \uc548 \ub298\uc5b4\ub0a8)";
+const BUILD = "2026-12-07 21:25", BUILD_NOTE = "\uc190\uc7a1\uc774\ub85c \ub04c \ub54c \ud654\uba74 \ub5a8\ub9bc \uc218\uc815 (\ub044\ub294 \ub3d9\uc548 \ucc28\ud2b8 \uac00\uaca9\ud45c\ub294 \uc7a0\uae50 \uc228\uae40)";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -2550,7 +2551,7 @@ function oxLines() {
     // 아직 안 체결된 지정가에 붙은 익절·손절 (체결되면 포지션 익절·손절이 됨)
     const at = (o.attachAlgoOrds && o.attachAlgoOrds.length) ? o.attachAlgoOrds : (o.tpTriggerPx || o.slTriggerPx) ? [{ tpTriggerPx:o.tpTriggerPx, slTriggerPx:o.slTriggerPx, legacy:true }] : [];
     at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "지정가 익절 ↕", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "지정가 손절 ↕", 3, { kind:"asl", ord:o, at:x }); }); }); }
-function plSet(line, o) { line.applyOptions(o); }
+function plSet(line, o) { line.applyOptions(Object.assign({ axisLabelVisible:true }, o)); }
 // 주문 관련 선은 지금 캔들부터 오른쪽으로만 그림 (지난 차트는 가리지 않게) — 가격표·이름표는 그대로
 function oxSegX() { const n = G.bars ? G.bars.length : 0; if (!n) return 0; const x = chart.timeScale().logicalToCoordinate(n - 1); return x == null ? 0 : Math.max(0, x); }
 function oxSegDraw(cx, size) { if (!OX.lines.length) return; const x0 = oxSegX(); if (x0 >= size.width) return;
@@ -2934,6 +2935,7 @@ WRAP.addEventListener("pointerdown", e => {
   const q = chartXY(e); if (!q.ok) return; const m = lineAt(q.y, e.pointerType === "touch" ? 14 : 9, q.x); if (!m) return;
   if (typeof drag !== "undefined" && drag) return;                     // 그림을 끄는 중이면 그림이 먼저
   LD.drag = { m, y0:q.y, moved:false }; tagDown = null; chart.applyOptions({ handleScroll:false, handleScale:false }); e.preventDefault(); e.stopImmediatePropagation();
+  if (typeof coPlusHide === "function") coPlusHide();
   if (e.pointerType === "touch") { gripShow(m); LD.drag.grip = true; GRIP.classList.add("drag"); } }, true);
 ["mousedown", "touchstart"].forEach(t => WRAP.addEventListener(t, e => { if (LD.drag) { e.preventDefault(); e.stopPropagation(); } }, { capture:true, passive:false }));
 // ---- 떠오르는 손잡이 (가격표 위) ----
@@ -2944,7 +2946,7 @@ function gripPos(m, y, px) { const r = $("chart").getBoundingClientRect(), aw = 
 function gripShow(m) { const y = sC.priceToCoordinate(m.price); if (y == null) return gripHide(); gripPos(m, y); GRIP.title = (m.title || "").replace(" ↕", "") + " — 잡고 위아래로 끌면 가격 변경"; GRIP.classList.add("on"); LD.gm = m; }
 function gripHide() { if (LD.drag && LD.drag.grip) return; GRIP.classList.remove("on", "drag"); LD.gm = null; }
 GRIP.addEventListener("pointerdown", e => { if (e.button !== 0 || !LD.gm) return; e.preventDefault(); e.stopPropagation(); try { GRIP.setPointerCapture(e.pointerId); } catch (x) {}
-  LD.drag = { m:LD.gm, y0:chartXY(e).y, moved:false, grip:true }; GRIP.classList.add("drag"); tagDown = null; chart.applyOptions({ handleScroll:false, handleScale:false }); });
+  LD.drag = { m:LD.gm, y0:chartXY(e).y, moved:false, grip:true }; GRIP.classList.add("drag"); if (typeof coPlusHide === "function") coPlusHide(); tagDown = null; chart.applyOptions({ handleScroll:false, handleScale:false }); });
 WRAP.addEventListener("pointerleave", () => { if (!LD.drag) gripHide(); });
 window.addEventListener("pointercancel", () => { const d = LD.drag; if (!d) return; LD.drag = null; chart.applyOptions({ handleScroll:true, handleScale:true }); GRIP.classList.remove("on", "drag"); LD.gm = null;
   plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); });
@@ -2957,11 +2959,17 @@ window.addEventListener("pointermove", e => {
     if (m) { if (LD.gm !== m) gripShow(m); } else if (LD.gm) gripHide(); }
   if (!LD.drag) { if (OX.keys && q.ok && e.pointerType !== "touch" && DR.mode === "cursor" && lineAt(q.y, 9, q.x)) { $("chart").style.cursor = "ns-resize"; const pa = $("chart").querySelectorAll("canvas"); pa.forEach(c => { if (c.style.cursor !== "ns-resize") c.dataset.cur = c.style.cursor; c.style.cursor = "ns-resize"; }); LD.hov = true; }
     else if (LD.hov) { LD.hov = false; $("chart").querySelectorAll("canvas").forEach(c => { c.style.cursor = c.dataset.cur || ""; }); } return; }
-  const d = LD.drag, m = d.m, p = sC.coordinateToPrice(Math.max(0, q.y)); if (p == null) return; if (Math.abs(q.y - d.y0) > 3) d.moved = true;
-  const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1; d.px = roundTick(p, tk);
-  if (d.grip) gripPos(m, Math.max(0, q.y), d.px);
-  const cross = lineCross(m, d.px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind];
-  plSet(m.line, { price:d.px, title:nm + " → " + fmtTick(d.px, tk) + (cross ? (m.kind === "ord" ? " (놓으면 바로 체결)" : " (놓으면 시장가 청산)") : " (놓으면 변경)"), color:cross ? "#f5a623" : m.color }); }, { passive:true });
+  const d = LD.drag; d.qy = Math.max(0, q.y); if (Math.abs(q.y - d.y0) > 3) d.moved = true;
+  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (LD.drag !== d) return; ldFrame(d); }); }, { passive:true });
+// 끄는 동안: 차트 쪽 가격표·이름표는 숨기고(다른 가격표가 밀리며 화면이 떨리지 않게) 손잡이에 가격·설명을 보여 줌
+function ldFrame(d) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == null) return;
+  const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, px = roundTick(p, tk); if (px === d.px) return; d.px = px;
+  const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind];
+  m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:cross ? "#f5a623" : m.color });
+  if (!d.grip) { gripShow(m); d.grip = true; GRIP.classList.add("drag"); }
+  gripPos(m, sC.priceToCoordinate(px) ?? d.qy, px);
+  if (cross) GRIP.style.background = "#f5a623";
+  GRIP.insertAdjacentHTML("beforeend", '<span class="gh">' + nm + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : "놓으면 시장가 청산") : "놓으면 변경") + "</span>"); }
 window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; chart.applyOptions({ handleScroll:true, handleScale:true }); GRIP.classList.remove("on", "drag"); LD.gm = null;
   if (!d.moved || !(d.px > 0) || Math.abs(d.px - d.m.price) < 1e-9) { plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); return; }
   lineMove(d.m, d.px); });
