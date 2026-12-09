@@ -113,6 +113,19 @@
   #lnGrip { position:absolute; z-index:8; display:flex; align-items:center; justify-content:center; gap:3px; height:22px; border-radius:5px; color:#fff; font:700 11.5px/1 sans-serif; white-space:nowrap;
     cursor:ns-resize; user-select:none; touch-action:none; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.25); opacity:0; pointer-events:none; transform:translateY(1px) scale(.96); transition:opacity .1s, transform .12s, box-shadow .12s; }
   #lnGrip.on { opacity:1; pointer-events:auto; transform:translateY(-2px) scale(1.06); box-shadow:0 5px 12px rgba(0,0,0,.38); }
+  /* 내 포지션·주문 가격 칩 [가격 | 이름] — 눈금 위에서 서로 비켜 서고, 손절·익절·지정가 칩은 잡고 끌면 가격 변경 */
+  #lnChips { position:absolute; left:0; right:0; top:0; height:0; z-index:7; pointer-events:none; }
+  .lnChip { position:absolute; left:0; display:inline-flex; align-items:stretch; height:20px; border-radius:3px; color:#fff; font:600 11px/20px sans-serif; white-space:nowrap; pointer-events:auto; user-select:none; -webkit-user-select:none;
+    box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .12s, box-shadow .12s; }
+  #lnChips.r .lnChip { left:auto; right:0; flex-direction:row-reverse; }
+  .lnChip .cp { padding:0 5px; text-align:right; font-variant-numeric:tabular-nums; box-sizing:border-box; } .lnChip .cn { padding:0 6px; border-left:1px solid rgba(255,255,255,.55); }
+  #lnChips.r .lnChip .cn { border-left:0; border-right:1px solid rgba(255,255,255,.55); }
+  .lnChip.dr { cursor:ns-resize; touch-action:none; } .lnChip.dr:hover { transform:translateY(-2px) scale(1.04); box-shadow:0 4px 10px rgba(0,0,0,.35); z-index:2; }
+  .lnChip.hold { transition:transform .35s ease-out, box-shadow .35s; transform:translateY(-3px) scale(1.08); box-shadow:0 6px 14px rgba(0,0,0,.4); z-index:3; }
+  .lnChip.drag { transform:translateY(-3px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); z-index:4; transition:none; }
+  .lnChip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
+  #lnChips.r .lnChip .gh { left:auto; right:calc(100% + 6px); }
+  @media (max-width:900px) { .lnChip { height:23px; font-size:12px; line-height:23px; } }
   #lnGrip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnGrip.drag { transform:translateY(-2px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); }
   #coPlus { position:absolute; z-index:6; width:18px; height:18px; padding:0; display:none; align-items:center; justify-content:center; font:700 14px/1 sans-serif; border-radius:4px;
@@ -235,6 +248,18 @@
     #toasts { top:auto; bottom:70px; } .toast.sm .tsub { display:none; } #qk { width:220px; } .qb { padding:10px 4px; font-size:15px; } .qgrip { display:none; } #alertBox { top:50px; } #alOk { padding:14px; font-size:16px; } .rng input { width:110px; } #ordPanel { padding-top:6px; } .levr input[type=range]::-webkit-slider-thumb { width:26px; height:26px; } .levt { font-size:12px; } .levt span { padding:2px 5px; } .ofs input, .ofs select { font-size:16px; } .mbox { width:96vw; }
   }
   @media (max-width:400px) { #connTxt { display:none; } header { gap:4px 4px; padding-left:5px; padding-right:5px; } header select { padding:3px 2px; font-size:13px; } header button { padding:3px 5px; font-size:13px; } #px { font-size:14px; } }
+  #autoPill { font-size:12px; padding:2px 8px; border-radius:10px; cursor:pointer; font-weight:600; white-space:nowrap; } #autoPill.on { background:#089981; color:#fff; } #autoPill.lock { background:#F23645; color:#fff; } #autoPill.al { background:#e3ecff; color:#2962FF; }
+  #oAuto .fhd { display:flex; justify-content:space-between; align-items:center; gap:6px; cursor:pointer; }
+  .aust { font-size:11.5px; padding:1px 7px; border-radius:9px; white-space:nowrap; } .aust.off { background:#eef0f4; color:#6a6d78; } .aust.al { background:#e3ecff; color:#2962FF; } .aust.on { background:#089981; color:#fff; } .aust.lock { background:#F23645; color:#fff; }
+  .aulev { display:flex; flex-wrap:wrap; gap:6px 4px; align-items:center; padding-top:4px; } .aulev > span { font-size:12px; color:#6a6d78; margin-right:2px; }
+  .aulev .lv { position:relative; padding:4px 7px; font-size:12.5px; border:1px solid #d1d4dc; background:#fff; border-radius:6px; }
+  .aulev .lv.rec { border-color:#089981; background:#e6f6f1; color:#05664f; font-weight:600; } .aulev .lv.warn { border-color:#f0a020; background:#fff6e6; color:#9a5b00; } .aulev .lv.risk { border-color:#F23645; background:#fdecee; color:#b3261e; }
+  .aulev .lv.on { color:#fff !important; } .aulev .lv.rec.on { background:#089981; } .aulev .lv.warn.on { background:#e08a00; border-color:#e08a00; } .aulev .lv.risk.on { background:#F23645; } .aulev .lv.ok.on { background:#131722; border-color:#131722; }
+  .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
+  .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
+  .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
+  .aug { color:#089981; } .auo { color:#e08a00; } .aur { color:#F23645; }
+  .ausig, .aulog, .aupos { font-size:12px; line-height:1.55; } .aupos { background:#f4f8ff; border-radius:6px; padding:5px 8px; } .aulog { color:#6a6d78; max-height:110px; overflow:auto; } .aulog .bad { color:#F23645; }
 </style>
 </head>
 <body>
@@ -244,7 +269,7 @@
   <span id="px">–</span>
   <span id="st"></span>
   <button id="snd">🔕<span class="lbl"> 소리 켜기</span></button>
-  <button id="ordBtn">💱<span class="lbl"> 주문</span></button>
+  <button id="ordBtn">💱<span class="lbl"> 주문</span></button><span id="autoPill" style="display:none" onclick="openOrd()" title="자동 주문 상태 — 누르면 주문 창"></span>
   <button id="qkBtn">⚡<span class="lbl"> 빠른 주문</span></button>
   <button id="indBtn">📊<span class="lbl"> 지표</span></button>
   <button id="listBtn">📋</button>
@@ -259,8 +284,8 @@
     <div id="list"></div>
     <div id="ordPanel">
       <div class="ohead"><b>OKX 주문</b><span id="oMode"></span><button id="oQk" onclick="qkOpenWin()">⚡ 빠른 주문 창</button><button id="oClose">✕ 닫기</button></div>
-      <div id="oMsg"></div><div id="oConn"></div><div class="ofs" id="oBalBox" style="display:none"><div id="oBal"></div><div id="oTr"></div></div><div id="oAcct"></div><div id="oForm"></div>
-      <div class="note">모든 주문은 확인창에서 한 번 더 눌러야 나가요. 신호를 자동으로 주문하지 않아요. 백테스트에서 신호를 기계적으로 따르면 손실이었으니 판단 보조로만 쓰세요.</div>
+      <div id="oMsg"></div><div id="oConn"></div><div class="ofs" id="oBalBox" style="display:none"><div id="oBal"></div><div id="oTr"></div></div><div class="ofs" id="oAuto"></div><div id="oAcct"></div><div id="oForm"></div>
+      <div class="note">직접 하는 주문은 확인창에서 한 번 더 눌러야 나가요. 자동 주문은 위 🤖 칸을 켰을 때 체크한 전략(4시간 BNF · 15분 패트릭 BNF 반대)만 나가요.</div>
     </div>
     <div id="panel">
       <div class="ohead"><b>설정</b><button id="setX">✕ 닫기</button></div>
@@ -290,7 +315,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-07 21:25", BUILD_NOTE = "\uc190\uc7a1\uc774\ub85c \ub04c \ub54c \ud654\uba74 \ub5a8\ub9bc \uc218\uc815 (\ub044\ub294 \ub3d9\uc548 \ucc28\ud2b8 \uac00\uaca9\ud45c\ub294 \uc7a0\uae50 \uc228\uae40)";
+const BUILD = "2026-12-09 22:33", BUILD_NOTE = "\uc790\ub3d9 \uc8fc\ubb38\uc5d0 15\ubd84 \ud328\ud2b8\ub9ad(BNF \ubc18\ub300 \ubc29\ud5a5) \ucd94\uac00 \u00b7 \uc804\ub7b5\ubcc4 \ucf1c\uae30\u00b7\ubc30\uc728";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -795,7 +820,7 @@ const DEF = {
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
   showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
-  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
+  absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7,
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
@@ -1196,7 +1221,7 @@ function pushEvent(e, live) {
   const key = e.kind + "|" + e.t + "|" + e.text; if (G.seen.has(key)) return; G.seen.add(key);
   e.live = live; G.evList.push(e); G.evList.sort((a, b) => b.t - a.t); if (G.evList.length > 300) G.evList.length = 300;
   renderList(live ? e : null);
-  if (live && !/진입 안 함/.test(e.text) && !(typeof sigAlert === "function" && sigAlert(e)) && typeof toast === "function")
+  if (live && !e.wait && !/진입 안 함/.test(e.text) && !(typeof sigAlert === "function" && sigAlert(e)) && typeof toast === "function")
     toast("<b>" + e.kind + "</b> " + e.text, e.side > 0 ? "up" : e.side < 0 ? "dn" : "", () => jumpTo(e.t));     // 알림을 안 켠 신호는 조용히 띠로만
 }
 function renderList(fresh) {
@@ -1337,6 +1362,29 @@ function buildPanes() {
 buildPanes();
 function setPanes() { buildPanes(); if (G.bars.length) recompute(true); setTimeout(() => { renderTable(); placeFs(); }, 50); }
 
+// ---------- ⏱ 신호 지연: 신호가 뜨고 N봉 뒤(그 봉 마감)에 진입 신호 ----------
+//  BNF·파비오·패트릭 매수/매도 신호에 적용. 그 사이 손절가를 건드렸으면 무효, 익절가에 이미 닿았으면 건너뜀(이미 다 감)
+//  진입가 = N봉 뒤 종가 · 손절 = 원래 신호 손절(구조) · 익절 = BNF 손절폭 3배 / 파비오 손익비 / 패트릭 원래 2차 목표(지났으면 손절폭 2배)
+//  원래 신호 자리 태그는 회색으로 "⏱ n봉 뒤" 를 보여 주고, 알림·주문은 N봉 뒤 태그에서
+function sigDelayApply(R, B, nC) {
+  const D = Math.max(0, Math.round(+P.sigDelay || 0)); if (!D) return;
+  const evLab = new Map(); for (const L of R.labels) if (L.sig && L.sig.ev) evLab.set(L.sig.ev, L);
+  const add = [], fp = v => fmtP(v);
+  for (const e of R.events) { if (!e.side || !e.d || !(e.d.sl > 0) || !/^(BNF|파비오|패트릭)$/.test(e.kind)) continue;
+    const lg = e.side > 0, sl = +e.d.sl, tp0 = +e.d.tp || 0, j = e.i + D, last = Math.min(j, nC - 1); let bad = null;
+    for (let k = e.i + 1; k <= last; k++) { const b = B[k]; if (lg ? b.l <= sl : b.h >= sl) { bad = "손절가 닿아 무효"; break; } if (tp0 > 0 && (lg ? b.h >= tp0 : b.l <= tp0)) { bad = "익절가 이미 도달"; break; } }
+    e.wait = true; e.text += " — ⏱ " + D + "봉 뒤 진입 대기";
+    const L = evLab.get(e); if (L) { L.bg = "rgba(120,123,134,0.62)"; L.sig = { kind:e.kind, side:e.side, none:"wait", D, left:Math.max(0, j - (nC - 1)), bad };
+      L.text += bad ? " · " + bad : j >= nC ? " ⏱" + (j - nC + 1) + "봉 뒤" : " ⏱"; }
+    if (bad || j >= nC) continue;
+    const e2 = B[j].c, risk = Math.abs(e2 - sl); if (lg ? e2 <= sl : e2 >= sl) continue;
+    const tp2 = e.kind === "BNF" ? e2 + e.side * 3 * risk : e.kind === "파비오" ? e2 + e.side * (+P.fRR || 2) * risk : (tp0 > 0 && (lg ? tp0 > e2 : tp0 < e2) ? tp0 : e2 + e.side * 2 * risk);
+    const d = { e:e2, sl, tp:tp2 }, nm = e.kind + " " + (lg ? "매수" : "매도");
+    const ne = { i:j, t:B[j].t, kind:e.kind, side:e.side, d, text:"⏱ " + D + "봉 뒤 진입 · " + nm + " " + fp(e2) + " · 손절 " + fp(sl) + " · 익절 " + fp(tp2) + " (원래 신호 " + hm(e.t) + ")" };
+    add.push(ne);
+    R.labels.push({ x:j, yloc:lg ? "below" : "above", text:nm + " ⏱", style:lg ? "up" : "down", bg:lg ? "rgba(41,98,255,0.88)" : "rgba(242,54,69,0.88)", fg:"#fff", size:"small",
+      sig:{ kind:e.kind, side:e.side, d, t:B[j].t, text:ne.text, ev:ne, delayed:D, src:e } }); }
+  R.events.push(...add); R.events.sort((a, b) => a.i - b.i); }
 // ---------- 계산 + 그리기 ----------
 function recompute(full) {
   const B = G.bars; if (!B.length) return;
@@ -1350,7 +1398,8 @@ function recompute(full) {
     for (const L of R.labels) { if (L.yloc !== "above" && L.yloc !== "below") continue;
       const k = /^BNF (매수|매도)/.test(L.text) ? "BNF" : /^파비오 (매수|매도)/.test(L.text) ? "파비오" : /^(매수|매도) [RABF]/.test(L.text) ? "패트릭" : null; if (!k) continue;
       const s = /매수/.test(L.text) ? 1 : -1, e = (evAt[L.x] || []).find(x => x.kind === k && x.side === s);
-      L.sig = e ? { kind:k, side:s, d:e.d, t:e.t, text:e.text } : { kind:k, side:s, none:/보유중/.test(L.text) ? "hold" : "opp" }; } }
+      L.sig = e ? { kind:k, side:s, d:e.d, t:e.t, text:e.text, ev:e } : { kind:k, side:s, none:/보유중/.test(L.text) ? "hold" : "opp" }; }
+    sigDelayApply(R, B, nC); }
   // 이격: 꼭짓점(좌우 3봉 중 가장 낮은 저가·높은 고가)에서 기준의 절반 넘게 벌어졌으면 % 표시
   R.devLab = []; const hide = typeof DR !== "undefined" && DR.hideInd;
   if (P.devTag && !hide) { const E = R.e25, K = 3;
@@ -1391,7 +1440,7 @@ function recompute(full) {
   }
   // 신호 기록 (화면 연 뒤 마감된 봉 = 새 신호)
   const tf = TFS[P.tf].ms;
-  for (const e of R.events) pushEvent({ t:e.t, kind:e.kind, side:e.side, text:e.text, d:e.d }, G.loadT > 0 && e.t + tf > G.loadT);
+  for (const e of R.events) pushEvent({ t:e.t, kind:e.kind, side:e.side, text:e.text, d:e.wait ? null : e.d, wait:e.wait }, G.loadT > 0 && e.t + tf > G.loadT);
   renderTable(); legend(null); mainLayer.req && mainLayer.req(); paneLayer.req && paneLayer.req(); if (typeof drawReq === "function") drawReq(); if (full) vpPoc();
   $("px").textContent = fmtP(B[B.length - 1].c);
 }
@@ -2539,8 +2588,9 @@ function oxLines() {
   if (LD.drag) return;                                                 // 선을 끄는 중에는 다시 그리지 않음
   OX.lines.forEach(l => { try { sC.removePriceLine(l); } catch (e) {} }); OX.lines = []; OX.lineMeta = [];
   if (!OX.keys || !OXS.showLines) return; const id = P.sym + "-USDT-SWAP";
-  const add = (price, color, title, style, meta) => { if (!(+price > 0)) return; const l = sC.createPriceLine({ price:+price, color, lineWidth:2, lineStyle:style == null ? 2 : style, lineVisible:false, axisLabelVisible:true, title });
-    OX.lines.push(l); if (meta) OX.lineMeta.push(Object.assign({ line:l, price:+price, color, title }, meta)); };
+  // 가격표·이름표는 차트 기본 대신 직접 만든 칩(chip)으로 — 겹치면 칩끼리 비켜 서고, 칩을 잡고 끌면 가격 변경
+  const add = (price, color, title, style, meta) => { if (!(+price > 0)) return; const l = sC.createPriceLine({ price:+price, color, lineWidth:2, lineStyle:style == null ? 2 : style, lineVisible:false, axisLabelVisible:false, title:"" });
+    l._chip = { title, color, meta:null }; OX.lines.push(l); if (meta) { const m = Object.assign({ line:l, price:+price, color, title }, meta); OX.lineMeta.push(m); l._chip.meta = m; } };
   OX.pos.filter(p => p.instId === id).forEach(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0);
     add(p.avgPx, lg ? "#089981" : "#F23645", "내 " + (lg ? "롱" : "숏") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가"); });
   // 익절·손절이 여러 개면 어느 포지션 것인지 (교차/격리 · 수량) 같이 표시
@@ -2550,11 +2600,44 @@ function oxLines() {
     add(o.px, it.color, "내 " + it.txt + " 지정가 " + (it.close ? "(" + it.act + " " + o.sz + "계약) " : "") + "↕", 1, { kind:"ord", ord:o });
     // 아직 안 체결된 지정가에 붙은 익절·손절 (체결되면 포지션 익절·손절이 됨)
     const at = (o.attachAlgoOrds && o.attachAlgoOrds.length) ? o.attachAlgoOrds : (o.tpTriggerPx || o.slTriggerPx) ? [{ tpTriggerPx:o.tpTriggerPx, slTriggerPx:o.slTriggerPx, legacy:true }] : [];
-    at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "지정가 익절 ↕", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "지정가 손절 ↕", 3, { kind:"asl", ord:o, at:x }); }); }); }
-function plSet(line, o) { line.applyOptions(Object.assign({ axisLabelVisible:true }, o)); }
+    at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "지정가 익절 ↕", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "지정가 손절 ↕", 3, { kind:"asl", ord:o, at:x }); }); });
+  chipsBuild(); }
+// ---------- 가격 칩 ----------
+//  [가격 | 이름] 상자를 가격 눈금 위에. 서로 겹치면 아래로 비켜 서고(선 위치와 조금 달라도 숫자는 정확), 내 손절·익절·지정가는 잡고 끌면 가격 변경
+let CHIPS = null;
+function chipsBox() { if (!CHIPS) { CHIPS = document.createElement("div"); CHIPS.id = "lnChips"; WRAP.appendChild(CHIPS); } return CHIPS; }
+function chipsBuild() { const B = chipsBox(); B.innerHTML = "";
+  OX.lines.forEach(l => { const c = l._chip; if (!c) return; const el = document.createElement("div"); el.className = "lnChip" + (c.meta ? " dr" : ""); el.style.background = c.color;
+    el.innerHTML = '<b class="cp"></b><span class="cn">' + esc(c.title.replace(/^내 /, "")) + "</span>"; c.el = el; B.appendChild(el);
+    if (c.meta) { el.title = "잡고 위아래로 끌면 가격 변경"; el.addEventListener("pointerdown", e => chipDown(e, c.meta)); } });
+  chipsLayout(); }
+function chipsLayout() { const B = CHIPS; if (!B) return; const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height, aw = axW(), h = MOB ? 23 : 20;
+  const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, d = LD.drag, it = [];
+  B.classList.toggle("r", !P.axisL);
+  OX.lines.forEach(l => { const c = l._chip; if (!c || !c.el) return; let o; try { o = l.options(); } catch (e) { return; }
+    const y = sC.priceToCoordinate(o.price); c.el.querySelector(".cp").style.minWidth = aw + "px";
+    if (y == null || y < -4 || y > H + 4) { c.el.style.display = "none"; return; } c.el.style.display = "";
+    if (!(d && d.m === c.meta)) c.el.querySelector(".cp").textContent = fmtTick(o.price, tk);
+    it.push({ c, y:d && d.m === c.meta ? null : y }); });
+  // 끄는 중인 칩은 손가락·마우스 위치 그대로, 나머지는 위에서부터 겹치지 않게
+  let last = -1e9; it.filter(x => x.y != null).sort((a, b) => a.y - b.y).forEach(x => { const yc = Math.max(x.y, last + h + 1); last = yc; x.c.el.style.top = Math.round(yc - h / 2) + "px"; }); }
+let chipsReq = 0; const chipsSoon = () => { if (!chipsReq) chipsReq = requestAnimationFrame(() => { chipsReq = 0; chipsLayout(); }); };
+// 마우스: 누르면 바로 끌기 (올리면 살짝 떠오름) · 손가락: 꾸욱(0.35초) 누르면 칩이 떠오르고 그때부터 끌기 — 스치기만 하면 안 움직임
+function chipDown(e, m) { if (e.button !== 0 || LD.drag) return; e.preventDefault(); e.stopPropagation(); const el = m.line._chip.el; try { el.setPointerCapture(e.pointerId); } catch (x) {}
+  const t = { x:e.clientX, y:e.clientY };
+  const go = () => { LD.drag = { m, rel:true, cy0:t.y, ly0:sC.priceToCoordinate(m.price), y0:0, moved:false }; el.classList.add("drag"); tagDown = null;
+    chart.applyOptions({ handleScroll:false, handleScale:false }); if (typeof coPlusHide === "function") coPlusHide(); };
+  if (e.pointerType === "mouse") return go();
+  el.classList.add("hold");
+  const off = () => { clearTimeout(tm); el.classList.remove("hold"); el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", off); el.removeEventListener("pointercancel", off); };
+  const mv = ev => { if (Math.hypot(ev.clientX - t.x, ev.clientY - t.y) > 10) off(); };
+  const tm = setTimeout(() => { off(); go(); try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {} }, 350);
+  el.addEventListener("pointermove", mv); el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); }
+function plSet(line, o) { if (line._chip) { if ("title" in o && line._chip.meta) line._chip.meta.title = line._chip.meta.title; line.applyOptions(Object.assign({}, o, { axisLabelVisible:false, title:"" })); if (o.color && line._chip.el) line._chip.el.style.background = o.color; chipsSoon(); return; }
+  line.applyOptions(Object.assign({ axisLabelVisible:true }, o)); }
 // 주문 관련 선은 지금 캔들부터 오른쪽으로만 그림 (지난 차트는 가리지 않게) — 가격표·이름표는 그대로
 function oxSegX() { const n = G.bars ? G.bars.length : 0; if (!n) return 0; const x = chart.timeScale().logicalToCoordinate(n - 1); return x == null ? 0 : Math.max(0, x); }
-function oxSegDraw(cx, size) { if (!OX.lines.length) return; const x0 = oxSegX(); if (x0 >= size.width) return;
+function oxSegDraw(cx, size) { chipsSoon(); if (!OX.lines.length) return; const x0 = oxSegX(); if (x0 >= size.width) return;
   OX.lines.forEach(l => { let o; try { o = l.options(); } catch (e) { return; } const y = sC.priceToCoordinate(o.price); if (y == null) return;
     const w = o.lineWidth || 2, ds = [[], [w, w], [2 * w, 2 * w], [6 * w, 6 * w], [w, 4 * w]][o.lineStyle] || [], yy = Math.round(y) + (w % 2 ? 0.5 : 0);
     cx.save(); cx.strokeStyle = o.color; cx.lineWidth = w; cx.setLineDash(ds); cx.beginPath(); cx.moveTo(x0, yy); cx.lineTo(size.width, yy); cx.stroke(); cx.restore(); }); }
@@ -2598,7 +2681,7 @@ function oxRender() {
     if (sv && pin.length < 4) return oxMsg("PIN을 4자리 이상 넣어 주세요 (또는 저장 체크 해제)", 1);
     try { oxMsg("연결 확인 중…"); await oxConnect({ k, s, p }, demo, sv ? pin : null); oxMsg("연결됐어요 (" + (demo ? "모의투자" : "실거래") + ")" + (sv ? " · 이 기기에 암호화 저장" : " · 저장 안 함(새로고침하면 다시 입력)")); }
     catch (e) { oxMsg(e.message, 1); } });
-  trRender(); oxRenderAcct(); oxRenderForm(); }
+  trRender(); oxRenderAcct(); oxRenderForm(); if (window.__auReady) autoRender(); }
 // 칸 접기·펴기 (계정·포지션·대기 주문·최근 체결) — 접어도 한 줄 요약은 보임
 const OXF = () => OXS.fold || (OXS.fold = {});
 const foldH = (k, title, sum) => '<div class="fhd" data-fold="' + k + '"><b>' + (OXF()[k] ? "▸ " : "▾ ") + title + "</b>" + (OXF()[k] && sum ? '<span class="fsm">' + sum + "</span>" : "") + "</div>";
@@ -2675,6 +2758,13 @@ function levShiftTxt(lev, mgn) { const S = levShift(lev, mgn); if (!S.list.lengt
   return S.list.map(x => { const lg = x.p.posSide === "long" || (x.p.posSide === "net" && +x.p.pos > 0); return (lg ? "롱" : "숏") + " " + Math.abs(+x.p.pos) + "계약(교차) " + x.from + "x → " + x.to + "x"; }).join(", ") +
     (S.freed >= 0 ? " · 묶인 증거금 약 " + S.freed.toFixed(2) + " USDT 풀림" : " · 증거금 약 " + (-S.freed).toFixed(2) + " USDT 더 묶임"); }
 function autoMg(lev) { if (!OX.bal) return 0; const l = Math.max(1, +lev || 1), av = OX.bal.avail + levShift(l).freed; return Math.max(0, Math.floor(av / (1 + l * 0.0015) * 100) / 100); }
+// 예상 강제청산가 (대략): 교차는 거래 계정 가용 잔고 전체가, 격리는 넣은 증거금만 손실을 버텨 줌
+//  유지증거금 약 0.4% + 청산 수수료 0.05% 를 빼고 남는 돈이 다 깎이는 가격. OKX 실제 값과 몇십 달러 차이 날 수 있음
+function liqEst(lg, px, qty, mg, mgn) { if (!(px > 0) || !(qty > 0)) return null; const N = px * qty, fee = N * 0.0005;
+  const E = ((mgn || OXS.mgn) === "cross" ? (OX.bal ? OX.bal.avail : mg) + (typeof levShift === "function" ? Math.max(0, levShift(+OXS.lev).freed) : 0) : mg) - fee;
+  const room = (E - N * 0.0045) / qty; if (!(room > 0)) return px; const v = lg ? px - room : px + room; return v > 0 ? v : null; }
+// 손절가가 강제청산가보다 멀면(롱: 더 아래, 숏: 더 위) 손절 전에 강제청산 → 손절이 소용없음
+const slPastLiq = (lg, sl, liq) => sl > 0 && liq > 0 && (lg ? sl <= liq : sl >= liq);
 function autoSz(ii, px, lev) { const mg = autoMg(lev); return px > 0 ? +(Math.floor((mg * lev) / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6) : 0; }
 const mgTxt = () => "Trading 가용 전부";
 const noBalMsg = "Trading 계정에 쓸 수 있는 잔고가 없어요 — OKX 앱에서 자금(Funding) → 거래(Trading)로 옮겨 주세요";
@@ -2762,7 +2852,11 @@ async function oxCalc() {
   if (sl > 0 && (lg ? sl >= px : sl <= px)) errs.push("손절가는 " + (lg ? "진입가보다 아래" : "진입가보다 위") + "여야 해요");
   if (tp > 0 && (lg ? tp <= px : tp >= px)) errs.push("익절가는 " + (lg ? "진입가보다 위" : "진입가보다 아래") + "여야 해요");
   const loss = sl > 0 ? Math.abs(px - sl) * qty : null, gain = tp > 0 ? Math.abs(tp - px) * qty : null, fee = notional * 0.0005 * 2;
-  return { ii, px, lev, mg, sz, qty, notional, sl, tp, loss, gain, fee, errs, lg }; }
+  const liq = liqEst(lg, px, qty, mg);
+  return { ii, px, lev, mg, sz, qty, notional, sl, tp, loss, gain, fee, errs, lg, liq, slBad:slPastLiq(lg, sl, liq) }; }
+function liqLine(r, f) { if (!r.liq) return "예상 강제청산가 — 아주 멀어요"; const d = (r.liq / r.px - 1) * 100;
+  return "예상 강제청산가 ≈ " + f(r.liq) + " (진입가에서 " + (d >= 0 ? "+" : "") + d.toFixed(1) + "%)"; }
+const slBadHtml = (lg, liq, f) => '<div class="bad"><b>⚠ 손절가가 강제청산가(≈' + f(liq) + ')보다 ' + (lg ? "아래" : "위") + "예요.</b> 손절에 닿기 전에 강제청산돼서 손절이 소용없어요. 배율을 낮추거나, 손절을 강제청산가 " + (lg ? "위" : "아래") + "로 올려 주세요.</div>";
 const QK = { px:{ sl:[0.5, 1, 2, 3], tp:[1, 2, 3, 5] }, mg:{ sl:[10, 20, 30, 50], tp:[20, 50, 100, 200] } };
 // 손절·익절 % 가로 막대: 왼쪽 끝 = 안 걸기. 작은 값을 세밀하게 고르도록 제곱 눈금
 function pcMax(q) { return OXS.slBasis === "mg" ? (q === "sl" ? 100 : 500) : (q === "sl" ? 10 : 20); }
@@ -2838,7 +2932,8 @@ async function oxSummary() { const el = $("oSum"); if (!el) return; const r = aw
   ["sl", "tp"].forEach(q => { const rg = $("oR_" + q); if (rg && document.activeElement !== rg) { rg.value = pcToT(pcOf(q), pcMax(q)); pcPaint(q); } });
   const mt = $("oMgT"), lt = levShiftTxt(r.lev); if (mt) mt.innerHTML = OX.bal ? mgTxt() + " <b>" + r.mg.toFixed(2) + " USDT</b> × " + r.lev + "배" + (lt ? '<br><span class="note" style="margin:0">배율 바꾸면 ' + esc(lt) + "</span>" : "") : "잔고 불러오는 중…";
   el.innerHTML = "수량 <b>" + r.sz + "계약</b> = " + +r.qty.toFixed(6) + " " + P.sym + " (명목 " + r.notional.toFixed(1) + " USDT)" +
-    (r.loss != null ? '<br>손절 시 약 <b class="dn">-' + (r.loss + r.fee).toFixed(2) + " USDT</b> (증거금의 " + ((r.loss + r.fee) / Math.max(r.mg, 1e-9) * 100).toFixed(0) + "%)" : '<br><span class="dn">손절 없음 — 강제청산까지 갈 수 있어요</span>') +
+    "<br>" + liqLine(r, x => fmtTick(roundTick(x, r.ii.tick), r.ii.tick)) +
+    (r.slBad ? slBadHtml(r.lg, r.liq, x => fmtTick(roundTick(x, r.ii.tick), r.ii.tick)) : r.loss != null ? '<br>손절 시 약 <b class="dn">-' + (r.loss + r.fee).toFixed(2) + " USDT</b> (증거금의 " + ((r.loss + r.fee) / Math.max(r.mg, 1e-9) * 100).toFixed(0) + "%)" : '<br><span class="dn">손절 없음 — 강제청산까지 갈 수 있어요</span>') +
     (r.gain != null ? '<br>익절 시 약 <b class="up">+' + (r.gain - r.fee).toFixed(2) + " USDT</b>" + (r.loss ? " · 손익비 " + (r.gain / r.loss).toFixed(2) : "") : "") +
     (r.errs.length ? '<div class="bad">' + r.errs.map(esc).join("<br>") + "</div>" : ""); }
 async function oxReview() {
@@ -2856,8 +2951,9 @@ async function oxReview() {
     (tg ? '<div class="tgi">' + tg.html + "</div>" : "") + (held ? '<div class="bad">이미 ' + esc(held) + " 보유 중이에요 — " + (OX.posMode === "long_short_mode" ? "같은 방향이면 늘어나고, 반대 방향은 닫히지 않고 따로 생겨요 (양방향 모드)" : "같은 방향이면 늘어나고, 반대면 줄어들어요") + "</div>" : "") +
     "<table>" + [["코인", id], ["방향", r.lg ? "롱 (매수)" : "숏 (매도)"], ["주문", OXS.ordType === "market" ? "시장가 (지금 가격 ≈ " + fmtTick(r.px, r.ii.tick) + ")" : "지정가 " + fmtTick(r.px, r.ii.tick)],
       ["수량", r.sz + "계약 = " + +r.qty.toFixed(6) + " " + P.sym], ["증거금·레버리지", r.mg.toFixed(2) + " USDT (" + mgTxt() + ") × " + r.lev + "배 (" + (OXS.mgn === "cross" ? "교차" : "격리") + ")"]].concat(levShiftTxt(r.lev) ? [["기존 포지션 배율", levShiftTxt(r.lev)]] : []).concat([
-      ["손절", r.sl > 0 ? fmtTick(r.sl, r.ii.tick) + " (약 -" + (r.loss + r.fee).toFixed(2) + " USDT)" : "없음"], ["익절", r.tp > 0 ? fmtTick(r.tp, r.ii.tick) + " (약 +" + (r.gain - r.fee).toFixed(2) + " USDT)" : "없음"]])
-      .map(([a, b]) => "<tr><td>" + a + "</td><td><b>" + esc(b) + "</b></td></tr>").join("") + "</table>" + (real ? '<div class="bad">실제 돈으로 주문이 나가요. 내용이 맞는지 한 번 더 확인하세요.</div>' : ""),
+      ["강제청산", liqLine(r, x => fmtTick(roundTick(x, r.ii.tick), r.ii.tick))],
+      ["손절", r.sl > 0 ? fmtTick(r.sl, r.ii.tick) + (r.slBad ? " (닿기 전에 강제청산 — 증거금 거의 전부 손실)" : " (약 -" + (r.loss + r.fee).toFixed(2) + " USDT)") : "없음"], ["익절", r.tp > 0 ? fmtTick(r.tp, r.ii.tick) + " (약 +" + (r.gain - r.fee).toFixed(2) + " USDT)" : "없음"]])
+      .map(([a, b]) => "<tr><td>" + a + "</td><td><b>" + esc(b) + "</b></td></tr>").join("") + "</table>" + (r.slBad ? slBadHtml(r.lg, r.liq, x => fmtTick(roundTick(x, r.ii.tick), r.ii.tick)) : "") + (real ? '<div class="bad">실제 돈으로 주문이 나가요. 내용이 맞는지 한 번 더 확인하세요.</div>' : ""),
     real ? "실거래 주문 보내기" : "모의 주문 보내기", async () => {
       const lsm = OX.posMode === "long_short_mode", posSide = r.lg ? "long" : "short";
       const lv = { instId:id, lever:String(r.lev), mgnMode:OXS.mgn }; if (OXS.mgn === "isolated" && lsm) lv.posSide = posSide;
@@ -2925,8 +3021,7 @@ function oxConfirm(title, html, okTxt, fn, onNo) {
 const LD = { drag:null };
 function lineAt(y, tol, x) {
   // 잡을 수 있는 곳: 가격 눈금의 가격 숫자 · 눈금 옆 이름표 · 지금 캔들 오른쪽으로 그린 선  (x 는 그림 영역 기준, 눈금은 영역 밖)
-  if (x != null) { const W = $("chart").clientWidth - axW(), onAx = P.axisL ? x < 0 : x > W, tz = P.axisL ? x >= 30 && x <= 150 : x >= W - 150 && x <= W - 30;
-    if (!onAx && !tz && x < oxSegX() - 10) return null; } let best = null; for (const m of OX.lineMeta || []) { const yy = sC.priceToCoordinate(m.price); if (yy == null) continue; const d = Math.abs(yy - y);
+  if (x != null && (x < oxSegX() - 10 || x < 0 || x > $("chart").clientWidth - axW())) return null; let best = null; for (const m of OX.lineMeta || []) { const yy = sC.priceToCoordinate(m.price); if (yy == null) continue; const d = Math.abs(yy - y);
   if (d <= tol && (!best || d < best.d)) best = { m, d }; } return best && best.m; }
 function chartXY(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height; const x = e.clientX - r.left - paneX0(), y = e.clientY - r.top;
   const cx = e.clientX - r.left; return { x, y, cx, ok:cx >= 0 && cx <= r.width && y >= 0 && y <= H }; }
@@ -2935,42 +3030,30 @@ WRAP.addEventListener("pointerdown", e => {
   const q = chartXY(e); if (!q.ok) return; const m = lineAt(q.y, e.pointerType === "touch" ? 14 : 9, q.x); if (!m) return;
   if (typeof drag !== "undefined" && drag) return;                     // 그림을 끄는 중이면 그림이 먼저
   LD.drag = { m, y0:q.y, moved:false }; tagDown = null; chart.applyOptions({ handleScroll:false, handleScale:false }); e.preventDefault(); e.stopImmediatePropagation();
-  if (typeof coPlusHide === "function") coPlusHide();
-  if (e.pointerType === "touch") { gripShow(m); LD.drag.grip = true; GRIP.classList.add("drag"); } }, true);
+  if (typeof coPlusHide === "function") coPlusHide(); }, true);
 ["mousedown", "touchstart"].forEach(t => WRAP.addEventListener(t, e => { if (LD.drag) { e.preventDefault(); e.stopPropagation(); } }, { capture:true, passive:false }));
-// ---- 떠오르는 손잡이 (가격표 위) ----
-const GRIP = $("lnGrip");
-function gripPos(m, y, px) { const r = $("chart").getBoundingClientRect(), aw = axW(), W = r.width - aw, ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1;
-  GRIP.style.left = (P.axisL ? 0 : W) + "px"; GRIP.style.width = Math.max(aw, 60) + "px"; GRIP.style.top = Math.round(y - 11) + "px"; GRIP.style.background = m.color;
-  GRIP.textContent = "↕ " + fmtTick(px != null ? px : m.price, tk); }
-function gripShow(m) { const y = sC.priceToCoordinate(m.price); if (y == null) return gripHide(); gripPos(m, y); GRIP.title = (m.title || "").replace(" ↕", "") + " — 잡고 위아래로 끌면 가격 변경"; GRIP.classList.add("on"); LD.gm = m; }
-function gripHide() { if (LD.drag && LD.drag.grip) return; GRIP.classList.remove("on", "drag"); LD.gm = null; }
-GRIP.addEventListener("pointerdown", e => { if (e.button !== 0 || !LD.gm) return; e.preventDefault(); e.stopPropagation(); try { GRIP.setPointerCapture(e.pointerId); } catch (x) {}
-  LD.drag = { m:LD.gm, y0:chartXY(e).y, moved:false, grip:true }; GRIP.classList.add("drag"); if (typeof coPlusHide === "function") coPlusHide(); tagDown = null; chart.applyOptions({ handleScroll:false, handleScale:false }); });
-WRAP.addEventListener("pointerleave", () => { if (!LD.drag) gripHide(); });
-window.addEventListener("pointercancel", () => { const d = LD.drag; if (!d) return; LD.drag = null; chart.applyOptions({ handleScroll:true, handleScale:true }); GRIP.classList.remove("on", "drag"); LD.gm = null;
-  plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); });
+// ---- 끄는 동안 ----
+WRAP.addEventListener("pointerleave", () => {});
+function ldEnd(d) { chart.applyOptions({ handleScroll:true, handleScale:true }); const el = d.m.line._chip && d.m.line._chip.el; if (el) { el.classList.remove("drag"); const g = el.querySelector(".gh"); if (g) g.remove(); } }
+window.addEventListener("pointercancel", () => { const d = LD.drag; if (!d) return; LD.drag = null; ldEnd(d); plSet(d.m.line, { price:d.m.price, color:d.m.color }); chipsSoon(); });
 window.addEventListener("pointermove", e => {
   const q = chartXY(e);
-  if (!LD.drag && e.pointerType !== "touch") {                                  // 가격 눈금(또는 바로 옆) 에서 내 선 가격 근처면 손잡이 띄우기
-    if (e.target === GRIP) return;
-    const W = $("chart").clientWidth - axW(), nearAx = P.axisL ? q.x < 40 : q.x > W - 40;
-    const m = OX.keys && q.ok && DR.mode === "cursor" && nearAx ? lineAt(q.y, 13, q.x) : null;
-    if (m) { if (LD.gm !== m) gripShow(m); } else if (LD.gm) gripHide(); }
   if (!LD.drag) { if (OX.keys && q.ok && e.pointerType !== "touch" && DR.mode === "cursor" && lineAt(q.y, 9, q.x)) { $("chart").style.cursor = "ns-resize"; const pa = $("chart").querySelectorAll("canvas"); pa.forEach(c => { if (c.style.cursor !== "ns-resize") c.dataset.cur = c.style.cursor; c.style.cursor = "ns-resize"; }); LD.hov = true; }
     else if (LD.hov) { LD.hov = false; $("chart").querySelectorAll("canvas").forEach(c => { c.style.cursor = c.dataset.cur || ""; }); } return; }
-  const d = LD.drag; d.qy = Math.max(0, q.y); if (Math.abs(q.y - d.y0) > 3) d.moved = true;
+  const d = LD.drag;
+  if (d.rel) { d.qy = Math.max(0, d.ly0 + (e.clientY - d.cy0)); if (Math.abs(e.clientY - d.cy0) > 3) d.moved = true; }      // 칩: 잡은 자리에서 움직인 만큼
+  else { d.qy = Math.max(0, q.y); if (Math.abs(q.y - d.y0) > 3) d.moved = true; }                                       // 선 자체를 잡은 경우
   if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (LD.drag !== d) return; ldFrame(d); }); }, { passive:true });
-// 끄는 동안: 차트 쪽 가격표·이름표는 숨기고(다른 가격표가 밀리며 화면이 떨리지 않게) 손잡이에 가격·설명을 보여 줌
+// 끄는 칩만 따라오고(가격·설명 표시) 나머지 칩은 그대로라 화면이 떨리지 않음
 function ldFrame(d) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == null) return;
   const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, px = roundTick(p, tk); if (px === d.px) return; d.px = px;
-  const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind];
-  m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:cross ? "#f5a623" : m.color });
-  if (!d.grip) { gripShow(m); d.grip = true; GRIP.classList.add("drag"); }
-  gripPos(m, sC.priceToCoordinate(px) ?? d.qy, px);
-  if (cross) GRIP.style.background = "#f5a623";
-  GRIP.insertAdjacentHTML("beforeend", '<span class="gh">' + nm + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : "놓으면 시장가 청산") : "놓으면 변경") + "</span>"); }
-window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; chart.applyOptions({ handleScroll:true, handleScale:true }); GRIP.classList.remove("on", "drag"); LD.gm = null;
+  const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind], col = cross ? "#f5a623" : m.color;
+  m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:col });
+  const el = m.line._chip && m.line._chip.el; if (!el) return; const h = MOB ? 23 : 20, y = sC.priceToCoordinate(px);
+  el.classList.add("drag"); el.style.background = col; el.style.top = Math.round((y != null ? y : d.qy) - h / 2) + "px"; el.querySelector(".cp").textContent = fmtTick(px, tk);
+  let g = el.querySelector(".gh"); if (!g) { g = document.createElement("span"); g.className = "gh"; el.appendChild(g); }
+  g.textContent = nm + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : "놓으면 시장가 청산") : "놓으면 변경"); }
+window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; ldEnd(d); chipsSoon();
   if (!d.moved || !(d.px > 0) || Math.abs(d.px - d.m.price) < 1e-9) { plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); return; }
   lineMove(d.m, d.px); });
 async function lineMove(m, px) {
@@ -3030,6 +3113,7 @@ WRAP.addEventListener("pointermove", e => { if (e.pointerType === "touch" || DR.
   if (q.inPane && tagAt(q.x, q.y, 1) && !hitTest(q.x, q.y)) $("chart").style.cursor = "pointer"; });
 async function tagOrder(L) {
   const s = L.sig, a = L.abs;
+  if (s && s.none === "wait") return toast(s.bad ? "이 신호는 " + s.D + "봉 안에 " + s.bad + "라 진입하지 않아요" : s.left > 0 ? "⏱ 이 신호는 " + s.left + "봉 뒤에 진입 신호가 나와요 — 그때 생기는 ⏱ 태그를 누르세요" : "⏱ 이 신호의 진입 태그는 " + s.D + "봉 뒤에 있어요", "", null, 6000);
   if (s && s.none) return toast(s.none === "hold" ? "이미 같은 방향 포지션이 있을 때 나온 신호라 진입 조건이 아니에요" : "구조와 반대라 진입하지 않는 신호예요 (회색 태그)", "", null, 6000);
   if (!OX.keys) { openOrd(); return oxMsg("태그로 주문하려면 먼저 OKX 키를 연결해 주세요", 1); }
   let ii; try { ii = await instInfo(P.sym); } catch (e) { return oxMsg("코인 정보를 못 불러왔어요", 1); }
@@ -3101,6 +3185,7 @@ function indRender() {
   const nd = devFor(P.tf);
   M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
     row("absOn", "흡수 태그 + 작은 알림", absStatus(), "iAbsSt") +
+    '<div class="irow ndev">⏱ 신호 지연 <input id="iDly" type="number" step="1" min="0" max="50" value="' + (+P.sigDelay || 0) + '"> 봉<small>BNF·파비오·패트릭 신호가 뜨고 이만큼 지난 봉 마감에 진입 신호·알림 (0 = 바로)</small></div>' +
     '<div class="fh">EMA25 · 이격</div><div class="irow ndev">' + TFNAME[P.tf] + '봉 이격 기준 <input id="iDev" type="number" step="' + (nd < 1 ? 0.05 : 0.1) + '" min="0.05" value="' + nd + '"> %<small>봉마다 따로 저장돼요</small></div>' +
     row("showE25", "EMA25 선") + row("devBand", "이격 기준선 (EMA25 ±" + nd + "%)") + row("devCandle", "기준 넘은 캔들 색칠", "종가가 아래로 넘으면 파랑 · 위로 넘으면 보라") + row("devTag", "꼭짓점마다 이격 % 표시", "기준의 절반 넘게 벌어진 저점·고점") + row("showDvT", "현재 캔들 이격 라벨") +
     '<div class="fh">아래 보조지표</div>' + row("paneRsi", "RSI 창") + row("paneDelta", "델타·CVD 창") + row("showSum", "요약 상자") +
@@ -3117,6 +3202,7 @@ function indRender() {
     if (k.startsWith("pane")) setPanes(); else if (k === "absOn") { ABS.rebuild(); recompute(true); }
     else if (k === "smcOn" || k === "showDvT") { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(true); }); } else recompute(true); indRender(); });
   $("iCo").onchange = () => coSet($("iCo").checked);
+  $("iDly").onchange = () => { const v = Math.max(0, Math.min(50, Math.round(+$("iDly").value || 0))); P.sigDelay = v; save(); buildForm(); recompute(true); indRender(); };
   $("iDev").onchange = () => { const v = +$("iDev").value; if (!(v > 0)) return; P[devKey(P.tf)] = v; save(); buildForm(); recompute(true); indRender(); };
   const openSet = re => { closeInd(); $("ordPanel").classList.remove("open"); $("panel").classList.add("open"); document.body.classList.add("sheet");
     const fs = [...document.querySelectorAll("#form fieldset")].find(f => re.test(f.querySelector("legend").textContent)); if (fs) setTimeout(() => fs.scrollIntoView({ block:"start", behavior:"smooth" }), 50); };
@@ -3350,6 +3436,9 @@ async function qkUpdate() {
   let info = !OX.bal ? "잔고 불러오는 중…" : !(mg > 0) ? '<b class="dn">' + (OX.pos.some(p => p.instId === qkInst()) ? "Trading 가용 잔고 0 — 지금 포지션에 증거금이 다 들어가 있어요. 반대로 바꾸려면 먼저 청산하세요" : "Trading 가용 잔고 0 — OKX에서 자금 → 거래로 옮겨 주세요") + "</b>"
     : "증거금 " + mgTxt() + " <b>" + f2(mg) + " USDT</b> × " + lev + "배 (" + (OXS.mgn === "cross" ? "교차" : "격리") + ")";
   if (ii && px > 0 && mg > 0) info += " = <b>" + autoSz(ii, px, lev) + "계약</b>";
+  if (ii && px > 0 && mg > 0) { const q = autoSz(ii, px, lev) * ii.ct, lL = liqEst(true, px, q, mg), lS = liqEst(false, px, q, mg), L = qkSlTp(true, px), S = qkSlTp(false, px);
+    info += '<br><span class="note" style="margin:0">강제청산 ≈ 롱 ' + (lL ? fmtP(lL) + " (" + ((lL / px - 1) * 100).toFixed(1) + "%)" : "멀어요") + " · 숏 " + (lS ? fmtP(lS) + " (+" + ((lS / px - 1) * 100).toFixed(1) + "%)" : "멀어요") + "</span>";
+    if (slPastLiq(true, L.sl, lL) || slPastLiq(false, S.sl, lS)) info += '<br><b class="dn">⚠ 손절 설정이 강제청산가보다 멀어요 — 손절 전에 강제청산돼요. 배율을 낮추거나 손절 %를 줄이세요</b>'; }
   const lt = levShiftTxt(lev); if (lt) info = '<span class="qwarn" style="display:block;margin:0 0 3px">⚙ 이 배율로 주문하면 ' + esc(lt) + " (교차는 코인마다 배율 하나)</span>" + info;
   const over = lev > OXS.maxLev; info += over ? '<br><b class="dn">내 한도 ' + OXS.maxLev + "배 넘음</b>" : "";
   if (OX.fund != null) info += '<br><span class="note" style="margin:0">자금(Funding) ' + f2(OX.fund) + " USDT — 주문엔 안 써요</span>";
@@ -3463,6 +3552,7 @@ function coPlusHide() { $("coPlus").classList.remove("on"); }
 WRAP.addEventListener("pointermove", e => {
   if (!OXS.clickOrd || e.pointerType === "touch" || LD.drag || DR.mode !== "cursor" || $("coMenu").classList.contains("open")) return;
   if (e.target.closest("#coPlus")) return;                              // + 위에 있으면 그대로
+  if (e.target.closest(".lnChip")) { coPlusHide(); return; }           // 가격 칩 위에서는 + 숨김 (칩을 끌어야 하니까)
   const g = coGeo(e); if (g.y < 4 || g.y > g.H - 4 || !g.near) { coPlusHide(); return; }
   const p = sC.coordinateToPrice(g.y); if (p == null || !(p > 0)) { coPlusHide(); return; }
   const ii = OX.inst[qkInst()], tk = ii ? ii.tick : 0.1; CO.px = roundTick(p, tk); CO.y = e.clientY;
@@ -3508,9 +3598,11 @@ function coRender(ii) {
       return '<div class="cocl"><span class="' + (plg ? "up" : "dn") + '">' + (plg ? "롱" : "숏") + " " + Math.abs(+p.pos) + (p.mgnMode === "cross" ? " 교차" : " 격리") + "</span>" +
         [50, 100].map(x => '<button data-ccl="' + k + ':' + x + '">' + (x === 100 ? "전량" : x + "%") + " " + (plg ? "매도" : "매수") + "</button>").join("") + "</div>"; }).join("") : "") +
     '<button class="qb ' + (lg ? "up" : "dn") + (now ? " now" : "") + '" id="coGo" style="width:100%">' + (lg ? "롱" : "숏") + " 지정가 주문<small>" + (now ? "지금 가격보다 " + (lg ? "위" : "아래") + " → 바로 체결돼요" : sz + "계약 @ " + f(px)) + "</small></button>";
+  const liq = liqEst(lg, px, sz * ii.ct, mg);
   const hint = () => { const sl = +$("coSl").value || 0, tp = +$("coTp").value || 0, q = sz * ii.ct, t = [];
+    if (slPastLiq(lg, sl, liq)) { $("coHint").innerHTML = '<b class="dn">⚠ 손절가가 강제청산가(≈' + f(liq) + ")보다 " + (lg ? "아래" : "위") + "예요 — 손절 전에 강제청산돼요</b>"; return; }
     if (sl > 0) t.push('손절 시 약 <b class="dn">' + ((sl - px) * q * (lg ? 1 : -1)).toFixed(2) + "</b>"); if (tp > 0) t.push('익절 시 약 <b class="up">+' + ((tp - px) * q * (lg ? 1 : -1)).toFixed(2) + "</b>");
-    $("coHint").innerHTML = t.length ? t.join(" · ") + " USDT" : "손절·익절 없이도 주문돼요"; };
+    $("coHint").innerHTML = (t.length ? t.join(" · ") + " USDT" : "손절·익절 없이도 주문돼요") + (liq ? '<br><span class="note" style="margin:0">강제청산 ≈ ' + f(liq) + " (" + ((liq / px - 1) * 100).toFixed(1) + "%)</span>" : ""); };
   hint();
   $("coSl").oninput = () => { CO.sl = $("coSl").value.trim(); hint(); }; $("coTp").oninput = () => { CO.tp = $("coTp").value.trim(); hint(); };
   M.querySelectorAll("[data-cs]").forEach(b => b.onclick = () => { CO.lg = b.dataset.cs === "L"; coDefaults(ii); coRender(ii); });
@@ -3690,6 +3782,247 @@ function pnlChart(S, from) {
   cv.onpointermove = show; cv.onpointerdown = show; cv.onpointerleave = hide; }
 window.addEventListener("resize", () => { if ($("pnlBox") && $("pnlBox").classList.contains("open")) pnlRender(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && $("pnlBox") && $("pnlBox").classList.contains("open")) pnlClose(); });
+
+// ====================================================================
+// 🤖 자동 주문 — 백테스트로 고른 전략 두 개만 (BTC 무기한). 신호 계산은 백테스트와 같은 기본 설정(DEF)으로 따로 함
+//  ① 4시간 BNF: BNF 신호 → 7봉(28시간) 뒤 시장가 진입 · 손절 = 신호 손절가 · 익절 = 평단 ±0.82% 지정가 (수수료 뗀 순익 +0.75%)
+//  ② 15분 패트릭 · BNF 반대: 15분 패트릭 신호 중 최근 7일 안의 4시간 BNF 신호와 '반대 방향'만 → 7봉(1시간 45분) 뒤 시장가 진입
+//     · 손절 = 신호 손절가 · 익절 = 신호 2차 목표(지정가)
+//  공통: 7봉 기다리는 동안 손절가·원래 익절가에 닿으면 버림 · 격리 · Trading 잔고 전부 · BTC 포지션은 한 번에 하나
+//  이 화면이 열려 있을 때만 움직임. 켤 때 확인창 한 번
+// ====================================================================
+const AUTO = { inst:"BTC-USDT-SWAP", sym:"BTC", D:7, net:0.0075, fT:0.0005, fM:0.0002, win:30 * 60e3, K:7 * 86400e3,
+  bars:[], at:0, pbars:[], pat:0, sig:[], psig:[], bnfAll:[], busy:false, chk:0, err:"" };
+AUTO.g = (AUTO.net + AUTO.fT + AUTO.fM) / (1 - AUTO.fM);          // BNF 익절까지 가격 변동 ≈ 0.82%
+const AUS = Object.assign({ mode:"off", lev:{ bnf:3, pat:3 }, on:{ bnf:true, pat:false }, since:0, done:{}, log:[], pos:null, fold:false },
+  (() => { try { return JSON.parse(localStorage.getItem("okxchart_auto") || "{}"); } catch (e) { return {}; } })());
+if (typeof AUS.lev !== "object") AUS.lev = { bnf:+AUS.lev || 3, pat:3 };                 // 예전 저장값(숫자 하나)
+if (!AUS.on || typeof AUS.on !== "object") AUS.on = { bnf:true, pat:false };
+const auSave = () => { try { const d = {}; Object.keys(AUS.done).sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, "")).slice(-120).forEach(k => d[k] = AUS.done[k]); AUS.done = d; localStorage.setItem("okxchart_auto", JSON.stringify(AUS)); } catch (e) {} };
+// 배율별 백테스트 (BTC, 잔고 전부 증거금, 수수료·펀딩비 포함, 손절이 청산에 가까우면 건너뜀)
+// [앞 구간 %, 뒤 구간 %, 가장 나쁜 달 %, 손절 한 번 최악 %, 등급]
+const AU_ST = {
+  bnf:{ nm:"4시간 BNF", tf:"4H", per:["2025년", "최근 1년"],
+    desc:"BNF 신호 → <b>7봉(28시간) 뒤</b> 진입 · 손절 = 신호 손절가 · 익절 = 평단 ±0.82% 지정가 (수수료 뗀 순익 +0.75%)",
+    lev:{ 1:[12, 9, -4, -5, "ok"], 2:[24, 17, -8, -10, "ok"], 3:[36, 26, -13, -15, "rec"], 5:[60, 44, -21, -25, "rec"],
+      7:[84, 51, -30, -35, "warn"], 10:[103, 58, -50, -50, "risk"], 15:[90, 66, -74, -74, "risk"], 20:[49, 118, -38, -51, "risk"] } },
+  pat:{ nm:"15분 패트릭 · BNF 반대", tf:"15m", per:["25.12~26.5", "26.5~12"],
+    desc:"15분 패트릭 신호 중 <b>최근 7일 4시간 BNF 신호와 반대 방향</b>만 → <b>7봉(1시간 45분) 뒤</b> 진입 · 손절 = 신호 손절가 · 익절 = 신호 2차 목표 지정가",
+    lev:{ 1:[7, 6, -3, -4, "ok"], 2:[15, 12, -6, -9, "ok"], 3:[22, 18, -9, -13, "rec"], 5:[36, 31, -14, -21, "rec"],
+      7:[51, 43, -20, -30, "warn"], 10:[72, 62, -29, -43, "risk"], 15:[109, 92, -43, -64, "risk"], 20:[145, 123, -57, -85, "risk"] } } };
+const TFMS_ = tf => TFS[tf].ms;
+const auName = s => (s.st === "pat" ? "패트릭 " : "BNF ") + (s.lg ? "매수" : "매도") + " (" + hm(s.tSig + TFMS_(AU_ST[s.st].tf)) + " 신호)";
+const auPx = x => fmtN(x, INST.BTC.dp);
+const auLev = st => Math.max(1, +AUS.lev[st] || 3);
+const auPP = tf => Object.assign({}, DEF, { sym:AUTO.sym, tf, nDev:DEF.nDev, nDevLab:DEF.nDev, dp:INST.BTC.dp });
+
+function auLog(txt, bad) { AUS.log.unshift({ at:Date.now(), txt, bad:!!bad }); if (AUS.log.length > 40) AUS.log.length = 40; auSave(); autoRender(); }
+function auNotify(txt, up) {
+  try { toast("🤖 " + esc(txt), up == null ? "" : up ? "up" : "dn", () => openOrd(), 20000); } catch (e) {}
+  try { if (P.sound && audioReady()) playTone(up !== false, "alarm"); } catch (e) {}
+  try { if (P.alVib && navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification("단타 차트 · 자동 주문", { body:txt }); } catch (e) {} }
+const auDl = B => B.forEach(b => { b.dl = (b.c >= b.o ? 1 : -1) * b.v * 0.3; b.done = true; });   // 델타 = 봉 방향 (백테스트와 같게)
+
+// 7봉 기다리는 동안 손절가·원래 익절가에 닿았는지
+function auWaitBad(B, i, j, lg, sl, tp0) { const last = Math.min(j, B.length - 1);
+  for (let k = i + 1; k <= last; k++) { const b = B[k];
+    if (lg ? b.l <= sl : b.h >= sl) return "기다리는 동안 손절가에 닿아서 버림";
+    if (tp0 > 0 && (lg ? b.h >= tp0 : b.l <= tp0)) return "기다리는 동안 원래 익절가에 닿아서 버림"; }
+  return null; }
+// ---------- ① 4시간 BNF ----------
+async function auBars() {
+  const B = (await candles(AUTO.inst, OKXBAR["4H"], 600)).filter(b => b.done !== false); auDl(B); AUTO.bars = B; AUTO.at = Date.now(); }
+function auSignals() {
+  const B = AUTO.bars, n = B.length, H = TFMS_("4H"); if (n < 100) return [];
+  const R = calc(B, n, auPP("4H"), { smc:null, dvb:null }, H), out = []; AUTO.bnfAll = [];
+  for (const e of R.events) { if (e.kind !== "BNF" || !e.side || !e.d || !(e.d.sl > 0)) continue;
+    const lg = e.side > 0, sl = +e.d.sl, tp0 = +e.d.tp || 0, j = e.i + AUTO.D, tSig = B[e.i].t, due = tSig + (AUTO.D + 1) * H;
+    AUTO.bnfAll.push({ t:tSig + H, side:e.side });
+    if (due < Date.now() - 10 * 86400e3) continue;
+    out.push({ st:"bnf", id:String(tSig), lg, sl, tp0, tSig, due, ready:j <= n - 1, close:j <= n - 1 ? B[j].c : null, bad:auWaitBad(B, e.i, j, lg, sl, tp0) }); }
+  return out.reverse(); }
+// ---------- ② 15분 패트릭 · BNF 반대 ----------
+async function auBarsP() {
+  if (AUTO.pbars.length < 1000 || Date.now() - AUTO.pat > 6 * 36e5) { AUTO.pbars = (await candles(AUTO.inst, "15m", 1500)).filter(b => b.done !== false); }
+  else { const d = await okx("/api/v5/market/candles?instId=" + AUTO.inst + "&bar=15m&limit=100"), m = new Map(AUTO.pbars.map(b => [b.t, b]));
+    d.map(rowBar).filter(b => b.done).forEach(b => m.set(b.t, b)); AUTO.pbars = [...m.values()].sort((a, b) => a.t - b.t).slice(-1500); }
+  auDl(AUTO.pbars); AUTO.pat = Date.now(); }
+function auBnfDir(t) { let b = null; for (const x of AUTO.bnfAll) if (x.t <= t) b = x; return b && t - b.t <= AUTO.K ? b : null; }   // t 시점 직전 7일 안의 마지막 BNF
+function auSignalsP() {
+  const B = AUTO.pbars, n = B.length, H = TFMS_("15m"); if (n < 800) return [];
+  const R = calc(B, n, auPP("15m"), { smc:null, dvb:null }, H), out = [];
+  for (const e of R.events) { if (e.kind !== "패트릭" || !e.side || !e.d || !(e.d.sl > 0)) continue;
+    const tSig = B[e.i].t, due = tSig + (AUTO.D + 1) * H; if (due < Date.now() - 2 * 86400e3) continue;
+    const lg = e.side > 0, sl = +e.d.sl, tp0 = +e.d.tp || 0, j = e.i + AUTO.D, ready = j <= n - 1, close = ready ? B[j].c : null;
+    let bad = auWaitBad(B, e.i, j, lg, sl, tp0), tp = null;
+    const bn = auBnfDir(ready ? due : Date.now()), bdir = bn ? bn.side : 0;
+    if (!bad && ready && (lg ? close <= sl : close >= sl)) bad = "이미 손절가를 넘음";
+    if (ready) { const rk = Math.abs(close - sl); tp = tp0 > 0 && (lg ? tp0 > close : tp0 < close) ? tp0 : close + e.side * 2 * rk; }
+    const skip = !bn ? "최근 7일 BNF 신호 없음 → 안 함" : bdir === e.side ? "BNF와 같은 방향 → 안 함" : null;
+    out.push({ st:"pat", id:"P" + tSig, lg, sl, tp0, tp, tSig, due, ready, close, bad, skip, bdir }); }
+  return out.reverse(); }
+
+// ---------- 30초마다: 새 봉 마감 확인 → 진입 시점이면 주문, 자동 포지션 관리 ----------
+async function autoTick(force) {
+  if ((AUS.mode === "off" && !force) || AUTO.busy) return; AUTO.busy = true;
+  try {
+    const H4 = TFMS_("4H"), H15 = TFMS_("15m"), now = Date.now();
+    const lc4 = AUTO.bars.length ? AUTO.bars[AUTO.bars.length - 1].t + H4 : 0;
+    if (force || !AUTO.bars.length || now >= lc4 + H4 + 15e3 || now - AUTO.at > 20 * 60e3) { await auBars(); AUTO.sig = auSignals(); }
+    if (AUS.on.pat) { const lc = AUTO.pbars.length ? AUTO.pbars[AUTO.pbars.length - 1].t + H15 : 0;
+      if (force || !AUTO.pbars.length || now >= lc + H15 + 10e3 || now - AUTO.pat > 5 * 60e3) { await auBarsP(); AUTO.psig = auSignalsP(); } }
+    if (AUS.pos) await auWatch();
+    if (AUS.mode !== "off") {
+      const due = [].concat(AUS.on.bnf ? AUTO.sig : [], AUS.on.pat ? AUTO.psig : []).filter(s => s.ready && !s.bad && !s.skip && !AUS.done[s.id]).sort((a, b) => a.due - b.due);
+      for (const s of due) {
+        if (s.due < AUS.since) { AUS.done[s.id] = "old"; continue; }                       // 켜기 전에 지난 것
+        if (Date.now() - s.due > AUTO.win) { AUS.done[s.id] = "missed"; auLog(auName(s) + " 진입 시각 " + hm(s.due) + "을 놓쳤어요 (그때 화면이 꺼져 있었어요) — 늦게 들어가지 않아요", 1); continue; }
+        await auEnter(s); } }
+    AUTO.err = "";
+  } catch (e) { AUTO.err = e.message; }
+  finally { AUTO.busy = false; AUTO.chk = Date.now(); auSave(); autoRender(); } }
+
+async function auEnter(s) {
+  const nm = auName(s), sg = s.lg ? 1 : -1, lev = auLev(s.st), tpOf = base => s.st === "pat" ? s.tp : base * (1 + sg * AUTO.g);
+  if (AUS.mode === "alert") { AUS.done[s.id] = "alerted";
+    const t = nm + " 진입 시점이에요 — 진입가 약 " + auPx(s.close) + " · 손절 " + auPx(s.sl) + " · 익절 " + auPx(tpOf(s.close)) + " · 설정 배율 " + lev + "배";
+    auLog(t); auNotify(t, s.lg); return; }
+  const skip = (why, bad) => { AUS.done[s.id] = "skip"; auLog(nm + " 건너뜀 — " + why, bad); auNotify(nm + " 진입 안 함 — " + why, null); };
+  if (!OX.keys) { AUS.done[s.id] = "locked"; const t = nm + " 진입 시점인데 OKX 키가 잠겨 있어 주문 못 했어요 — 💱 주문에서 PIN을 풀어 두세요"; auLog(t, 1); auNotify(t, null); return; }
+  if (OX.acctLv === "1") return skip("현물 전용 계정 모드라 선물 주문이 안 돼요", 1);
+  if (AUS.pos) return skip("자동 포지션이 이미 있어요 (한 번에 하나만)");
+  AUS.done[s.id] = "sending"; auSave();
+  try {
+    const ii = await instInfo(AUTO.sym), lsm = OX.posMode === "long_short_mode";
+    const pos = (await priv("GET", "/api/v5/account/positions?instId=" + AUTO.inst)).filter(p => +p.pos !== 0);
+    if (pos.length) return skip("BTC 포지션이 이미 있어요 (겹치지 않게 한 번에 하나만)");
+    const px = +((await okx("/api/v5/market/ticker?instId=" + AUTO.inst))[0] || {}).last;
+    if (!(px > 0)) throw new Error("현재가를 못 받았어요");
+    if (s.lg ? px <= s.sl : px >= s.sl) return skip("지금 가격이 이미 손절가를 넘었어요");
+    if (s.st === "pat" && (s.lg ? px >= s.tp : px <= s.tp)) return skip("지금 가격이 이미 익절가를 넘었어요");
+    const sd = Math.abs(px - s.sl) / px, ld = 1 / lev - 0.005;
+    if (sd >= ld * 0.9) return skip(lev + "배에서는 강제청산(" + (ld * 100).toFixed(1) + "% 거리)이 손절(" + (sd * 100).toFixed(1) + "%)과 너무 가까워서 손절 전에 청산될 수 있어요 — 배율을 낮추면 이런 신호도 들어가요");
+    await oxBalNow(); if (!OX.bal) throw new Error("잔고를 못 불러왔어요");
+    const mg = Math.floor(OX.bal.avail / (1 + lev * 0.0015) * 100) / 100;
+    let sz = +(Math.floor(mg * lev / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
+    if (!(sz >= ii.min)) return skip("Trading 잔고가 부족해요 (쓸 수 있는 증거금 " + mg + " USDT)", 1);
+    const lv = { instId:AUTO.inst, lever:String(lev), mgnMode:"isolated" }; if (lsm) lv.posSide = s.lg ? "long" : "short";
+    await step("배율 설정", () => priv("POST", "/api/v5/account/set-leverage", lv));
+    sz = await capSz(AUTO.inst, "isolated", s.lg, lev, px, sz, ii, false);
+    const f = x => fmtTick(roundTick(x, ii.tick), ii.tick), cid = (s.st === "pat" ? "dtP" : "dtA") + Math.floor(s.tSig / 1000);
+    const body = { instId:AUTO.inst, tdMode:"isolated", side:s.lg ? "buy" : "sell", ordType:"market", sz:String(sz), clOrdId:cid,
+      attachAlgoOrds:[{ slTriggerPx:f(s.sl), slOrdPx:"-1", slTriggerPxType:"last" }] };
+    if (lsm) body.posSide = s.lg ? "long" : "short";
+    const d = await step("주문", () => priv("POST", "/api/v5/trade/order", body));
+    AUS.done[s.id] = "sent";
+    AUS.pos = { st:s.st, id:s.id, lg:s.lg, sl:+f(s.sl), sz, lev, at:Date.now(), ordId:d[0] && d[0].ordId, px, tpFix:s.st === "pat" ? +f(s.tp) : null, tp:null, tpId:null, tries:0 };
+    auLog(nm + " → " + lev + "배 " + (s.lg ? "롱" : "숏") + " " + sz + "계약 시장가 진입 (증거금 약 " + mg.toFixed(2) + " USDT) · 손절 " + f(s.sl) + (s.st === "pat" ? " · 익절 " + f(s.tp) : "") + " · 익절 지정가는 체결 확인 뒤 걸어요");
+    auNotify(nm + " 자동 진입 · " + lev + "배 " + (s.lg ? "롱" : "숏") + " · 손절 " + f(s.sl), s.lg);
+    setTimeout(() => autoTick(false), 2500); oxAfter();
+  } catch (e) { AUS.done[s.id] = "fail"; auLog(nm + " 주문 실패 — " + e.message, 1); auNotify(nm + " 자동 주문 실패 — " + e.message, null); }
+  finally { auSave(); } }
+
+// 자동으로 잡은 포지션: 익절 지정가 걸기 → 끝나면(익절·손절·직접 청산) 남은 주문 정리 + 결과 기록
+async function auWatch() {
+  const A = AUS.pos; if (!A || !OX.keys) return;
+  const lsm = OX.posMode === "long_short_mode", side = A.lg ? "long" : "short";
+  const p = (await priv("GET", "/api/v5/account/positions?instId=" + AUTO.inst)).find(p => +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg));
+  if (p) {
+    if (!A.tpId) {
+      const ii = await instInfo(AUTO.sym), avg = +p.avgPx, tp = A.tpFix || avg * (1 + (A.lg ? 1 : -1) * AUTO.g), cid = "dtT" + A.id.replace(/\D/g, "").slice(0, -3) + (A.tries || 0);
+      const body = { instId:AUTO.inst, tdMode:p.mgnMode, side:A.lg ? "sell" : "buy", ordType:"limit", px:fmtTick(roundTick(tp, ii.tick), ii.tick), sz:String(Math.abs(+p.pos)), clOrdId:cid };
+      if (lsm) body.posSide = p.posSide; else body.reduceOnly = true;
+      A.tries = (A.tries || 0) + 1;
+      try { await step("익절 지정가", () => priv("POST", "/api/v5/trade/order", body)); A.tpId = cid; A.tp = +body.px; A.avg = avg;
+        auLog("익절 지정가 " + body.px + " 걸었어요 (평단 " + fmtTick(avg, ii.tick) + (A.tpFix ? " · 신호 2차 목표)" : " → 수수료 뗀 순익 +0.75%)")); oxAfter(); }
+      catch (e) { auLog("익절 지정가 걸기 실패 — " + e.message + (A.tries < 5 ? " (30초 뒤 다시)" : " — 직접 걸어 주세요"), 1); if (A.tries >= 5) A.tpId = "manual"; } }
+    return; }
+  if (!A.tpId && Date.now() - A.at < 90e3) return;            // 방금 보낸 시장가가 아직 안 보일 수 있음
+  // 포지션 끝남 → 남은 익절 주문·손절 알고 취소
+  if (A.tpId && A.tpId !== "manual") { try { await priv("POST", "/api/v5/trade/cancel-order", { instId:AUTO.inst, clOrdId:A.tpId }); } catch (e) {} }
+  try { const al = (await Promise.all(["conditional", "oco"].map(t => priv("GET", "/api/v5/trade/orders-algo-pending?ordType=" + t + "&instId=" + AUTO.inst).catch(() => [])))).flat()
+      .filter(a => +a.cTime >= A.at - 5000 && Math.abs(+a.slTriggerPx - A.sl) < 1e-6 * A.sl + 0.05);
+    if (al.length) await priv("POST", "/api/v5/trade/cancel-algos", al.map(a => ({ algoId:a.algoId, instId:a.instId }))); } catch (e) {}
+  let res = ""; try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + AUTO.inst + "&limit=1"))[0];
+    if (h && +h.uTime >= A.at) { const pnl = +(h.realizedPnl || h.pnl || 0); res = " · 실현 손익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT (종료가 " + auPx(+h.closeAvgPx) + ")"; A.pnl = pnl; } } catch (e) {}
+  const t = (A.st === "pat" ? "패트릭" : "BNF") + " 자동 포지션 끝남" + res; auLog(t, A.pnl < 0); auNotify(t, A.pnl == null ? null : A.pnl >= 0);
+  AUS.pos = null; auSave(); oxAfter(); }
+
+// ---------- 주문 창 안의 🤖 칸 ----------
+function auLevMemo(st, lev) { const S = AU_ST[st], b = S.lev[lev]; if (!b) return "";
+  const tag = b[4] === "rec" ? '<b class="aug">추천</b> ' : b[4] === "warn" ? '<b class="auo">주의</b> ' : b[4] === "risk" ? '<b class="aur">위험</b> ' : "";
+  const ld = (1 / lev - 0.005) * 100, pc = v => (v >= 0 ? "+" : "") + v + "%";
+  return tag + lev + "배 — 백테스트 " + S.per[0] + " <b>" + pc(b[0]) + "</b>, " + S.per[1] + " <b>" + pc(b[1]) + "</b> · 가장 나쁜 달 " + b[2] + "% · 손절 한 번 최대 " + b[3] + "%" +
+    "<br>강제청산까지 약 " + ld.toFixed(1) + "% — 손절이 이 근처거나 더 먼 신호는 건너뛰어요"; }
+function auStatus() {
+  if (AUS.mode === "off") return '<span class="aust off">꺼짐</span>';
+  if (AUS.mode === "alert") return '<span class="aust al">알림만</span>';
+  return OX.keys ? '<span class="aust on">자동 주문 켜짐 · ' + (OX.demo ? "모의투자" : "실거래") + "</span>" : '<span class="aust lock">켜짐 · 키 잠김 (주문 못 함)</span>'; }
+function auSigTxt(s) { const st = AUS.done[s.id];
+  if (s.bad) return '<span class="note">무효 — ' + s.bad + "</span>";
+  if (s.skip) return '<span class="note">' + s.skip + "</span>";
+  if (!s.ready) { const left = s.due - Date.now(), h = Math.floor(left / 36e5), m = Math.max(0, Math.round(left % 36e5 / 6e4)); return "<b>진입 예정 " + hm(s.due) + "</b> (" + (h > 0 ? h + "시간 " : "") + m + "분 남음)"; }
+  return { sent:"<b>진입함</b>", skip:"건너뜀", missed:'<span class="bad">놓침</span>', old:"켜기 전 신호", alerted:"알림 보냄", fail:'<span class="bad">주문 실패</span>', locked:'<span class="bad">키 잠김</span>', sending:"주문 중…" }[st] ||
+    (Date.now() - s.due <= AUTO.win ? "진입 시점" : "지남"); }
+function auCard(st) { const S = AU_ST[st], lev = auLev(st), on = !!AUS.on[st], sig = (st === "pat" ? AUTO.psig : AUTO.sig).slice(0, 4);
+  let h = '<div class="aucard' + (on ? " on" : "") + '"><label class="cb auon"><input type="checkbox" data-on="' + st + '"' + (on ? " checked" : "") + "> <b>" + S.nm + "</b></label>" +
+    '<div class="note" style="margin:0">' + S.desc + "</div>";
+  if (on) {
+    h += '<div class="aulev"><span>배율</span>' + Object.keys(S.lev).map(Number).map(v => '<button data-st="' + st + '" data-lv="' + v + '" class="lv ' + S.lev[v][4] + (v === lev ? " on" : "") + '">' + v + "배" + (S.lev[v][4] === "rec" ? "<i>추천</i>" : "") + "</button>").join("") + "</div>" +
+      '<div class="aumemo ' + S.lev[lev][4] + '">' + auLevMemo(st, lev) + "</div>";
+    if (st === "pat") { const b = AUTO.bnfAll.length ? auBnfDir(Date.now()) : null;
+      h += '<div class="ausig">지금 기준 BNF 방향: ' + (b ? (b.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " (" + hm(b.t) + ") → 패트릭 <b>" + (b.side > 0 ? "매도" : "매수") + "</b> 신호만 진입" : "최근 7일 BNF 신호 없음 → 패트릭 진입 안 함") + "</div>"; }
+    h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " " + hm(s.tSig + TFMS_(S.tf)) + " · 손절 " + auPx(s.sl) + " — " + auSigTxt(s) + "</div>").join("")
+      : '<div class="note">' + ((st === "pat" ? AUTO.pat : AUTO.at) ? (st === "pat" ? "최근 2일 동안 신호가 없어요" : "최근 10일 동안 신호가 없어요 (평균 2주에 한 번)") : AUS.mode === "off" ? "켜면 봉을 불러와서 확인해요" : "불러오는 중…") + "</div>") + "</div>"; }
+  return h + "</div>"; }
+function autoRender() {
+  const pill = $("autoPill");
+  if (pill) { pill.style.display = AUS.mode === "off" ? "none" : ""; pill.className = AUS.mode === "live" ? (OX.keys ? "on" : "lock") : "al";
+    pill.innerHTML = "🤖<span class=\"lbl\">" + (AUS.mode === "live" ? (OX.keys ? " 자동" : " 키 잠김") : " 알림") + "</span>"; }
+  const el = $("oAuto"); if (!el) return;
+  const A = AUS.pos;
+  let h = '<div class="fhd" id="auHd"><b>' + (AUS.fold ? "▸ " : "▾ ") + "🤖 자동 주문</b>" + auStatus() + "</div>";
+  if (!AUS.fold) {
+    h += '<div class="seg" id="auMode">' + [["off", "끔"], ["alert", "알림만"], ["live", "자동 주문"]].map(([k, t]) => '<button data-m="' + k + '" class="' + (AUS.mode === k ? "on" : "") + '">' + t + "</button>").join("") + "</div>" +
+      '<div class="note" style="margin:0">BTC 무기한 · 격리 · Trading 잔고 전부 · 한 번에 한 포지션 · 7봉 기다리는 동안 손절가·원래 익절가에 닿은 신호는 버려요</div>' +
+      auCard("bnf") + auCard("pat");
+    if (AUS.on.bnf && AUS.on.pat) h += '<div class="aumemo">둘 다 켜면 먼저 온 신호만 들어가요 (포지션이 있으면 다음 신호는 건너뜀). 최근 1년 백테스트: BNF 5배 + 패트릭 5배 <b>+122%</b> (가장 나쁜 달 −11%) · BNF 5배 + 패트릭 10배 <b>+204%</b> (가장 나쁜 달 −25%)</div>';
+    if (A) h += '<div class="aupos"><b>자동 포지션</b> ' + (A.st === "pat" ? "패트릭 " : "BNF ") + (A.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + A.sz + "계약 · " + A.lev + "배 · 손절 " + auPx(A.sl) + " · 익절 " + (A.tp ? auPx(A.tp) : "거는 중…") + " · " + hm(A.at) + " 진입</div>";
+    if (AUS.log.length) h += '<div class="aulog">' + AUS.log.slice(0, 6).map(l => '<div class="' + (l.bad ? "bad" : "") + '">' + hm(l.at) + " " + esc(l.txt) + "</div>").join("") + "</div>";
+    h += '<div class="note" style="margin:0">' + (AUTO.chk ? "마지막 확인 " + hms(AUTO.chk) + " · " : "") + (AUTO.err ? '<span class="bad">' + esc(AUTO.err) + "</span> · " : "") +
+      "이 화면이 열려 있을 때만 작동해요 (PC 브라우저 권장, 휴대폰은 화면이 꺼지면 멈춰요). 새로고침해도 이어서 하려면 PIN 기억을 '계속'으로 두세요.</div>"; }
+  el.innerHTML = h;
+  $("auHd").onclick = () => { AUS.fold = !AUS.fold; auSave(); autoRender(); };
+  el.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { AUS.lev[b.dataset.st] = +b.dataset.lv; auSave(); autoRender(); });
+  el.querySelectorAll("[data-on]").forEach(c => c.onchange = () => { const st = c.dataset.on; AUS.on[st] = c.checked;
+    if (c.checked && AUS.mode !== "off") { AUS.since = Math.max(AUS.since, Date.now()); auLog(AU_ST[st].nm + " 켰어요"); autoTick(true).then(() => { auMarkOld(); auSave(); autoRender(); }); }
+    else { auLog(AU_ST[st].nm + (c.checked ? " 켰어요" : " 껐어요")); } auSave(); autoRender(); });
+  el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => autoMode(b.dataset.m)); }
+function auMarkOld() { [].concat(AUTO.sig, AUTO.psig).forEach(s => { if (s.ready && !AUS.done[s.id]) AUS.done[s.id] = "old"; }); }
+async function auLoadAll() { try { await auBars(); AUTO.sig = auSignals(); if (AUS.on.pat) { await auBarsP(); AUTO.psig = auSignalsP(); } } catch (e) { AUTO.err = e.message; } }
+async function autoMode(m) {
+  if (m === AUS.mode) return;
+  if (m === "off") { AUS.mode = "off"; auLog("자동 주문 껐어요"); return; }
+  if (!AUS.on.bnf && !AUS.on.pat) return oxMsg("아래에서 쓸 전략을 하나 이상 체크해 주세요", 1);
+  if (m === "alert") { await auLoadAll(); AUS.mode = "alert"; AUS.since = Date.now(); auMarkOld(); auLog("알림만 켰어요 — 진입 시점에 알려만 드려요"); autoTick(true); return; }
+  if (!OX.keys) return oxMsg("자동 주문을 켜려면 먼저 위에서 OKX를 연결(PIN 잠금 해제)해 주세요", 1);
+  await auLoadAll(); try { await oxBalNow(); } catch (e) {}
+  const av = OX.bal ? OX.bal.avail : 0, rows = ["bnf", "pat"].filter(st => AUS.on[st]).map(st => { const lev = auLev(st), g = AU_ST[st].lev[lev][4];
+    return "<tr><td>" + AU_ST[st].nm + "</td><td><b>" + lev + "배</b> 격리" + (g === "rec" ? " (추천)" : g === "risk" ? ' <span class="bad">(위험 구간)</span>' : g === "warn" ? " (주의)" : "") + "</td></tr>"; }).join("");
+  const nx = [].concat(AUS.on.bnf ? AUTO.sig : [], AUS.on.pat ? AUTO.psig : []).filter(s => !s.ready && !s.bad && !s.skip).sort((a, b) => a.due - b.due)[0];
+  oxConfirm("🤖 자동 주문 켜기", '<div class="mrow">' + (OX.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " BTC 무기한</div>" +
+    '<table class="mt">' + rows + "<tr><td>증거금</td><td>Trading 잔고 전부 (지금 약 " + av.toFixed(2) + " USDT)</td></tr>" +
+    "<tr><td>진입</td><td>신호 7봉 뒤 시장가 · 한 번에 한 포지션</td></tr><tr><td>손절</td><td>신호 손절가 (OKX에 같이 걸림)</td></tr>" +
+    "<tr><td>익절</td><td>지정가 (BNF: 평단 ±0.82% · 패트릭: 신호 2차 목표)</td></tr>" +
+    "<tr><td>다음 진입 예정</td><td>" + (nx ? auName(nx) + " → " + hm(nx.due) : "아직 없음") + "</td></tr></table>" +
+    '<div class="note">켜면 확인창 없이 주문이 나가요. 끄기는 같은 자리의 "끔" 버튼이에요.</div>', "자동 주문 켜기", async () => {
+      AUS.mode = "live"; AUS.since = Date.now(); auMarkOld();
+      auLog("자동 주문 켰어요 · " + ["bnf", "pat"].filter(st => AUS.on[st]).map(st => AU_ST[st].nm + " " + auLev(st) + "배").join(" + ") + " · " + (OX.demo ? "모의투자" : "실거래")); autoTick(true); }); }
+setInterval(() => autoTick(false), 30e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoTick(false); });
+setTimeout(() => { autoRender(); if (AUS.mode !== "off") autoTick(true); }, 3000);
+window.__auReady = true;
 
 window.__DR = DR; window.__TOOLS = TOOLS; window.__OX = OX; window.__OXS = OXS;
 loadAll();
