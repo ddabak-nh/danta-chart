@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 00:45";
+const VERSION = "2026-12-12 01:35";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 const DIR = process.env.DANTABOT_DIR || __dirname, CFG_F = path.join(DIR, "config.json"), ST_F = path.join(DIR, "state.json");
@@ -519,6 +519,7 @@ const LEVT = {   // 백테스트 [앞 구간 %, 뒤 구간 %, 가장 나쁜 달 
   bnf:{ 1:[12, 9, -4, "ok"], 2:[24, 17, -8, "ok"], 3:[36, 26, -13, "추천"], 5:[60, 44, -21, "추천"], 7:[84, 51, -30, "주의"], 10:[103, 58, -50, "위험"], 15:[90, 66, -74, "위험"], 20:[49, 118, -38, "위험"] },
   pat:{ 1:[7, 6, -3, "ok"], 2:[15, 12, -6, "ok"], 3:[22, 18, -9, "추천"], 5:[36, 31, -14, "추천"], 7:[51, 43, -20, "주의"], 10:[72, 62, -29, "위험"], 15:[109, 92, -43, "위험"], 20:[145, 123, -57, "위험"] } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const EN = process.env.TERM === "linux" || process.env.DANTABOT_LANG === "en" || process.env.DANTABOT_LANG === "en_US", T = (ko, en) => EN ? en : ko;   // 서버 글자 콘솔은 한글이 안 보여서 영어로
 const z2 = n => String(n).padStart(2, "0");
 const kst = ms => { const d = new Date(ms + 9 * 36e5); return z2(d.getUTCMonth() + 1) + "/" + z2(d.getUTCDate()) + " " + z2(d.getUTCHours()) + ":" + z2(d.getUTCMinutes()); };
 const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximumFractionDigits:1 });
@@ -718,6 +719,16 @@ async function statusText() {
   if (S.log.length) { L.push("최근 기록:"); S.log.slice(0, 3).forEach(l => L.push("  " + kst(l.at) + " " + l.t)); }
   return L.join("\n"); }
 
+async function statusEn() {
+  const L = ["Danta auto-trader status (KST " + kst(Date.now()) + ")", "Mode: " + C.mode + " · " + (C.demo ? "DEMO" : "REAL") + " key", "Strategies: 4H BNF " + (C.on.bnf ? lev("bnf") + "x" : "off") + " / 15m Patrick " + (C.on.pat ? lev("pat") + "x" : "off"),
+    "Telegram: " + (C.tg.token && C.tg.chat ? "connected" : "not set")];
+  if (C.key) { try { L.push("Trading available: " + (await avail()).toFixed(2) + " USDT"); } catch (e) { L.push("Balance check failed - " + errEn(e.message)); } }
+  L.push("Auto position: " + (S.pos ? (S.pos.st + " " + (S.pos.lg ? "long " : "short ") + S.pos.sz + " @" + S.pos.lev + "x, SL " + px1(S.pos.sl) + ", TP " + (S.pos.tp ? px1(S.pos.tp) : "-")) : "none"));
+  try { if (!W.b4.length) await loadBars(true); } catch (e) {}
+  const b = bnfDir(Date.now()); L.push("BNF direction (7d): " + (b ? (b.side > 0 ? "BUY " : "SELL ") + kst(b.t) + " -> Patrick " + (b.side > 0 ? "SELL" : "BUY") + " only" : "none"));
+  const ln = s => "  " + (s.lg ? "BUY " : "SELL ") + kst(s.tSig + (s.st === "pat" ? M15 : H4)) + " SL " + px1(s.sl) + " - " + (s.bad ? "invalid" : s.skip ? "not taken" : !s.ready ? "entry at " + kst(s.due) : (S.done[s.id] || "past"));
+  if (C.on.bnf) { L.push("4H BNF signals (10d):"); W.sig.slice(0, 3).forEach(s => L.push(ln(s))); if (!W.sig.length) L.push("  none"); }
+  L.push("Details and history in Korean: Telegram /status"); return L.join("\n"); }
 // ---------- 텔레그램 명령 (/상태 /끔 /알림 /자동) ----------
 async function tgPoll() { if (!C.tg.token || !C.tg.chat) return;
   try { const r = await (await fetch(TG_BASE + "/bot" + C.tg.token + "/getUpdates?timeout=0&offset=" + (S.tgOff || 0))).json();
@@ -742,37 +753,45 @@ async function myIp() { for (const u of ["https://api.ipify.org", "https://ifcon
 async function setup(only) {
   const rl = readline.createInterface({ input:process.stdin, output:process.stdout, terminal:!!process.stdin.isTTY }), ask0 = asker(rl), ask = (_, q, h) => ask0(q, h);
   const yes = async (q, d) => { const a = (await ask(rl, q + (d ? " [Y/n] " : " [y/N] "))).toLowerCase(); return a ? /^(y|ㅛ|예|네|응)/.test(a) : d; };
-  console.log("\n===== 단타차트 자동 주문 서버 설정 =====");
+  const NMx = { bnf:T("4시간 BNF", "4H BNF"), pat:T("15분 패트릭 · BNF 반대", "15m Patrick (opposite to BNF)") };
+  console.log(T("\n===== 단타차트 자동 주문 서버 설정 =====", "\n===== Danta chart auto-trader setup ====="));
   if (only !== "tg") {
     const ip = await myIp();
-    console.log("\n이 서버의 IP: " + ip);
-    console.log("OKX에서 API 키를 새로 만들 때: 권한은 '읽기 + 거래'만 (출금 끔), IP 허용 목록에 위 IP를 넣어 주세요.\n(IP를 넣으면 14일 미사용 자동 삭제도 안 되고, 키가 새도 다른 곳에서는 못 써요)\n");
+    console.log(T("\n이 서버의 IP: ", "\nThis server's IP: ") + ip);
+    console.log(T("OKX에서 API 키를 새로 만들 때: 권한은 '읽기 + 거래'만 (출금 끔), IP 허용 목록에 위 IP를 넣어 주세요.\n(IP를 넣으면 14일 미사용 자동 삭제도 안 되고, 키가 새도 다른 곳에서는 못 써요)\n",
+      "Create a NEW OKX API key: permissions = Read + Trade only (NO Withdraw),\nand put the IP above in the key's IP allowlist. Then answer below.\n"));
     for (let t = 0; t < 3; t++) {
-      C.demo = await yes("모의투자(데모) 키인가요?", false);
-      C.key = await ask(rl, "API Key: "); C.secret = await ask(rl, "Secret Key (입력해도 * 로 보여요): ", 1); C.pass = await ask(rl, "Passphrase (입력해도 * 로 보여요): ", 1);
+      C.demo = await yes(T("모의투자(데모) 키인가요?", "Is it a DEMO-trading key? (n = real account)"), false);
+      C.key = await ask(rl, "API Key: "); C.secret = await ask(rl, T("Secret Key (입력해도 * 로 보여요): ", "Secret Key (shown as *): "), 1); C.pass = await ask(rl, T("Passphrase (입력해도 * 로 보여요): ", "Passphrase (shown as *): "), 1);
       try { await syncTime(); ACC = null; const a = await acct(true), av = await avail();
-        console.log("\n✅ 연결됐어요 · " + (C.demo ? "모의투자" : "실거래") + " · " + (a.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드 · Trading 가용 " + av.toFixed(2) + " USDT");
-        if (a.acctLv === "1") console.log("⚠ 현물 전용 계정 모드예요. OKX 앱 → 거래 설정에서 계정 모드를 바꿔야 선물 주문이 돼요.");
+        console.log(T("\n✅ 연결됐어요 · " + (C.demo ? "모의투자" : "실거래") + " · " + (a.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드 · Trading 가용 " + av.toFixed(2) + " USDT",
+          "\nOK - connected · " + (C.demo ? "DEMO" : "REAL") + " account · " + (a.posMode === "long_short_mode" ? "long/short" : "one-way") + " mode · Trading available " + av.toFixed(2) + " USDT"));
+        if (a.acctLv === "1") console.log(T("⚠ 현물 전용 계정 모드예요. OKX 앱 → 거래 설정에서 계정 모드를 바꿔야 선물 주문이 돼요.", "WARNING: account is in spot-only mode. Change account mode in OKX settings to trade futures."));
         break; }
-      catch (e) { console.log("\n❌ 연결 실패 — " + e.message + "\n다시 입력해 주세요 (" + (t + 1) + "/3)\n"); if (t === 2) { rl.close(); process.exit(1); } } }
-    console.log("\n[전략과 배율] 백테스트(잔고 전부 증거금): 3배·5배 추천");
+      catch (e) { console.log(T("\n❌ 연결 실패 — " + e.message + "\n다시 입력해 주세요 (" + (t + 1) + "/3)\n", "\nFAILED - " + errEn(e.message) + "\nPlease enter again (" + (t + 1) + "/3)\n")); if (t === 2) { rl.close(); process.exit(1); } } }
+    console.log(T("\n[전략과 배율] 백테스트(잔고 전부 증거금): 3배·5배 추천", "\n[Strategies & leverage] backtest, whole balance as margin: 3x or 5x recommended"));
     for (const st of ["bnf", "pat"]) {
-      C.on[st] = await yes(NM[st] + " 쓸까요?", true);
-      if (C.on[st]) { Object.keys(LEVT[st]).forEach(v => { const b = LEVT[st][v]; console.log("   " + v + "배: " + b[0] + "% / " + b[1] + "% · 가장 나쁜 달 " + b[2] + "%" + (b[3] !== "ok" ? " (" + b[3] + ")" : "")); });
-        const a = +(await ask(rl, "   배율 (Enter = " + lev(st) + "배): ")); if (a >= 1 && a <= 50) C.lev[st] = Math.round(a); console.log("   → " + lev(st) + "배"); } }
-    const m = await ask(rl, "\n시작 모드: 1) 자동 주문  2) 알림만 (주문 안 함)  [Enter = 1]: ");
+      C.on[st] = await yes(T(NMx[st] + " 쓸까요?", "Use " + NMx[st] + "?"), true);
+      if (C.on[st]) { Object.keys(LEVT[st]).forEach(v => { const b = LEVT[st][v], g = { ok:"", "추천":T(" (추천)", " (recommended)"), "주의":T(" (주의)", " (caution)"), "위험":T(" (위험)", " (risky)") }[b[3]];
+          console.log("   " + v + T("배: ", "x: ") + b[0] + "% / " + b[1] + "% · " + T("가장 나쁜 달 ", "worst month ") + b[2] + "%" + g); });
+        const a = +(await ask(rl, T("   배율 (Enter = " + lev(st) + "배): ", "   Leverage (Enter = " + lev(st) + "x): "))); if (a >= 1 && a <= 50) C.lev[st] = Math.round(a); console.log("   -> " + lev(st) + T("배", "x")); } }
+    const m = await ask(rl, T("\n시작 모드: 1) 자동 주문  2) 알림만 (주문 안 함)  [Enter = 1]: ", "\nStart mode: 1) auto-trade  2) alerts only (no orders)  [Enter = 1]: "));
     C.mode = m === "2" ? "alert" : "live"; }
-  if (only === "tg" || await yes("\n텔레그램으로 알림 받고 명령(/상태 /끔 /자동)도 쓸까요?", true)) {
-    console.log("텔레그램에서 @BotFather → /newbot → 이름 정하기 → 받은 토큰(숫자:영문)을 넣어 주세요.");
-    const tok = await ask(rl, "봇 토큰 (건너뛰려면 Enter): ");
-    if (tok) { C.tg.token = tok; console.log("이제 텔레그램에서 방금 만든 봇을 열고 /start 를 보내 주세요. (2분 기다려요)");
+  if (only === "tg" || await yes(T("\n텔레그램으로 알림 받고 명령(/상태 /끔 /자동)도 쓸까요?", "\nUse Telegram for alerts and commands?"), true)) {
+    console.log(T("텔레그램에서 @BotFather → /newbot → 이름 정하기 → 받은 토큰(숫자:영문)을 넣어 주세요.", "In Telegram: @BotFather -> /newbot -> choose names -> enter the token (numbers:letters)."));
+    const tok = await ask(rl, T("봇 토큰 (건너뛰려면 Enter): ", "Bot token (Enter = skip): "));
+    if (tok) { C.tg.token = tok; console.log(T("이제 텔레그램에서 방금 만든 봇을 열고 /start 를 보내 주세요. (2분 기다려요)", "Now open your new bot in Telegram and send /start  (waiting 2 minutes)"));
       let got = null; for (let i = 0; i < 40 && !got; i++) { try { const r = await (await fetch(TG_BASE + "/bot" + tok + "/getUpdates?timeout=0")).json();
-          if (!r.ok) { console.log("토큰이 틀렸어요 — " + (r.description || "")); break; }
+          if (!r.ok) { console.log(T("토큰이 틀렸어요 — ", "Wrong token - ") + (r.description || "")); break; }
           const u = (r.result || []).filter(x => x.message).pop(); if (u) { got = u.message.chat.id; S.tgOff = u.update_id + 1; } } catch (e) {} if (!got) await sleep(3000); }
-      if (got) { C.tg.chat = String(got); await tg("✅ 단타 자동 주문 봇 연결됐어요. 명령: /상태 /끔 /알림 /자동", got); console.log("✅ 텔레그램 연결됐어요 (방에 테스트 메시지를 보냈어요)"); }
-      else console.log("메시지를 못 받았어요 — 나중에 'dantabot tg' 로 다시 할 수 있어요"); } }
+      if (got) { C.tg.chat = String(got); await tg("✅ 단타 자동 주문 봇 연결됐어요. 명령: /상태 /끔 /알림 /자동", got); console.log(T("✅ 텔레그램 연결됐어요 (방에 테스트 메시지를 보냈어요)", "OK - Telegram connected (a test message was sent)")); }
+      else console.log(T("메시지를 못 받았어요 — 나중에 'dantabot tg' 로 다시 할 수 있어요", "No message received - run 'dantabot tg' later to retry")); } }
   rl.close(); S.since = Date.now(); saveCfg(); saveSt();
-  console.log("\n저장했어요. 모드: " + ({ live:"자동 주문", alert:"알림만", off:"꺼짐" }[C.mode]) + " · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + "\n"); }
+  console.log(T("\n저장했어요. 모드: " + ({ live:"자동 주문", alert:"알림만", off:"꺼짐" }[C.mode]) + " · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + "\n",
+    "\nSaved. Mode: " + ({ live:"auto-trade", alert:"alerts only", off:"off" }[C.mode]) + " · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NMx[s] + " " + lev(s) + "x").join(" + ") + "\n")); }
+// 영어 콘솔용 오류 설명 (OKX 코드 그대로 보여주기)
+function errEn(m) { const c = (m.match(/\[(\d+)/) || [])[1], E = { "50111":"wrong API key", "50113":"wrong Secret key", "50105":"wrong Passphrase", "50110":"this server IP is not in the key's IP allowlist", "50101":"demo/real key setting mismatch", "50102":"server clock out of sync", "50120":"key lacks permission" };
+  return (E[c] || "OKX error") + (c ? " [" + c + "]" : "") + (/연결 못 함/.test(m) ? " (cannot reach OKX)" : ""); }
 
 // ---------- 실행 ----------
 async function run() {
@@ -788,11 +807,11 @@ async function cli() {
   const [cmd, a, b] = process.argv.slice(2);
   if (cmd === "run") return run();
   if (cmd === "setup" || cmd === "tg") return setup(cmd === "tg" ? "tg" : null);
-  if (cmd === "status") { await syncTime(); console.log(await statusText()); return; }
-  if (cmd === "mode" && ["off", "alert", "live"].includes(a)) { C.mode = a; saveCfg(); console.log("모드: " + a + " (실행 중인 봇이 30초 안에 반영해요)"); return; }
-  if (cmd === "lev" && NM[a] && +b >= 1) { C.lev[a] = Math.round(+b); saveCfg(); console.log(NM[a] + " 배율: " + lev(a) + "배"); return; }
-  if (cmd === "on" && NM[a]) { C.on[a] = /^(y|1|on|켜)/.test(b || "y"); saveCfg(); console.log(NM[a] + ": " + (C.on[a] ? "켜짐" : "꺼짐")); return; }
+  if (cmd === "status") { await syncTime(); console.log(EN ? await statusEn() : await statusText()); return; }
+  if (cmd === "mode" && ["off", "alert", "live"].includes(a)) { C.mode = a; saveCfg(); console.log(T("모드: " + a + " (실행 중인 봇이 30초 안에 반영해요)", "Mode: " + a + " (the running bot applies it within 30 s)")); return; }
+  if (cmd === "lev" && NM[a] && +b >= 1) { C.lev[a] = Math.round(+b); saveCfg(); console.log(T(NM[a] + " 배율: " + lev(a) + "배", a + " leverage: " + lev(a) + "x")); return; }
+  if (cmd === "on" && NM[a]) { C.on[a] = /^(y|1|on|켜)/.test(b || "y"); saveCfg(); console.log(T(NM[a] + ": " + (C.on[a] ? "켜짐" : "꺼짐"), a + ": " + (C.on[a] ? "on" : "off"))); return; }
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
-  console.log("사용법: dantabot status | mode off|alert|live | lev bnf|pat 배율 | on bnf|pat y|n | setup | tg | log | watch | update | restart"); }
+  console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
 module.exports = { get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
