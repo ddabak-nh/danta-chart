@@ -315,7 +315,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-09 22:33", BUILD_NOTE = "\uc790\ub3d9 \uc8fc\ubb38\uc5d0 15\ubd84 \ud328\ud2b8\ub9ad(BNF \ubc18\ub300 \ubc29\ud5a5) \ucd94\uac00 \u00b7 \uc804\ub7b5\ubcc4 \ucf1c\uae30\u00b7\ubc30\uc728";
+const BUILD = "2026-12-12 00:46", BUILD_NOTE = "\uc11c\ubc84 \ubd07(dantabot) \uc548\ub0b4 \ucd94\uac00 \u2014 \uc11c\ubc84 \ubd07\uc744 \uc4f0\uba74 \ucc28\ud2b8 \uc790\ub3d9 \uc8fc\ubb38\uc740 \uaebc \ub450\uae30";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -3991,7 +3991,7 @@ function autoRender() {
     if (A) h += '<div class="aupos"><b>자동 포지션</b> ' + (A.st === "pat" ? "패트릭 " : "BNF ") + (A.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + A.sz + "계약 · " + A.lev + "배 · 손절 " + auPx(A.sl) + " · 익절 " + (A.tp ? auPx(A.tp) : "거는 중…") + " · " + hm(A.at) + " 진입</div>";
     if (AUS.log.length) h += '<div class="aulog">' + AUS.log.slice(0, 6).map(l => '<div class="' + (l.bad ? "bad" : "") + '">' + hm(l.at) + " " + esc(l.txt) + "</div>").join("") + "</div>";
     h += '<div class="note" style="margin:0">' + (AUTO.chk ? "마지막 확인 " + hms(AUTO.chk) + " · " : "") + (AUTO.err ? '<span class="bad">' + esc(AUTO.err) + "</span> · " : "") +
-      "이 화면이 열려 있을 때만 작동해요 (PC 브라우저 권장, 휴대폰은 화면이 꺼지면 멈춰요). 새로고침해도 이어서 하려면 PIN 기억을 '계속'으로 두세요.</div>"; }
+      "이 화면이 열려 있을 때만 작동해요 (PC 브라우저 권장, 휴대폰은 화면이 꺼지면 멈춰요). 새로고침해도 이어서 하려면 PIN 기억을 '계속'으로 두세요. <b>서버 봇(dantabot)을 쓰면 여기 자동 주문은 꺼 두세요</b> — 두 곳에서 같이 주문하지 않게요.</div>"; }
   el.innerHTML = h;
   $("auHd").onclick = () => { AUS.fold = !AUS.fold; auSave(); autoRender(); };
   el.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { AUS.lev[b.dataset.st] = +b.dataset.lv; auSave(); autoRender(); });
