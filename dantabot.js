@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 02:01";
+const VERSION = "2026-12-12 02:46";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 const DIR = process.env.DANTABOT_DIR || __dirname, CFG_F = path.join(DIR, "config.json"), ST_F = path.join(DIR, "state.json");
@@ -850,12 +850,20 @@ async function websetup() {
             ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.mode === "live" ? "자동 주문" : "알림만") + (a.acctLv === "1" ? "\n⚠ 현물 전용 계정 모드라 선물 주문이 안 돼요 (OKX 거래 설정에서 계정 모드 변경)" : "") }); }
         catch (e) { console.log("FAILED - " + errEn(e.message)); return send({ ok:false, msg:e.message }); } }
       if (p === "/tg") { const t2 = String(d.token || "").trim(); if (!t2) return send({ ok:false, msg:"토큰을 넣어 주세요" });
-        for (let i = 0; i < 20; i++) { try { const r = await (await fetch(TG_BASE + "/bot" + t2 + "/getUpdates?timeout=0")).json();
-            if (!r.ok) return send({ ok:false, msg:"토큰이 틀렸어요 — " + (r.description || "") });
-            const m = (r.result || []).filter(x => x.message).pop();
-            if (m) { C.tg = { token:t2, chat:String(m.message.chat.id) }; S.tgOff = m.update_id + 1; saveCfg(); saveSt(); await tg("✅ 단타 자동 주문 봇 연결됐어요. 명령: /상태 /끔 /알림 /자동"); console.log("OK - Telegram connected");
-              return send({ ok:true, msg:"텔레그램 연결됐어요 — 봇 방에 확인 메시지를 보냈어요" }); } } catch (e) {} await sleep(3000); }
-        return send({ ok:false, msg:"/start 메시지를 못 받았어요 — 텔레그램에서 봇에게 /start 를 보낸 뒤 다시 눌러 주세요" }); }
+        const api = (m, q) => fetch(TG_BASE + "/bot" + t2 + "/" + m + (q || ""), { signal:AbortSignal.timeout(15000) }).then(r => r.json());
+        let me; try { me = await api("getMe"); } catch (e) { console.log("Telegram unreachable: " + e.message); return send({ ok:false, msg:"서버에서 텔레그램(api.telegram.org)에 연결 못 함 — " + (e.cause && e.cause.code || e.message) }); }
+        if (!me.ok) return send({ ok:false, msg:"토큰이 틀렸어요 — " + (me.description || "") });
+        const un = "@" + me.result.username;
+        try { const wh = await api("getWebhookInfo"); if (wh.ok && wh.result && wh.result.url) return send({ ok:false, msg:un + " 봇은 다른 곳(웹훅)에 연결돼 있어서 쓸 수 없어요 — BotFather에서 새 봇을 만들어 주세요" }); } catch (e) {}
+        let seen = 0;
+        for (let i = 0; i < 20; i++) { let r; try { r = await api("getUpdates", "?timeout=0"); } catch (e) { await sleep(3000); continue; }
+          if (!r.ok) return send({ ok:false, msg:(r.error_code === 409 ? un + " 봇을 다른 프로그램이 같이 쓰고 있어요 — BotFather에서 새 봇을 만들어 주세요" : "텔레그램 오류 — " + (r.description || "")) });
+          seen = (r.result || []).length; const m = (r.result || []).filter(x => x.message).pop();
+          if (m) { C.tg = { token:t2, chat:String(m.message.chat.id) }; S.tgOff = m.update_id + 1; saveCfg(); saveSt(); await tg("✅ 단타 자동 주문 봇 연결됐어요. 명령: /상태 /끔 /알림 /자동"); console.log("OK - Telegram connected " + un);
+            return send({ ok:true, msg:un + " 연결됐어요 — 봇 방에 확인 메시지를 보냈어요" }); }
+          await sleep(3000); }
+        console.log("Telegram: no /start for " + un);
+        return send({ ok:false, msg:"이 토큰은 " + un + " 봇이에요. 이 봇에 /start 가 1분 동안 안 왔어요.\n→ 텔레그램에서 " + un + " 을 열고 '시작' 또는 /start 를 보낸 뒤, 이 버튼을 다시 누르세요.\n(이미 보냈는데도 안 되면 다른 프로그램이 이 봇 메시지를 가져가고 있는 거예요 — 새 봇을 만들어 주세요)" }); }
       if (p === "/done") { send({ ok:saved, msg:saved ? "설정 끝 — 봇이 곧 시작돼요" : "아직 API 키를 저장하지 않았어요 (서버에서 다시 시작해 주세요)" }); return setTimeout(() => finish(saved ? "Setup finished in browser." : "Closed without saving."), 500); }
       res.writeHead(404); res.end("not found"); });
     srv.listen(PORT, () => { console.log("\n=== Open this address in your browser (PC or phone) ===\n\n   https://" + ip + ":" + PORT + "/" + tok + "\n");
