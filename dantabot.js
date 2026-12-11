@@ -506,9 +506,11 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 02:46";
+const VERSION = "2026-12-12 02:53";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
+// 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
+try { require("dns").setDefaultResultOrder("ipv4first"); require("net").setDefaultAutoSelectFamily(true); } catch (e) {}
 const DIR = process.env.DANTABOT_DIR || __dirname, CFG_F = path.join(DIR, "config.json"), ST_F = path.join(DIR, "state.json");
 const BASE = process.env.OKX_BASE || "https://www.okx.com", TG_BASE = process.env.TG_BASE || "https://api.telegram.org";
 const INST = "BTC-USDT-SWAP", D7 = 7, NET = 0.0075, FT = 0.0005, FM = 0.0002, WIN = 30 * 60e3, K7 = 7 * 86400e3;
