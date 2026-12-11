@@ -28,6 +28,7 @@ case "\$1" in
   watch) journalctl -u dantabot -f -o cat ;;
   start|stop|restart) systemctl "\$1" dantabot; systemctl --no-pager status dantabot | sed -n 1,3p ;;
   update) curl -fsSL "$URL/dantabot.js?t=\$(date +%s)" -o "\$D/dantabot.js.new" && runuser -u dantabot -- "\$N" "\$D/dantabot.js.new" version && mv "\$D/dantabot.js.new" "\$D/dantabot.js" && chown dantabot:dantabot "\$D/dantabot.js" && systemctl restart dantabot && echo "Updated" ;;
+  web) systemctl stop dantabot 2>/dev/null || true; P=0; if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow 8443/tcp >/dev/null; P=1; fi; cd "\$D" && runuser -u dantabot -- env TERM="\$TERM" "\$N" "\$D/dantabot.js" websetup; [ "\$P" = 1 ] && ufw delete allow 8443/tcp >/dev/null; systemctl start dantabot; echo "Bot started" ;;
   setup|tg) systemctl stop dantabot 2>/dev/null || true; cd "\$D" && runuser -u dantabot -- env TERM="\$TERM" "\$N" "\$D/dantabot.js" "\$1" </dev/tty; systemctl start dantabot; echo "Bot restarted" ;;
   *) cd "\$D" && runuser -u dantabot -- env TERM="\$TERM" "\$N" "\$D/dantabot.js" "\$@" ;;
 esac
@@ -48,11 +49,14 @@ RestartSec=15
 WantedBy=multi-user.target
 EOS
 systemctl daemon-reload
-echo "[3/4] Setup (API key, leverage, Telegram)"
-cd "$D" && runuser -u dantabot -- env TERM="$TERM" "$NODE" "$D/dantabot.js" setup </dev/tty
+echo "[3/4] Setup in your browser (API key, leverage, Telegram)"
+systemctl stop dantabot 2>/dev/null || true
+P=0; if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow 8443/tcp >/dev/null; P=1; fi
+cd "$D" && runuser -u dantabot -- env TERM="$TERM" "$NODE" "$D/dantabot.js" websetup
+[ "$P" = 1 ] && ufw delete allow 8443/tcp >/dev/null || true
 echo "[4/4] Starting the bot"
 systemctl enable --now dantabot >/dev/null 2>&1
 sleep 3; systemctl --no-pager status dantabot | sed -n 1,3p
 echo
 echo "Done. The bot runs 24/7 on this server - your laptop and phone can be off."
-echo "Commands: dantabot status | dantabot log | dantabot mode off | dantabot setup | dantabot update"
+echo "Commands: dantabot status | dantabot log | dantabot mode off | dantabot web (browser setup) | dantabot update"

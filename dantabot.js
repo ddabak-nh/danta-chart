@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 01:35";
+const VERSION = "2026-12-12 02:01";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 const DIR = process.env.DANTABOT_DIR || __dirname, CFG_F = path.join(DIR, "config.json"), ST_F = path.join(DIR, "state.json");
@@ -744,10 +744,13 @@ function markOld() { [].concat(W.sig, W.psig).forEach(s => { if (s.ready && !S.d
 
 // ---------- 설정 마법사 ----------
 // 한 줄씩 받기: 미리 들어온 줄은 쌓아 뒀다가 순서대로 (붙여넣기·빠른 입력도 안 잃어버림). hide = 입력을 * 로 보여줌
-function asker(rl) { const q = [], wait = []; let mute = false;
-  const w = rl._writeToOutput; rl._writeToOutput = function (s) { if (mute && s !== "\r\n" && s !== "\n") w.call(rl, s.replace(/[^\r\n]/g, "*")); else w.call(rl, s); };
-  rl.on("line", l => { const a = l.trim(); if (wait.length) wait.shift()(a); else q.push(a); });
-  return (prompt, hide) => new Promise(res => { rl.output.write(prompt); mute = !!hide;
+function asker(rl) { const q = [], wait = []; let mute = false, pr = "";
+  const w = rl._writeToOutput;
+  rl._writeToOutput = function (s) { if (!mute || s === "\r\n" || s === "\n") return w.call(rl, s);
+    if (pr && s.startsWith(pr)) return w.call(rl, pr + "*".repeat(s.length - pr.length));      // 화면을 다시 그릴 때도 질문 글자는 보이게
+    w.call(rl, s.replace(/[^\r\n]/g, "*")); };
+  rl.on("line", l => { const a = l.trim(); mute = false; if (wait.length) wait.shift()(a); else q.push(a); });
+  return (prompt, hide) => new Promise(res => { pr = prompt; rl.setPrompt(prompt); rl.prompt(); mute = !!hide;
     const done = a => { mute = false; res(a); }; if (q.length) done(q.shift()); else wait.push(done); }); }
 async function myIp() { for (const u of ["https://api.ipify.org", "https://ifconfig.me/ip", "https://icanhazip.com"]) { try { const t = (await (await fetch(u)).text()).trim(); if (/^[\d.:a-f]+$/i.test(t)) return t; } catch (e) {} } return "(확인 못 함)"; }
 async function setup(only) {
@@ -793,6 +796,72 @@ async function setup(only) {
 function errEn(m) { const c = (m.match(/\[(\d+)/) || [])[1], E = { "50111":"wrong API key", "50113":"wrong Secret key", "50105":"wrong Passphrase", "50110":"this server IP is not in the key's IP allowlist", "50101":"demo/real key setting mismatch", "50102":"server clock out of sync", "50120":"key lacks permission" };
   return (E[c] || "OKX error") + (c ? " [" + c + "]" : "") + (/연결 못 함/.test(m) ? " (cannot reach OKX)" : ""); }
 
+// ---------- 브라우저로 설정 (콘솔 타이핑 대신 붙여넣기) ----------
+//  https://서버IP:8443/한번쓰는코드 → 키·배율·텔레그램 입력 → OKX 확인 → 저장. 자체 서명 인증서(TLS)로 암호화, 30분 뒤 자동 종료
+const clampLev = v => { const n = Math.round(+v); return n >= 1 && n <= 50 ? n : 3; };
+function wsPage(tok) { const lv = st => [1, 2, 3, 5, 7, 10, 15, 20].map(v => '<option value="' + v + '"' + (v === 3 ? " selected" : "") + ">" + v + "배" + (v === 3 || v === 5 ? " (추천)" : v >= 10 ? " (위험)" : v === 7 ? " (주의)" : "") + "</option>").join("");
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>단타 자동 주문 봇 설정</title>
+<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:20px auto;padding:0 14px;color:#131722}h1{font-size:20px}fieldset{border:1px solid #e0e3eb;border-radius:10px;margin:12px 0;padding:10px 12px}
+legend{font-weight:700}label{display:block;margin:8px 0 3px;font-size:14px}input[type=text],input[type=password],select{width:100%;box-sizing:border-box;padding:9px;font-size:15px;border:1px solid #c8ccd6;border-radius:7px}
+.row{display:flex;gap:14px;align-items:center}.note{font-size:12.5px;color:#6a6d78}button{padding:11px 16px;font-size:15px;border:0;border-radius:8px;background:#2962FF;color:#fff;margin-top:8px}
+button.g{background:#089981}#msg,#tgmsg{margin-top:8px;font-size:14px;white-space:pre-wrap}.ok{color:#089981}.bad{color:#F23645}</style></head><body>
+<h1>🤖 단타 자동 주문 봇 설정</h1><p class="note">이 페이지는 서버(${"${IP}"})에 바로 연결돼 있어요. 키는 이 서버에만 저장되고 다른 곳으로 가지 않아요.</p>
+<fieldset><legend>1. OKX API 키</legend>
+<div class="row"><label><input type="radio" name="demo" value="0" checked> 실거래 키</label><label><input type="radio" name="demo" value="1"> 모의투자 키</label></div>
+<label>API Key</label><input type="text" id="key" autocomplete="off" spellcheck="false">
+<label>Secret Key</label><input type="password" id="secret" autocomplete="off">
+<label>Passphrase</label><input type="password" id="pass" autocomplete="off">
+<label class="row" style="font-size:13px"><input type="checkbox" onclick="for(const i of ['secret','pass'])document.getElementById(i).type=this.checked?'text':'password'"> 입력한 값 보이기</label></fieldset>
+<fieldset><legend>2. 전략과 배율</legend>
+<label class="row"><input type="checkbox" id="bnf" checked> 4시간 BNF</label><select id="lbnf">${lv("bnf")}</select>
+<label class="row"><input type="checkbox" id="pat" checked> 15분 패트릭 · BNF 반대</label><select id="lpat">${lv("pat")}</select>
+<label>시작 모드</label><select id="mode"><option value="live">자동 주문</option><option value="alert">알림만 (주문 안 함)</option></select>
+<p class="note">백테스트(잔고 전부 증거금): 3배 연 +26~36% · 5배 연 +44~60% (4시간 BNF 기준)</p>
+<button onclick="save()">저장하고 OKX 연결 확인</button><div id="msg"></div></fieldset>
+<fieldset><legend>3. 텔레그램 (선택)</legend><p class="note">텔레그램 @BotFather → /newbot → 이름 정하기 → 받은 토큰을 붙여넣고, 만든 봇에게 /start 를 보낸 뒤 버튼을 누르세요.</p>
+<label>봇 토큰</label><input type="text" id="tg" autocomplete="off" spellcheck="false"><button class="g" onclick="tgc()">텔레그램 연결</button><div id="tgmsg"></div></fieldset>
+<button onclick="fin()" style="background:#131722">설정 끝내기</button> <span class="note">끝내면 봇이 바로 시작돼요.</span>
+<script>const T="/${tok}",$=i=>document.getElementById(i);async function post(p,o){const r=await fetch(T+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});return r.json()}
+async function save(){$("msg").textContent="확인 중…";$("msg").className="";const o={demo:document.querySelector("input[name=demo]:checked").value==="1",key:$("key").value,secret:$("secret").value,pass:$("pass").value,bnf:$("bnf").checked,pat:$("pat").checked,lbnf:$("lbnf").value,lpat:$("lpat").value,mode:$("mode").value};
+const r=await post("/save",o).catch(e=>({ok:false,msg:"서버에 연결 못 함"}));$("msg").textContent=(r.ok?"✅ ":"❌ ")+r.msg;$("msg").className=r.ok?"ok":"bad"}
+async function tgc(){$("tgmsg").textContent="텔레그램 확인 중… (최대 1분)";$("tgmsg").className="";const r=await post("/tg",{token:$("tg").value}).catch(e=>({ok:false,msg:"서버에 연결 못 함"}));$("tgmsg").textContent=(r.ok?"✅ ":"❌ ")+r.msg;$("tgmsg").className=r.ok?"ok":"bad"}
+async function fin(){const r=await post("/done",{}).catch(e=>({ok:true,msg:"끝났어요"}));document.body.innerHTML="<h1>"+(r.ok?"✅ ":"❌ ")+r.msg+"</h1><p>이 창은 닫아도 돼요.</p>"}</script></body></html>`; }
+async function websetup() {
+  const https = require("https"), { execFileSync } = require("child_process");
+  const kf = path.join(DIR, ".ws.key"), cf = path.join(DIR, ".ws.crt"), PORT = +process.env.WS_PORT || 8443;
+  try { execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", kf, "-out", cf, "-days", "2", "-subj", "/CN=dantabot"], { stdio:"ignore" }); }
+  catch (e) { console.log("openssl not found - use 'dantabot setup' instead"); process.exit(1); }
+  const tok = crypto.randomBytes(3).toString("hex"), ip = process.env.WS_IP || await myIp(); let tries = 0, saved = false;
+  const page = wsPage(tok).replace("${IP}", ip);
+  return new Promise(resolve => {
+    const finish = why => { try { srv.close(); } catch (e) {} try { fs.unlinkSync(kf); fs.unlinkSync(cf); } catch (e) {} console.log("\n" + why + "\n"); resolve(); };
+    const srv = https.createServer({ key:fs.readFileSync(kf), cert:fs.readFileSync(cf) }, async (req, res) => {
+      const u = new URL(req.url, "https://x"), base = "/" + tok, send = o => { res.writeHead(200, { "Content-Type":"application/json" }); res.end(JSON.stringify(o)); };
+      if (!u.pathname.startsWith(base)) { res.writeHead(404); return res.end("not found"); }
+      if (req.method === "GET") { res.writeHead(200, { "Content-Type":"text/html; charset=utf-8", "Cache-Control":"no-store" }); return res.end(page); }
+      let body = ""; for await (const ch of req) { body += ch; if (body.length > 20000) break; } let d = {}; try { d = JSON.parse(body); } catch (e) {}
+      const p = u.pathname.slice(base.length);
+      if (p === "/save") { if (++tries > 15) return send({ ok:false, msg:"너무 많이 시도했어요 — 서버에서 다시 시작해 주세요" });
+        C.demo = !!d.demo; C.key = String(d.key || "").trim(); C.secret = String(d.secret || "").trim(); C.pass = String(d.pass || "");
+        try { await syncTime(); ACC = null; const a = await acct(true), av = await avail();
+          C.on = { bnf:!!d.bnf, pat:!!d.pat }; C.lev = { bnf:clampLev(d.lbnf), pat:clampLev(d.lpat) }; C.mode = d.mode === "alert" ? "alert" : "live";
+          S.since = Date.now(); saveCfg(); saveSt(); saved = true; console.log("OK - API key saved (" + (C.demo ? "DEMO" : "REAL") + ")");
+          return send({ ok:true, msg:"연결됐어요 · " + (C.demo ? "모의투자" : "실거래") + " · " + (a.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드 · Trading 가용 " + av.toFixed(2) + " USDT\n저장했어요: " +
+            ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.mode === "live" ? "자동 주문" : "알림만") + (a.acctLv === "1" ? "\n⚠ 현물 전용 계정 모드라 선물 주문이 안 돼요 (OKX 거래 설정에서 계정 모드 변경)" : "") }); }
+        catch (e) { console.log("FAILED - " + errEn(e.message)); return send({ ok:false, msg:e.message }); } }
+      if (p === "/tg") { const t2 = String(d.token || "").trim(); if (!t2) return send({ ok:false, msg:"토큰을 넣어 주세요" });
+        for (let i = 0; i < 20; i++) { try { const r = await (await fetch(TG_BASE + "/bot" + t2 + "/getUpdates?timeout=0")).json();
+            if (!r.ok) return send({ ok:false, msg:"토큰이 틀렸어요 — " + (r.description || "") });
+            const m = (r.result || []).filter(x => x.message).pop();
+            if (m) { C.tg = { token:t2, chat:String(m.message.chat.id) }; S.tgOff = m.update_id + 1; saveCfg(); saveSt(); await tg("✅ 단타 자동 주문 봇 연결됐어요. 명령: /상태 /끔 /알림 /자동"); console.log("OK - Telegram connected");
+              return send({ ok:true, msg:"텔레그램 연결됐어요 — 봇 방에 확인 메시지를 보냈어요" }); } } catch (e) {} await sleep(3000); }
+        return send({ ok:false, msg:"/start 메시지를 못 받았어요 — 텔레그램에서 봇에게 /start 를 보낸 뒤 다시 눌러 주세요" }); }
+      if (p === "/done") { send({ ok:saved, msg:saved ? "설정 끝 — 봇이 곧 시작돼요" : "아직 API 키를 저장하지 않았어요 (서버에서 다시 시작해 주세요)" }); return setTimeout(() => finish(saved ? "Setup finished in browser." : "Closed without saving."), 500); }
+      res.writeHead(404); res.end("not found"); });
+    srv.listen(PORT, () => { console.log("\n=== Open this address in your browser (PC or phone) ===\n\n   https://" + ip + ":" + PORT + "/" + tok + "\n");
+      console.log("The browser will warn 'not secure' (self-made certificate): click Advanced -> Proceed.\nPaste the keys there, then press the last button. Waiting up to 30 minutes ... (Ctrl+C to cancel)"); });
+    setTimeout(() => finish("Timed out (30 min)."), 30 * 60e3); }); }
+
 // ---------- 실행 ----------
 async function run() {
   out("단타 자동 주문 봇 시작 (" + VERSION + ") · 모드 " + C.mode + " · " + (C.demo ? "모의투자" : "실거래"));
@@ -807,11 +876,12 @@ async function cli() {
   const [cmd, a, b] = process.argv.slice(2);
   if (cmd === "run") return run();
   if (cmd === "setup" || cmd === "tg") return setup(cmd === "tg" ? "tg" : null);
+  if (cmd === "websetup") { await websetup(); process.exit(0); }
   if (cmd === "status") { await syncTime(); console.log(EN ? await statusEn() : await statusText()); return; }
   if (cmd === "mode" && ["off", "alert", "live"].includes(a)) { C.mode = a; saveCfg(); console.log(T("모드: " + a + " (실행 중인 봇이 30초 안에 반영해요)", "Mode: " + a + " (the running bot applies it within 30 s)")); return; }
   if (cmd === "lev" && NM[a] && +b >= 1) { C.lev[a] = Math.round(+b); saveCfg(); console.log(T(NM[a] + " 배율: " + lev(a) + "배", a + " leverage: " + lev(a) + "x")); return; }
   if (cmd === "on" && NM[a]) { C.on[a] = /^(y|1|on|켜)/.test(b || "y"); saveCfg(); console.log(T(NM[a] + ": " + (C.on[a] ? "켜짐" : "꺼짐"), a + ": " + (C.on[a] ? "on" : "off"))); return; }
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
-  console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | tg | log | watch | update | restart"); }
+  console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
 module.exports = { get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
