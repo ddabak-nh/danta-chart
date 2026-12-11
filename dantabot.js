@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 02:57";
+const VERSION = "2026-12-12 03:20";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -527,9 +527,9 @@ const kst = ms => { const d = new Date(ms + 9 * 36e5); return z2(d.getUTCMonth()
 const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximumFractionDigits:1 });
 
 // ---------- 설정·상태 ----------
-const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true }, lev:{ bnf:3, pat:3 }, tg:{ token:"", chat:"" }, hb:9 };
+const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true }, lev:{ bnf:3, pat:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{} };
 let C = loadCfg(), S = loadSt();
-function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg) }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
+function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev) }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
 function saveCfg() { fs.writeFileSync(CFG_F, JSON.stringify(C, null, 1), { mode:0o600 }); try { fs.chmodSync(CFG_F, 0o600); } catch (e) {} }
 function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{} }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{} }; } }
 function saveSt() { const d = {}; Object.keys(S.done).sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, "")).slice(-200).forEach(k => d[k] = S.done[k]); S.done = d;
@@ -732,16 +732,21 @@ async function statusEn() {
   if (C.on.bnf) { L.push("4H BNF signals (10d):"); W.sig.slice(0, 3).forEach(s => L.push(ln(s))); if (!W.sig.length) L.push("  none"); }
   L.push("Details and history in Korean: Telegram /status"); return L.join("\n"); }
 // ---------- 텔레그램 명령 (/상태 /끔 /알림 /자동) ----------
-async function tgPoll() { if (!C.tg.token || !C.tg.chat) return;
+let TGB = false;
+async function tgPoll() { if (!C.tg.token || !C.tg.chat || TGB) return; TGB = true;
   try { const r = await (await fetch(TG_BASE + "/bot" + C.tg.token + "/getUpdates?timeout=0&offset=" + (S.tgOff || 0))).json();
     for (const u of r.result || []) { S.tgOff = u.update_id + 1; const m = u.message; if (!m || String(m.chat.id) !== String(C.tg.chat)) continue; await tgCmd((m.text || "").trim()); }
-    saveSt(); } catch (e) {} }
+    saveSt(); } catch (e) {} finally { TGB = false; } }
 async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(status|상태|s)$/.test(c)) return tg(await statusText());
   if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요"); }
   if (/^\/?(alert|알림)$/.test(c)) { C.mode = LASTMODE = "alert"; S.since = Date.now(); saveCfg(); markOld(); return note("텔레그램 명령으로 알림만 켰어요"); }
   if (/^\/?(live|자동|on)$/.test(c)) { if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot setup"); C.mode = LASTMODE = "live"; S.since = Date.now(); saveCfg(); markOld(); return note("텔레그램 명령으로 자동 주문을 켰어요 · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래")); }
-  return tg("명령: /상태  /끔  /알림  /자동\n(영어도 돼요: /status /off /alert /live)"); }
+  let m;
+  if ((m = /^\/?(승인|approve)\s+(\d{6})$/.exec(c))) { const n = approve(m[2]); return n ? note("✅ 기기 '" + n + "' 연결 승인했어요 (차트에서 곧 연결돼요)") : tg("그 코드의 연결 요청이 없거나 5분이 지났어요"); }
+  if (/^\/?(기기|devices)$/.test(c)) { const L = Object.entries(C.dev || {}); return tg(L.length ? "연결된 기기:\n" + L.map(([h, v], i) => (i + 1) + ". " + v.name + " (" + kst(v.at) + " 승인)").join("\n") + "\n끊으려면: /끊기 번호" : "연결된 기기가 없어요"); }
+  if ((m = /^\/?(끊기|revoke)\s+(\d+)$/.exec(c))) { const L = Object.keys(C.dev || {}), h = L[+m[2] - 1]; if (!h) return tg("그 번호의 기기가 없어요 (/기기 로 확인)"); const n = C.dev[h].name; delete C.dev[h]; saveCfg(); return note("기기 '" + n + "' 연결을 끊었어요"); }
+  return tg("명령: /상태  /끔  /알림  /자동  /기기  /끊기 번호\n(영어도 돼요: /status /off /alert /live /devices)"); }
 function markOld() { [].concat(W.sig, W.psig).forEach(s => { if (s.ready && !S.done[s.id]) S.done[s.id] = "old"; }); saveSt(); }
 
 // ---------- 설정 마법사 ----------
@@ -872,8 +877,82 @@ async function websetup() {
       console.log("The browser will warn 'not secure' (self-made certificate): click Advanced -> Proceed.\nPaste the keys there, then press the last button. Waiting up to 30 minutes ... (Ctrl+C to cancel)"); });
     setTimeout(() => finish("Timed out (30 min)."), 30 * 60e3); }); }
 
+// ---------- 차트 연결 통로 (2단계): 차트 → https://bot.도메인 (Caddy) → 이 봇 (127.0.0.1:8787) → OKX ----------
+//  OKX 키는 이 서버에만. 차트는 기기 토큰으로 접속 (텔레그램 /승인 으로 발급, 서버에는 해시만 저장)
+//  허용한 OKX 기능만 통과 (출금 없음), 차트에서 낸 주문은 텔레그램으로 알림
+const API_PORT = +process.env.API_PORT || 8787;
+const ALLOW = { GET:["/api/v5/account/config", "/api/v5/account/balance", "/api/v5/account/positions", "/api/v5/account/positions-history", "/api/v5/account/max-size", "/api/v5/account/max-withdrawal",
+    "/api/v5/asset/balances", "/api/v5/trade/fills", "/api/v5/trade/orders-algo-pending", "/api/v5/trade/orders-pending"],
+  POST:["/api/v5/account/set-leverage", "/api/v5/asset/transfer", "/api/v5/trade/amend-algos", "/api/v5/trade/amend-order", "/api/v5/trade/cancel-algos", "/api/v5/trade/cancel-order",
+    "/api/v5/trade/close-position", "/api/v5/trade/order", "/api/v5/trade/order-algo"] };
+const ORIGINS = ["https://ddabak-nh.github.io", "null"];
+const PAIR = new Map();                                   // pid → { code, name, at, token }
+const hashT = t => crypto.createHash("sha256").update(String(t)).digest("hex");
+const devOf = req => { const m = /^Bearer\s+(\S+)/.exec(req.headers.authorization || ""); if (!m) return null; const h = hashT(m[1]); return C.dev && C.dev[h] ? Object.assign({ h }, C.dev[h]) : null; };
+async function privRaw(method, p, body) {            // OKX 응답 그대로 (차트가 원래 쓰던 오류 처리를 그대로 쓰게)
+  const ts = new Date(Date.now() + tOff).toISOString(), bs = body ? JSON.stringify(body) : "";
+  const h = { "OK-ACCESS-KEY":C.key, "OK-ACCESS-SIGN":crypto.createHmac("sha256", C.secret).update(ts + method + p + bs).digest("base64"), "OK-ACCESS-TIMESTAMP":ts, "OK-ACCESS-PASSPHRASE":C.pass, "Content-Type":"application/json" };
+  if (C.demo) h["x-simulated-trading"] = "1";
+  const r = await fetch(BASE + p, { method, headers:h, body:bs || undefined, signal:AbortSignal.timeout(20000) }); return r.json(); }
+function apiStatus() {
+  const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.st === "pat" ? M15 : H4), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null });
+  const b = bnfDir(Date.now());
+  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat") }, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
+    bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now() }; }
+let ordNoteAt = 0;
+async function apiOrderNote(dev, path, body) {
+  if (!/trade\/(order|close-position|order-algo)$/.test(path) || Date.now() - ordNoteAt < 1500) return; ordNoteAt = Date.now();
+  const b = Array.isArray(body) ? body[0] : body || {}, what = /close-position/.test(path) ? "청산" : /order-algo/.test(path) ? "익절·손절 설정" : (b.side === "buy" ? "매수" : "매도") + " " + (b.ordType === "market" ? "시장가" : "지정가 " + (b.px || ""));
+  await tg("🖐 차트(" + dev.name + ")에서 주문: " + (b.instId || "").replace("-USDT-SWAP", "") + " " + what + (b.sz ? " " + b.sz + "계약" : "") + (b.reduceOnly || /close/.test(path) ? " (정리)" : "")); }
+function startApi() {
+  const http = require("http");
+  const srv = http.createServer(async (req, res) => {
+    const o = req.headers.origin, H = { "Content-Type":"application/json", "Cache-Control":"no-store" };
+    if (o && ORIGINS.includes(o)) Object.assign(H, { "Access-Control-Allow-Origin":o, "Access-Control-Allow-Headers":"Authorization, Content-Type", "Access-Control-Allow-Methods":"GET, POST, OPTIONS", "Vary":"Origin" });
+    const send = (code, obj) => { res.writeHead(code, H); res.end(JSON.stringify(obj)); };
+    if (req.method === "OPTIONS") { res.writeHead(204, H); return res.end(); }
+    const u = new URL(req.url, "http://x"), p = u.pathname;
+    let body = ""; if (req.method === "POST") { for await (const ch of req) { body += ch; if (body.length > 50000) return send(413, { error:"too big" }); } }
+    let d = {}; try { d = body ? JSON.parse(body) : {}; } catch (e) { return send(400, { error:"bad json" }); }
+    try {
+      if (p === "/api/ping") return send(200, { ok:true, ver:VERSION });
+      if (p === "/api/pair" && req.method === "POST") {
+        if (!C.tg.token || !C.tg.chat) return send(400, { error:"서버 봇에 텔레그램이 연결돼 있어야 해요 (dantabot web)" });
+        for (const [k, v] of PAIR) if (Date.now() - v.at > 5 * 60e3) PAIR.delete(k);
+        if (PAIR.size > 5) return send(429, { error:"연결 요청이 너무 많아요 — 잠시 뒤에" });
+        const pid = crypto.randomBytes(12).toString("hex"), code = String(crypto.randomInt(100000, 999999)), name = String(d.name || "기기").slice(0, 20);
+        PAIR.set(pid, { code, name, at:Date.now(), token:null });
+        await tg("🔐 새 기기 연결 요청: '" + name + "'\n차트 화면의 코드가 " + code + " 와 같으면 승인하세요:\n/승인 " + code + "\n(5분 안에. 모르는 요청이면 무시)");
+        return send(200, { pid, code }); }
+      if (p.startsWith("/api/pair/")) { const v = PAIR.get(p.slice(10)); if (!v || Date.now() - v.at > 5 * 60e3) return send(200, { status:"expired" });
+        if (!v.token) return send(200, { status:"wait" }); PAIR.delete(p.slice(10)); return send(200, { status:"ok", token:v.token, name:v.name }); }
+      const dev = devOf(req); if (!dev) return send(401, { error:"이 기기는 서버에 연결 승인이 안 됐어요" });
+      if (p === "/api/status") return send(200, apiStatus());
+      if (p === "/api/cfg" && req.method === "POST") { const ch = [];
+        if (["off", "alert", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", live:"자동 주문" }[d.mode]); }
+        for (const st of ["bnf", "pat"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }
+          if (d.on && typeof d.on[st] === "boolean" && d.on[st] !== !!C.on[st]) { C.on[st] = d.on[st]; ch.push(NM[st] + (d.on[st] ? " 켬" : " 끔")); } }
+        if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
+        return send(200, apiStatus()); }
+      if (p === "/api/okx" && req.method === "POST") {
+        const m = String(d.method || "").toUpperCase(), path = String(d.path || ""), base = path.split("?")[0];
+        if (!ALLOW[m] || !ALLOW[m].includes(base)) return send(403, { code:"403", msg:"서버가 허용하지 않은 기능이에요 (" + m + " " + base + ")", data:[] });
+        if (base === "/api/v5/asset/transfer") { const b = d.body || {}; if (!["6", "18"].includes(String(b.from)) || !["6", "18"].includes(String(b.to)) || (b.type && String(b.type) !== "0") || b.subAcct) return send(403, { code:"403", msg:"내 계정 안 이동(자금↔거래)만 돼요", data:[] }); }
+        if (!C.key) return send(400, { code:"400", msg:"서버에 OKX 키가 없어요 (dantabot web)", data:[] });
+        const j = await privRaw(m, path, d.body || null);
+        if (m === "POST" && j && j.code === "0") apiOrderNote(dev, base, d.body).catch(() => {});
+        return send(200, j); }
+      return send(404, { error:"not found" });
+    } catch (e) { return send(500, { code:"500", msg:"서버 오류 — " + e.message, data:[] }); } });
+  setInterval(() => { for (const v of PAIR.values()) if (!v.token && Date.now() - v.at < 5 * 60e3) return tgPoll(); }, 3000);   // 연결 승인 기다리는 동안은 텔레그램을 3초마다 확인
+  srv.listen(API_PORT, "127.0.0.1", () => out("차트 연결 통로 열림 (127.0.0.1:" + API_PORT + ")"));
+  srv.on("error", e => out("차트 연결 통로 오류: " + e.message)); }
+function approve(code) { for (const [k, v] of PAIR) if (v.code === code && Date.now() - v.at <= 5 * 60e3 && !v.token) {
+    const t = crypto.randomBytes(32).toString("hex"); C.dev = C.dev || {}; C.dev[hashT(t)] = { name:v.name, at:Date.now() }; saveCfg(); v.token = t; return v.name; } return null; }
+
 // ---------- 실행 ----------
 async function run() {
+  startApi();
   out("단타 자동 주문 봇 시작 (" + VERSION + ") · 모드 " + C.mode + " · " + (C.demo ? "모의투자" : "실거래"));
   if (!S.since) { S.since = Date.now(); saveSt(); }
   await syncTime(); setInterval(syncTime, 6 * 36e5);
@@ -894,4 +973,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { startApi, approve, apiStatus, PAIR, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
