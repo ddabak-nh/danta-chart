@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-13 01:10";
+const VERSION = "2026-12-13 01:54";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -532,14 +532,14 @@ const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
 const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true },
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
-const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:true };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
+const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false }, lev:{ bnf:3, pat:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF };
 function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
   for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); return o; }
 let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp), flt:Object.assign({}, FDEF, c.flt) }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
 function saveCfg() { fs.writeFileSync(CFG_F, JSON.stringify(C, null, 1), { mode:0o600 }); try { fs.chmodSync(CFG_F, 0o600); } catch (e) {} }
-function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[] }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[] }; } }
+function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }; } }
 function saveSt() { const d = {}; Object.keys(S.done).sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, "")).slice(-200).forEach(k => d[k] = S.done[k]); S.done = d;
   if (S.log.length > 60) S.log.length = 60; if (S.gsig && S.gsig.length > 30) S.gsig.length = 30; fs.writeFileSync(ST_F + ".tmp", JSON.stringify(S)); fs.renameSync(ST_F + ".tmp", ST_F); }
 const lev = st => Math.max(1, Math.min(50, Math.round(+C.lev[st] || 3)));
@@ -663,21 +663,21 @@ async function rviAlert() {              // 4시간 RVI 골든·데드크로스 
   const d = oscDir(o); await tg((d > 0 ? "📈" : "📉") + " BTC 4시간 RVI " + L.join(" · ") + " → " + (d >= 1 ? "🟢 롱 우위 (강함)" : d > 0 ? "🟢 롱 쪽 (약함)" : d <= -1 ? "🔴 숏 우위 (강함)" : "🔴 숏 쪽 (약함)") + "\n" + oscTxt(o)); }
 
 // ---------- 진입 ----------
-async function enter(s) {
+async function enter(s, how) {           // how === "go": 확인 후 진입에서 사용자가 [진입]을 누름
   const nm = sName(s), sg = s.lg ? 1 : -1, lv = lev(s.st), tpOf = base => s.st === "pat" ? s.tp : base * (1 + sg * G);
   let o = null; try { o = await oscBtc(); W.osc = o || W.osc; } catch (e) {}
   const ss = sigStrength(s.st, s.lg, o), hd = sigHead(s.lg, ss);
-  if (!ss.ok) { S.done[s.id] = "weak"; return note(hd + " · " + nm + " → 약한 신호라 건너뜀 (필터는 차트 🤖 칸에서 끄고 켤 수 있어요)"); }
-  if (C.mode === "alert") { S.done[s.id] = "alerted"; return note(hd + " · " + nm + " 진입 시점 (알림만) — 진입가 약 " + px1(s.close) + " · 손절 " + px1(s.sl) + " · 익절 " + px1(tpOf(s.close)) + " · 설정 배율 " + lv + "배"); }
+  if (!ss.ok && how !== "go") { S.done[s.id] = "weak"; return note(hd + " · " + nm + " → 약한 신호라 건너뜀 (필터는 차트 🤖 칸에서 끄고 켤 수 있어요)"); }
+  if (C.mode === "confirm" && how !== "go") { S.done[s.id] = "asked"; saveSt();
+    return ask("bt", s, hd + "\n" + nm + " — 진입가 약 " + px1(s.close) + " · 손절 " + px1(s.sl) + " · 익절 " + px1(tpOf(s.close)) + " · " + lv + "배 격리", Math.max(5 * 60e3, s.due + WIN - Date.now())); }
+  if (C.mode === "alert" && how !== "go") { S.done[s.id] = "alerted"; return note(hd + " · " + nm + " 진입 시점 (알림만) — 진입가 약 " + px1(s.close) + " · 손절 " + px1(s.sl) + " · 익절 " + px1(tpOf(s.close)) + " · 설정 배율 " + lv + "배"); }
   const skip = (why, bad) => { S.done[s.id] = "skip"; return note(hd + " · " + nm + " 건너뜀 — " + why, bad); };
-  if (S.pos) return skip("자동 포지션이 이미 있어요 (한 번에 하나만)");
-  if (S.gpos && S.gpos[INST]) return skip("이격 전략 BTC 포지션이 있어요");
   S.done[s.id] = "sending"; saveSt();
   try {
     const ii = await inst(), A = await acct(), lsm = A.posMode === "long_short_mode";
     if (A.acctLv === "1") return skip("현물 전용 계정 모드라 선물 주문이 안 돼요", 1);
-    const pos = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => +p.pos !== 0);
-    if (pos.length) return skip("BTC 포지션이 이미 있어요 (겹치지 않게 한 번에 하나만)");
+    const fl = await flipOpp(INST, s.lg, nm);              // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
+    if (fl === "same") return skip("같은 방향 BTC 포지션이 이미 있어요 (겹치지 않게)");
     const px = +((await pub("/api/v5/market/ticker?instId=" + INST))[0] || {}).last; if (!(px > 0)) throw new Error("현재가를 못 받았어요");
     if (s.lg ? px <= s.sl : px >= s.sl) return skip("지금 가격이 이미 손절가를 넘었어요");
     if (s.st === "pat" && (s.lg ? px >= s.tp : px <= s.tp)) return skip("지금 가격이 이미 익절가를 넘었어요");
@@ -699,11 +699,55 @@ async function enter(s) {
   } catch (e) { S.done[s.id] = "fail"; await note(nm + " 주문 실패 — " + e.message, 1); }
   finally { saveSt(); } }
 
+// ---------- 반대 방향 포지션 정리 (자동매매·확인 후 진입 공통) ----------
+//  같은 코인에 새 신호와 반대 방향 포지션(봇·직접 연 것 모두)이 있으면 시장가로 정리하고 새로 진입 · 같은 방향이면 "same"
+async function flipOpp(instId, lg, label) {
+  const lsm = (await acct()).posMode === "long_short_mode";
+  const pos = (await priv("GET", "/api/v5/account/positions?instId=" + instId)).filter(p => p.instId === instId && +p.pos !== 0);   // 다른 코인 포지션은 절대 건드리지 않게
+  const isLg = p => lsm ? p.posSide === "long" : +p.pos > 0;
+  if (pos.some(p => isLg(p) === lg)) return "same";
+  const opp = pos.filter(p => isLg(p) !== lg); if (!opp.length) return "none";
+  for (const p of opp) { const b = { instId, mgnMode:p.mgnMode, autoCxl:true }; if (lsm) b.posSide = p.posSide;
+    await step("반대 포지션 시장가 정리", () => priv("POST", "/api/v5/trade/close-position", b)); }
+  if (instId === INST && S.pos && S.pos.lg !== lg) { const A = S.pos;
+    if (A.tpId && A.tpId !== "manual") { try { await priv("POST", "/api/v5/trade/cancel-order", { instId:INST, clOrdId:A.tpId }); } catch (e) {} }
+    S.pos = null; }
+  const G = S.gpos && S.gpos[instId];
+  if (G && (G.side === "long") !== lg) { for (const c of [G.tpId, G.e2Id]) if (c) { try { await priv("POST", "/api/v5/trade/cancel-order", { instId, clOrdId:c }); } catch (e) {} }
+    if (G.slId) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:G.slId, instId }]); } catch (e) {} } delete S.gpos[instId]; }
+  saveSt(); await sleep(1500);
+  let res = ""; try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + instId + "&limit=1"))[0];
+    if (h && Date.now() - +h.uTime < 120e3) { const pnl = +(h.realizedPnl || h.pnl || 0); res = " · 실현 손익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT"; } } catch (e) {}
+  await note("↩ " + label + " — 반대 방향 " + opp.map(p => (isLg(p) ? "롱 " : "숏 ") + Math.abs(+p.pos) + "계약").join(", ") + "을 시장가로 정리했어요" + res);
+  return "closed"; }
+
+// ---------- 확인 후 진입: 신호 → 텔레그램·차트에 [✅ 진입] [⏭ 패스] → 진입을 누르면 진입·손절·익절까지 자동 ----------
+async function tgApi(m, body) { if (!C.tg || !C.tg.token) return null; try { return await (await fetch(TG_BASE + "/bot" + C.tg.token + "/" + m, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) })).json(); } catch (e) { return null; } }
+async function ask(kind, data, text, ttl) {
+  const pid = crypto.randomBytes(4).toString("hex"); S.pend = S.pend || {};
+  S.pend[pid] = { pid, kind, data, text, at:Date.now(), exp:Date.now() + ttl, mid:null };
+  const r = await tgApi("sendMessage", { chat_id:C.tg.chat, text:text + "\n⏳ " + Math.max(1, Math.round(ttl / 60e3)) + "분 안에 눌러 주세요 · 진입하면 손절·익절도 자동으로 걸어요",
+    reply_markup:{ inline_keyboard:[[{ text:"✅ 진입", callback_data:"go:" + pid }, { text:"⏭ 패스", callback_data:"no:" + pid }]] } });
+  if (r && r.ok && r.result) S.pend[pid].mid = r.result.message_id;
+  out("확인 요청 " + pid + ": " + text.split("\n").join(" / ")); S.log.unshift({ at:Date.now(), t:"확인 요청 — " + text.split("\n").slice(-1)[0], bad:false }); saveSt(); return pid; }
+async function decide(pid, act, by) {
+  const P = S.pend && S.pend[pid]; if (!P) return "이미 끝난 신호예요";
+  delete S.pend[pid]; saveSt();
+  const mark = st => { if (P.kind === "bt") S.done[P.data.id] = st; else { const g = (S.gsig || []).find(x => x.at === P.data.sig.at && x.inst === P.data.sig.inst); if (g) g.act = { passed:"패스", expired:"시간 지남", go:"진입" }[st] || st; } saveSt(); };
+  const fin = async t => { if (P.mid) await tgApi("editMessageText", { chat_id:C.tg.chat, message_id:P.mid, text:P.text + "\n→ " + t }); };
+  if (act === "exp" || Date.now() > P.exp) { mark("expired"); await fin("⌛ 시간이 지나서 안 들어갔어요"); return "시간이 지났어요"; }
+  if (act !== "go") { mark("passed"); await fin("⏭ 패스 (" + by + ")"); await note("⏭ 패스 (" + by + ") — " + P.text.split("\n").slice(-1)[0]); return "패스했어요"; }
+  await fin("✅ 진입 (" + by + ") — 주문 보내는 중");
+  if (P.kind === "bt") await enter(P.data, "go");
+  else { const d = P.data; let px = d.px; try { px = +(await pub("/api/v5/market/ticker?instId=" + d.inst))[0].last || px; } catch (e) {} mark("go"); await gEnter(d.inst, d.tf, d.side, px, d.e, d.cf, d.sig); }
+  return "진입 주문을 보냈어요"; }
+async function pendExpire() { for (const P of Object.values(S.pend || {})) if (Date.now() > P.exp) await decide(P.pid, "exp", "시간 지남"); }
+
 // ---------- 자동 포지션 관리 ----------
 async function watch() {
   const A = S.pos; if (!A) return;
   const ac = await acct(), lsm = ac.posMode === "long_short_mode", side = A.lg ? "long" : "short";
-  const p = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).find(p => +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg));
+  const p = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).find(p => p.instId === INST && +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg));
   if (p) {
     if (!A.tpId) {
       const ii = await inst(), avg = +p.avgPx, tp = A.tpFix || avg * (1 + (A.lg ? 1 : -1) * G), cid = "dsT" + A.id.replace(/\D/g, "").slice(0, -3) + (A.tries || 0);
@@ -790,6 +834,9 @@ async function gTick() {
         const why = await gFilter(inst, side, g, cf, btc24);
         if (why) { sig.act = "약한 신호: " + why; saveSt(); out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ")"); continue; }
         try { const t = GTR[inst]; sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (t && (C.gp.flt || {}).rvi ? " (강함 — 4H RVI " + f2(t.rvi) + ")" : ""); } catch (e) {}
+        if (C.mode === "confirm") { sig.act = "확인 기다림"; saveSt();
+          await ask("gap", { inst, tf, side, px:p, e:g.e, cf, sig }, (sig.str || (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호")) + "\n이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") +
+            " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · " + C.gp.lev + "배", 10 * 60e3); continue; }
         if (C.mode === "alert") { sig.act = "알림"; saveSt(); await note((sig.str ? sig.str + " · " : "") + "이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") + " 자리 (알림만) · 지금 " + p); continue; }
         await gEnter(inst, tf, side, p, g.e, cf, sig); } }
   } catch (e) { await errOnce("gap", "이격 전략 확인 중 오류 — " + e.message); }
@@ -797,14 +844,12 @@ async function gTick() {
 async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
   const nm = "이격 " + tf + " " + gSym(inst) + " " + (side === "short" ? "숏" : "롱");
   const skip = (why, bad) => { sig.act = "건너뜀: " + why; saveSt(); return note(nm + " 건너뜀 — " + why, bad); };
-  if (S.gpos[inst]) return skip("이 코인 이격 포지션이 이미 있어요");
-  if (inst === INST && S.pos) return skip("BNF·패트릭 BTC 포지션이 있어요");
-  if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
   const up = side === "short", lsm = (await acct()).posMode === "long_short_mode", lv = Math.max(1, Math.min(50, Math.round(+C.gp.lev || 5)));
   try {
     const ii = await gInfo(inst); if (lv > ii.maxLev) return skip(lv + "배는 이 코인 최대 배율(" + ii.maxLev + "배)보다 높아요");
-    const pos = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).filter(x => +x.pos !== 0);
-    if (pos.length) return skip("이 코인 포지션이 이미 있어요 (직접 연 것 포함)");
+    const fl = await flipOpp(inst, side === "long", nm);     // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
+    if (fl === "same") return skip("같은 방향 포지션이 이미 있어요");
+    if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
     const av = await avail(), mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100;
     const tot = Math.floor(mg * lv / (p * ii.ct) / ii.lot + 1e-9) * ii.lot;
     let sz1 = +(Math.floor(tot / 2 / ii.lot + 1e-9) * ii.lot).toFixed(6), sz2 = +(Math.round((tot - sz1) / ii.lot) * ii.lot).toFixed(6);
@@ -816,7 +861,7 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
     const b1 = { instId:inst, tdMode:"isolated", side:up ? "sell" : "buy", ordType:"market", sz:String(sz1), clOrdId:"dg1" + id }; if (lsm) b1.posSide = side;
     await step("1차 시장가", () => priv("POST", "/api/v5/trade/order", b1));
     let E1 = p; await sleep(1200);
-    try { const q = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).find(x => +x.pos !== 0); if (q && +q.avgPx > 0) E1 = +q.avgPx; } catch (e) {}
+    try { const q = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).find(x => x.instId === inst && +x.pos !== 0); if (q && +q.avgPx > 0) E1 = +q.avgPx; } catch (e) {}
     const E2 = up ? E1 * (1 + cf.add / 100) : E1 * (1 - cf.add / 100), w1 = sz2 ? sz1 / (sz1 + sz2) : 1;
     let SL = gSL(side, E1, E2, sz2 ? w1 : 0.5, cf, ePrev);
     if (up ? SL <= E1 : SL >= E1) SL = up ? E1 * 1.005 : E1 * 0.995;
@@ -887,11 +932,12 @@ async function tick(force) {
     C = loadCfg();
     if (LASTMODE !== null && C.mode !== LASTMODE) {                       // dantabot mode … 로 바뀜 → 그 전에 지난 신호는 건너뜀
       if (C.mode !== "off") { S.since = Date.now(); markOld(); }
-      await note("모드 바뀜: " + ({ off:"꺼짐", alert:"알림만", live:"자동 주문" }[C.mode] || C.mode)); }
+      await note("모드 바뀜: " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode] || C.mode)); }
     LASTMODE = C.mode;
     await tgPoll();
     if (C.mode !== "off" || force) await loadBars(force);
-    try { if (W.b4.length) { W.osc = await oscBtc(); await rviAlert(); } } catch (e) {}
+    try { if (W.b4.length) W.osc = await oscBtc(); } catch (e) {}
+    try { await pendExpire(); } catch (e) {}
     if (S.pos && C.key) await watch();
     if (C.mode !== "off") {
       const due = [].concat(C.on.bnf ? W.sig : [], C.on.pat ? W.psig : []).filter(s => s.ready && !s.bad && !s.skip && !S.done[s.id]).sort((a, b) => a.due - b.due);
@@ -912,7 +958,7 @@ function sigLine(s) { const st = S.done[s.id];
   return "  " + (s.lg ? "매수" : "매도") + " " + kst(s.tSig + (s.st === "pat" ? M15 : H4)) + " · 손절 " + px1(s.sl) + " — " + tx; }
 async function statusText() {
   const L = ["📊 단타 자동 주문 상태 (" + kst(Date.now()) + ")",
-    "모드: " + ({ off:"꺼짐", alert:"알림만", live:"자동 주문" }[C.mode] || C.mode) + " · " + (C.demo ? "모의투자" : "실거래") + " 키",
+    "모드: " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode] || C.mode) + " · " + (C.demo ? "모의투자" : "실거래") + " 키",
     "전략: " + ["bnf", "pat"].map(st => NM[st] + " " + (C.on[st] ? lev(st) + "배" : "꺼짐")).join(" / ")];
   if (C.key) { try { await syncTime(); L.push("Trading 가용: " + (await avail()).toFixed(2) + " USDT"); } catch (e) { L.push("잔고 확인 실패 — " + e.message); } }
   if (S.pos) { const A = S.pos; L.push("자동 포지션: " + (A.st === "pat" ? "패트릭 " : "BNF ") + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 " + A.lev + "배 · 손절 " + px1(A.sl) + " · 익절 " + (A.tp ? px1(A.tp) : "거는 중") + " · " + kst(A.at) + " 진입"); }
@@ -940,12 +986,17 @@ async function statusEn() {
 let TGB = false;
 async function tgPoll() { if (!C.tg.token || !C.tg.chat || TGB) return; TGB = true;
   try { const r = await (await fetch(TG_BASE + "/bot" + C.tg.token + "/getUpdates?timeout=0&offset=" + (S.tgOff || 0))).json();
-    for (const u of r.result || []) { S.tgOff = u.update_id + 1; const m = u.message; if (!m || String(m.chat.id) !== String(C.tg.chat)) continue; await tgCmd((m.text || "").trim()); }
+    for (const u of r.result || []) { S.tgOff = u.update_id + 1;
+      if (u.callback_query) { const q = u.callback_query; if (!q.message || String(q.message.chat.id) !== String(C.tg.chat)) continue;
+        const [a, pid] = String(q.data || "").split(":"); await tgApi("answerCallbackQuery", { callback_query_id:q.id, text:a === "go" ? "진입 처리 중…" : "패스" });
+        saveSt(); await decide(pid, a === "go" ? "go" : "no", "텔레그램"); continue; }
+      const m = u.message; if (!m || String(m.chat.id) !== String(C.tg.chat)) continue; await tgCmd((m.text || "").trim()); }
     saveSt(); } catch (e) {} finally { TGB = false; } }
 async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(status|상태|s)$/.test(c)) return tg(await statusText());
   if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요"); }
   if (/^\/?(alert|알림)$/.test(c)) { C.mode = LASTMODE = "alert"; S.since = Date.now(); saveCfg(); markOld(); return note("텔레그램 명령으로 알림만 켰어요"); }
+  if (/^\/?(confirm|확인)$/.test(c)) { if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot web"); C.mode = LASTMODE = "confirm"; S.since = Date.now(); saveCfg(); markOld(); return note("텔레그램 명령으로 '확인 후 진입'을 켰어요 — 신호가 오면 [✅ 진입] [⏭ 패스] 버튼이 와요"); }
   if (/^\/?(live|자동|on)$/.test(c)) { if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot setup"); C.mode = LASTMODE = "live"; S.since = Date.now(); saveCfg(); markOld(); return note("텔레그램 명령으로 자동 주문을 켰어요 · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래")); }
   let m;
   if ((m = /^\/?(승인|approve)\s+(\d{6})$/.exec(c))) { const n = approve(m[2]); return n ? note("✅ 기기 '" + n + "' 연결 승인했어요 (차트에서 곧 연결돼요)") : tg("그 코드의 연결 요청이 없거나 5분이 지났어요"); }
@@ -954,7 +1005,7 @@ async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(이격켬|gapon)$/.test(c)) { C.on.gap = true; saveCfg(); return note("텔레그램 명령으로 이격 전략을 켰어요 · " + gStatusLines()[0]); }
   if (/^\/?(기기|devices)$/.test(c)) { const L = Object.entries(C.dev || {}); return tg(L.length ? "연결된 기기:\n" + L.map(([h, v], i) => (i + 1) + ". " + v.name + " (" + kst(v.at) + " 승인)").join("\n") + "\n끊으려면: /끊기 번호" : "연결된 기기가 없어요"); }
   if ((m = /^\/?(끊기|revoke)\s+(\d+)$/.exec(c))) { const L = Object.keys(C.dev || {}), h = L[+m[2] - 1]; if (!h) return tg("그 번호의 기기가 없어요 (/기기 로 확인)"); const n = C.dev[h].name; delete C.dev[h]; saveCfg(); return note("기기 '" + n + "' 연결을 끊었어요"); }
-  return tg("명령: /상태  /끔  /알림  /자동  /이격  /이격켬  /이격끔  /기기  /끊기 번호\n(영어도 돼요: /status /off /alert /live /gap /devices)"); }
+  return tg("명령: /상태  /끔  /알림  /확인  /자동  /이격  /이격켬  /이격끔  /기기  /끊기 번호\n(영어도 돼요: /status /off /alert /live /gap /devices)"); }
 function markOld() { [].concat(W.sig, W.psig).forEach(s => { if (s.ready && !S.done[s.id]) S.done[s.id] = "old"; }); saveSt(); }
 
 // ---------- 설정 마법사 ----------
@@ -1107,6 +1158,7 @@ function apiStatus() {
   const b = bnfDir(Date.now());
   return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat") }, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
+    pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
     gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc),
     str:Object.fromEntries([].concat(W.sig.slice(0, 4), W.psig.filter(s => !s.skip).slice(0, 4)).map(s => [s.st + (s.tSig + (s.st === "pat" ? M15 : H4)), sigStrength(s.st, s.lg, W.osc)])) }; }
 let ordNoteAt = 0;
@@ -1138,6 +1190,7 @@ function startApi() {
         if (!v.token) return send(200, { status:"wait" }); PAIR.delete(p.slice(10)); return send(200, { status:"ok", token:v.token, name:v.name }); }
       const dev = devOf(req); if (!dev) return send(401, { error:"이 기기는 서버에 연결 승인이 안 됐어요" });
       if (p === "/api/status") return send(200, apiStatus());
+      if (p === "/api/confirm" && req.method === "POST") return send(200, { msg:await decide(String(d.pid || ""), d.act === "go" ? "go" : "no", "차트(" + dev.name + ")") });
       if (p === "/api/prefs") {                 // 차트 설정 연동 (PC·휴대폰 같은 설정) — 키·연결 정보는 안 받음
         const PF = path.join(DIR, "prefs.json"); let cur = {}; try { cur = JSON.parse(fs.readFileSync(PF, "utf8")); } catch (e) {}
         if (req.method === "POST" && d.items && typeof d.items === "object") { let ch = 0;
@@ -1146,14 +1199,14 @@ function startApi() {
           if (ch) { const js = JSON.stringify(cur); if (js.length > 2e6) return send(413, { error:"설정이 너무 커요" }); fs.writeFileSync(PF + ".tmp", js, { mode:0o600 }); fs.renameSync(PF + ".tmp", PF); } }
         return send(200, { items:cur, now:Date.now() }); }
       if (p === "/api/cfg" && req.method === "POST") { const ch = [];
-        if (["off", "alert", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", live:"자동 주문" }[d.mode]); }
+        if (["off", "alert", "confirm", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[d.mode]); }
         for (const st of ["bnf", "pat"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }
           if (d.on && typeof d.on[st] === "boolean" && d.on[st] !== !!C.on[st]) { C.on[st] = d.on[st]; ch.push(NM[st] + (d.on[st] ? " 켬" : " 끔")); } }
         if (d.on && typeof d.on.gap === "boolean" && d.on.gap !== !!C.on.gap) { C.on.gap = d.on.gap; ch.push("이격 전략 " + (d.on.gap ? "켬" : "끔")); }
         if (d.flt && typeof d.flt === "object") { const F = C.flt, bf = JSON.stringify(F);
           for (const k of ["bnfCci", "patAdx", "rviAlert"]) if (typeof d.flt[k] === "boolean") F[k] = d.flt[k];
           if (["sig", "zero", "off"].includes(d.flt.patRvi)) F.patRvi = d.flt.patRvi;
-          if (JSON.stringify(F) !== bf) ch.push("신호 강도 필터 (BNF 4H CCI " + (F.bnfCci ? "켬" : "끔") + " · 패트릭 4H RVI " + ({ sig:"시그널선", zero:"0선", off:"끔" }[F.patRvi]) + (F.patAdx ? " + 1H ADX" : "") + " · RVI 교차 알림 " + (F.rviAlert ? "켬" : "끔") + ")"); }
+          if (JSON.stringify(F) !== bf) ch.push("신호 강도 필터 (BNF 4H CCI " + (F.bnfCci ? "켬" : "끔") + " · 패트릭 4H RVI " + ({ sig:"시그널선", zero:"0선", off:"끔" }[F.patRvi]) + (F.patAdx ? " + 1H ADX" : "") + ")"); }
         if (d.gp && typeof d.gp === "object") { const g = d.gp, o = C.gp, num = (v, a, b) => { v = +v; return v >= a && v <= b ? v : null; }; const bf = JSON.stringify(o);
           if (num(g.lev, 1, 20) != null) o.lev = Math.round(+g.lev); if (num(g.size, 1, 100) != null) o.size = +g.size; if (num(g.maxPos, 1, 20) != null) o.maxPos = Math.round(+g.maxPos);
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
@@ -1174,7 +1227,7 @@ function startApi() {
         return send(200, j); }
       return send(404, { error:"not found" });
     } catch (e) { return send(500, { code:"500", msg:"서버 오류 — " + e.message, data:[] }); } });
-  setInterval(() => { for (const v of PAIR.values()) if (!v.token && Date.now() - v.at < 5 * 60e3) return tgPoll(); }, 3000);   // 연결 승인 기다리는 동안은 텔레그램을 3초마다 확인
+  setInterval(() => { if (Object.keys(S.pend || {}).length) return tgPoll(); for (const v of PAIR.values()) if (!v.token && Date.now() - v.at < 5 * 60e3) return tgPoll(); }, 3000);   // 연결 승인·[진입][패스] 기다리는 동안은 3초마다   // 연결 승인 기다리는 동안은 텔레그램을 3초마다 확인
   srv.listen(API_PORT, "127.0.0.1", () => out("차트 연결 통로 열림 (127.0.0.1:" + API_PORT + ")"));
   srv.on("error", e => out("차트 연결 통로 오류: " + e.message)); }
 function approve(code) { for (const [k, v] of PAIR) if (v.code === code && Date.now() - v.at <= 5 * 60e3 && !v.token) {
@@ -1187,7 +1240,7 @@ async function run() {
   if (!S.since) { S.since = Date.now(); saveSt(); }
   await syncTime(); setInterval(syncTime, 6 * 36e5);
   await tick(true); markOldIfFirst();
-  await tg("▶️ 봇 시작 · 모드 " + ({ off:"꺼짐", alert:"알림만", live:"자동 주문" }[C.mode]) + " · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래"));
+  await tg("▶️ 봇 시작 · 모드 " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode]) + " · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래"));
   setInterval(() => tick(false), 30e3);
   setInterval(() => gTick(), 5000);
   const bye = () => { out("봇 멈춤"); try { saveSt(); } catch (e) {} process.exit(0); }; process.on("SIGTERM", bye); process.on("SIGINT", bye); }
@@ -1198,10 +1251,10 @@ async function cli() {
   if (cmd === "setup" || cmd === "tg") return setup(cmd === "tg" ? "tg" : null);
   if (cmd === "websetup") { await websetup(); process.exit(0); }
   if (cmd === "status") { await syncTime(); console.log(EN ? await statusEn() : await statusText()); return; }
-  if (cmd === "mode" && ["off", "alert", "live"].includes(a)) { C.mode = a; saveCfg(); console.log(T("모드: " + a + " (실행 중인 봇이 30초 안에 반영해요)", "Mode: " + a + " (the running bot applies it within 30 s)")); return; }
+  if (cmd === "mode" && ["off", "alert", "confirm", "live"].includes(a)) { C.mode = a; saveCfg(); console.log(T("모드: " + a + " (실행 중인 봇이 30초 안에 반영해요)", "Mode: " + a + " (the running bot applies it within 30 s)")); return; }
   if (cmd === "lev" && NM[a] && +b >= 1) { C.lev[a] = Math.round(+b); saveCfg(); console.log(T(NM[a] + " 배율: " + lev(a) + "배", a + " leverage: " + lev(a) + "x")); return; }
   if (cmd === "on" && NM[a]) { C.on[a] = /^(y|1|on|켜)/.test(b || "y"); saveCfg(); console.log(T(NM[a] + ": " + (C.on[a] ? "켜짐" : "꺼짐"), a + ": " + (C.on[a] ? "on" : "off"))); return; }
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
-  console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
+  console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
