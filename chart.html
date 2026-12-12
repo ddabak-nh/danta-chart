@@ -257,6 +257,7 @@
   .aulev .lv.on { color:#fff !important; } .aulev .lv.rec.on { background:#089981; } .aulev .lv.warn.on { background:#e08a00; border-color:#e08a00; } .aulev .lv.risk.on { background:#F23645; } .aulev .lv.ok.on { background:#131722; border-color:#131722; }
   .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
   .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
+  .marow { display:flex; align-items:center; gap:5px; } .marow input[type=number] { flex:0 0 58px; width:58px !important; } .marow input[type=color] { flex:0 0 30px; width:30px !important; min-width:30px; height:24px; padding:0; border:1px solid #d1d4dc; border-radius:4px; background:none; } .marow select { font-size:12.5px; padding:1px 2px; } .marow button { padding:0 6px; color:#9598a1; }
   .srvbtn { display:block; width:100%; margin:6px 0 2px; padding:8px; border:1px solid #2962FF; color:#2962FF; background:#f4f8ff; border-radius:8px; font-weight:600; }
   .verrow { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 2px 10px; font-size:13px; } .verrow button { white-space:nowrap; }
   .slk.on { opacity:.55; } .slk.on input { background:#f4f5f7; } .slk.on input[type=range] { cursor:not-allowed; } .slkr { gap:6px; margin:2px 0 6px; } .slkr button { white-space:nowrap; }
@@ -320,7 +321,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-12 16:42", BUILD_NOTE = "\uc8fc\ubb38 \ucc3d\uc5d0\uc11c '\ud83d\udda5 \uc11c\ubc84 \ubd07\uc73c\ub85c \ubc14\uafb8\uae30' \ubc84\ud2bc \u00b7 PC\u00b7\ud734\ub300\ud3f0 \uc124\uc815 \uc5f0\ub3d9 \u00b7 \uc190\uc808\u00b7\uc775\uc808 \uc800\uc7a5";
+const BUILD = "2026-12-12 23:39", BUILD_NOTE = "\uc774\ub3d9\ud3c9\uade0\uc120 \uc5ec\ub7ec \uac1c (\ud83d\udcca \uc9c0\ud45c \u2192 \uc774\ub3d9\ud3c9\uade0\uc120: EMA/SMA\u00b7\uae30\uac04\u00b7\uc0c9\u00b7\uad75\uae30, \ucd94\uac00\u00b7\uc0ad\uc81c)";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -825,6 +826,7 @@ const DEF = {
   showDv:true, dvPiv:5, dvMax:60, showSum:true, sumLen:20,
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
   showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
+  mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }],
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
   absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7,
@@ -833,6 +835,7 @@ const DEF = {
 };
 let P = Object.assign({}, DEF);
 try { Object.assign(P, JSON.parse(localStorage.getItem("okxchart_P") || "{}")); } catch (e) {}
+if (!Array.isArray(P.mas) || P.mas === DEF.mas) P.mas = JSON.parse(JSON.stringify(DEF.mas));       // 이동평균선 목록 (기본값을 직접 건드리지 않게 복사)
 if (P.dev_15m == null) P.dev_15m = P.nDev;                          // 15분 이격 기준은 예전에 쓰던 값 그대로
 // 봉마다 따로 정한 EMA25 이격 기준 (%). 15초·1분·5분·15분 말고는 nDev
 const devKey = tf => ["15s", "1m", "5m", "15m"].includes(tf) ? "dev_" + tf : "nDev";
@@ -1335,6 +1338,20 @@ sC.attachPrimitive(mainLayer);
 //  이름(내 익절·손절·지정가, 구간 POC, EMA25, ±3% …)은 왼쪽 상자, 가격 숫자는 오른쪽 눈금에 그대로
 //  내 주문 선 이름표는 잡고 위아래로 끌면 가격 변경 (오른쪽 눈금 옆 + 는 지정가 주문 — 한 줄에서 왼쪽·오른쪽으로 나뉨)
 const SER_TTL = new Map([[sE, "EMA25"]]);
+// ---------- 이동평균선 여러 개 (📊 지표 메뉴에서 켜기·끄기, EMA/SMA, 기간, 색) ----------
+const MAS = [];
+const maList = () => Array.isArray(P.mas) ? P.mas : (P.mas = JSON.parse(JSON.stringify(DEF.mas)));
+const maName = m => (m.t === "SMA" ? "SMA" : "EMA") + m.n;
+function maSync() { const L = maList(), hide = typeof DR !== "undefined" && DR.hideInd;
+  while (MAS.length < L.length) MAS.push(chart.addSeries(LW.LineSeries, { priceScaleId:PSIDE(), lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false }));
+  while (MAS.length > L.length) { const x = MAS.pop(); SER_TTL.delete(x); try { chart.removeSeries(x); } catch (e) {} }
+  L.forEach((m, i) => { const s = MAS[i], on = !!m.on && +m.n >= 2; s.applyOptions({ color:m.c || "#2962FF", visible:on && !hide, lineWidth:+m.w || 1 });
+    if (on) SER_TTL.set(s, maName(m)); else SER_TTL.delete(s); }); }
+function maData(B, full) { maSync(); const L = maList(); if (!L.some(m => m.on)) { MAS.forEach(s => s.setData([])); return; }
+  const cl = B.map(b => b.c);
+  L.forEach((m, i) => { const s = MAS[i]; if (!m.on || !(+m.n >= 2)) { s.setData([]); return; }
+    const v = m.t === "SMA" ? smaA(cl, +m.n) : emaA(cl, +m.n), pt = j => nan(v[j]) || j < Math.min(+m.n, B.length) - 1 ? { time:toT(B[j].t) } : { time:toT(B[j].t), value:v[j] };
+    if (full) s.setData(B.map((b, j) => pt(j))); else { const p = pt(B.length - 1); if (p.value != null) s.update(p); } }); }
 const LTAG = { rects:[] };
 function ltagItems() { const out = [], n = G.bars.length;
   SER_TTL.forEach((t, s) => { try { const o = s.options(); if (!t || o.visible === false) return; const d = s.dataByIndex(n + 500, -1); if (!d || !(d.value > 0)) return; out.push({ price:d.value, text:t, color:o.color }); } catch (e) {} });
@@ -1429,6 +1446,7 @@ function recompute(full) {
     sC.setData(B.map((b, i) => cdl(b, R.e25[i], ND)));
     sE.applyOptions({ visible:!hide && P.showE25 });
     sE.setData(P.showE25 ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] })) : []);
+    maData(B, true);
     sBu.applyOptions({ visible:!hide && P.devBand, title:"+" + ND + "%" }); sBd.applyOptions({ visible:!hide && P.devBand, title:"-" + ND + "%" });
     sBu.setData(P.devBand ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] * (1 + ND / 100) })) : []);
     sBd.setData(P.devBand ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] * (1 - ND / 100) })) : []);
@@ -1439,6 +1457,7 @@ function recompute(full) {
     const i = B.length - 1, b = B[i];
     sC.update(cdl(b, R.e25[i], ND));
     if (P.showE25) sE.update({ time:toT(b.t), value:R.e25[i] });
+    maData(B, false);
     if (P.devBand) { sBu.update({ time:toT(b.t), value:R.e25[i] * (1 + ND / 100) }); sBd.update({ time:toT(b.t), value:R.e25[i] * (1 - ND / 100) }); }
     if (sR && !nan(R.r14[i])) sR.update({ time:toT(b.t), value:R.r14[i] });
     if (sD) sD.update({ time:toT(b.t), value:b.dl, color:b.dl >= 0 ? "#e5b84b" : "#7cc7d9" });
@@ -3274,6 +3293,13 @@ function indRender() {
     '<div class="irow ndev">⏱ 신호 지연 <input id="iDly" type="number" step="1" min="0" max="50" value="' + (+P.sigDelay || 0) + '"> 봉<small>BNF·파비오·패트릭 신호가 뜨고 이만큼 지난 봉 마감에 진입 신호·알림 (0 = 바로)</small></div>' +
     '<div class="fh">EMA25 · 이격</div><div class="irow ndev">' + TFNAME[P.tf] + '봉 이격 기준 <input id="iDev" type="number" step="' + (nd < 1 ? 0.05 : 0.1) + '" min="0.05" value="' + nd + '"> %<small>봉마다 따로 저장돼요</small></div>' +
     row("showE25", "EMA25 선") + row("devBand", "이격 기준선 (EMA25 ±" + nd + "%)") + row("devCandle", "기준 넘은 캔들 색칠", "종가가 아래로 넘으면 파랑 · 위로 넘으면 보라") + row("devTag", "꼭짓점마다 이격 % 표시", "기준의 절반 넘게 벌어진 저점·고점") + row("showDvT", "현재 캔들 이격 라벨") +
+    '<div class="fh">이동평균선</div>' + maList().map((m, i) => '<div class="irow marow"><input type="checkbox" data-mi="' + i + '" data-mk="on"' + (m.on ? " checked" : "") + '>' +
+      '<select data-mi="' + i + '" data-mk="t"><option' + (m.t !== "SMA" ? " selected" : "") + '>EMA</option><option' + (m.t === "SMA" ? " selected" : "") + ">SMA</option></select>" +
+      '<input type="number" data-mi="' + i + '" data-mk="n" min="2" max="1000" step="1" value="' + m.n + '">' +
+      '<input type="color" data-mi="' + i + '" data-mk="c" value="' + (m.c || "#2962FF") + '">' +
+      '<select data-mi="' + i + '" data-mk="w" title="굵기"><option value="1"' + ((+m.w || 1) === 1 ? " selected" : "") + '>얇게</option><option value="2"' + (+m.w === 2 ? " selected" : "") + '>보통</option><option value="3"' + (+m.w === 3 ? " selected" : "") + ">굵게</option></select>" +
+      '<button data-mdel="' + i + '" title="지우기">✕</button></div>').join("") +
+      '<div class="irow2">' + (maList().length < 10 ? '<button id="iMaAdd">+ 이동평균선 추가</button>' : "") + '<button id="iMaAll">' + (maList().some(m => m.on) ? "모두 끄기" : "모두 켜기") + "</button></div>" +
     '<div class="fh">아래 보조지표</div>' + row("paneRsi", "RSI 창") + row("paneDelta", "델타·CVD 창") + row("showSum", "요약 상자") +
     '<div class="fh">주문</div><label class="irow"><input type="checkbox" id="iCo"' + (typeof OXS !== "undefined" && OXS.clickOrd ? " checked" : "") + '><span>📍 가격 눈금 옆 + 로 지정가 주문<small>오른쪽 가격 눈금에 마우스를 올리면 + 가 생겨요 (휴대폰은 눈금을 톡)</small></span></label>' +
     '<div class="fh">알림</div>' + row("sound", "🔔 소리 켜기", P.sound && !audioReady() ? "화면을 한 번 누르면 소리가 준비돼요" : null) + row("alOn", "매수·매도 신호 알림", (P.sound ? "소리 켜짐" : "소리 꺼짐") + " · " + ({ 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인할 때까지" })[P.alDur] + " · 크기 " + P.alVol + "%") +
@@ -3287,6 +3313,13 @@ function indRender() {
     if (k === "sound") { if (P.sound) { await unlockAudio(); playTone(true); } sndBtn(); indRender(); return; }
     if (k.startsWith("pane")) setPanes(); else if (k === "absOn") { ABS.rebuild(); recompute(true); }
     else if (k === "smcOn" || k === "showDvT") { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(true); }); } else recompute(true); indRender(); });
+  const maCh = () => { save(); buildForm(); maSync(); recompute(true); indRender(); };
+  M.querySelectorAll("[data-mi]").forEach(el => el.onchange = () => { const m = maList()[+el.dataset.mi], k = el.dataset.mk; if (!m) return;
+    if (k === "on") m.on = el.checked; else if (k === "n") { const v = Math.round(+el.value); if (!(v >= 2 && v <= 1000)) return indRender(); m.n = v; } else if (k === "w") m.w = +el.value; else m[k] = el.value; maCh(); });
+  M.querySelectorAll("[data-mdel]").forEach(el => el.onclick = () => { maList().splice(+el.dataset.mdel, 1); maCh(); });
+  const ma = $("iMaAdd"); if (ma) ma.onclick = () => { const L = maList(), used = L.map(m => m.c), pal = ["#2962FF", "#089981", "#E91E63", "#795548", "#FF9800", "#9C27B0", "#00BCD4", "#607D8B", "#F44336", "#4CAF50"];
+    L.push({ on:true, t:"EMA", n:[10, 50, 100, 200, 30, 90, 150, 240][L.length % 8], c:pal.find(c => !used.includes(c)) || "#2962FF" }); maCh(); };
+  const mall = $("iMaAll"); if (mall) mall.onclick = () => { const on = !maList().some(m => m.on); maList().forEach(m => m.on = on); maCh(); };
   $("iCo").onchange = () => coSet($("iCo").checked);
   $("iDly").onchange = () => { const v = Math.max(0, Math.min(50, Math.round(+$("iDly").value || 0))); P.sigDelay = v; save(); buildForm(); recompute(true); indRender(); };
   $("iDev").onchange = () => { const v = +$("iDev").value; if (!(v > 0)) return; P[devKey(P.tf)] = v; save(); buildForm(); recompute(true); indRender(); };
