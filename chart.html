@@ -257,6 +257,8 @@
   .aulev .lv.on { color:#fff !important; } .aulev .lv.rec.on { background:#089981; } .aulev .lv.warn.on { background:#e08a00; border-color:#e08a00; } .aulev .lv.risk.on { background:#F23645; } .aulev .lv.ok.on { background:#131722; border-color:#131722; }
   .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
   .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
+  .gpt { font-size:12.5px; width:100%; } .gpt td, .gpt th { padding:2px 2px; text-align:left; white-space:nowrap; vertical-align:top; } .gpf input[type=number] { padding:2px 4px; font-size:13px; } .gpt select { font-size:12px; padding:1px; max-width:92px; } .gph { display:block; margin:0; font-size:11px; white-space:normal; } .gpt td:last-child { white-space:normal; } .gpc { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; } .gpc label { white-space:nowrap; }
+  @media (max-width:900px) { .gpf input[type=number], .gpt select, .gpf #gpCoins { font-size:16px; } .gpf input[type=number] { width:54px !important; } }
   .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
   .aug { color:#089981; } .auo { color:#e08a00; } .aur { color:#F23645; }
   .ausig, .aulog, .aupos { font-size:12px; line-height:1.55; } .aupos { background:#f4f8ff; border-radius:6px; padding:5px 8px; } .aulog { color:#6a6d78; max-height:110px; overflow:auto; } .aulog .bad { color:#F23645; }
@@ -315,7 +317,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-12 03:29", BUILD_NOTE = "\uc8fc\ubb38 \uc5f0\uacb0\uc5d0 '\uc11c\ubc84 \ubd07' \ucd94\uac00 \u2014 VPN\u00b7IP \uc0c1\uad00\uc5c6\uc774 \uc11c\uc6b8 \uc11c\ubc84 \uacbd\uc720\ub85c \uc8fc\ubb38, \ud83e\udd16 \uce78\uc5d0\uc11c \uc11c\ubc84 \uc790\ub3d9 \uc8fc\ubb38 \ubcf4\uae30\u00b7\uc124\uc815";
+const BUILD = "2026-12-12 13:56", BUILD_NOTE = "\uc790\ub3d9 \uc8fc\ubb38 \uc11c\ubc84 \uce78\uc5d0 '\uc774\uaca9 \uc5ed\ucd94\uc138 (\ucf54\uc778)' \ucd94\uac00 \u2014 \ubd09\ub9c8\ub2e4 \uc774\uaca9\u00b72\ucc28\u00b7\uc775\uc808\u00b7\uc190\uc808(\uc99d\uac70\uae08%/\uac00\uaca9%/\uc774\uaca9\ub3c4%) \uc124\uc815";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -804,7 +806,8 @@ function calc(B, nC, P, X, tfMs) {
 "use strict";
 const LW = LightweightCharts;
 const $ = id => document.getElementById(id);
-const INST = { BTC:{ ct:0.01, dp:1 }, ETH:{ ct:0.1, dp:2 }, SOL:{ ct:1, dp:2 }, XRP:{ ct:100, dp:4 }, DOGE:{ ct:1000, dp:5 } };
+const INST = { BTC:{ ct:0.01, dp:1 }, ETH:{ ct:0.1, dp:2 }, SOL:{ ct:1, dp:2 }, XRP:{ ct:100, dp:4 }, DOGE:{ ct:1000, dp:5 },
+  BNB:{ ct:0.01, dp:2 }, LTC:{ ct:1, dp:2 }, LINK:{ ct:1, dp:3 }, AAVE:{ ct:0.1, dp:2 }, SUI:{ ct:1, dp:4 }, NEAR:{ ct:10, dp:3 }, UNI:{ ct:1, dp:3 }, HYPE:{ ct:0.1, dp:3 }, ZEC:{ ct:0.01, dp:2 }, PEPE:{ ct:10000000, dp:10 } };
 // 차트 봉 → OKX 봉 이름, 델타 추정용 하위 봉
 const TFS = { "15s":{ ms:15e3, okx:"1s", ltf:null, agg:15 }, "1m":{ ms:60e3, okx:"1m", ltf:null }, "3m":{ ms:180e3, okx:"3m", ltf:"1m" }, "5m":{ ms:300e3, okx:"5m", ltf:"1m" },
   "15m":{ ms:900e3, okx:"15m", ltf:"1m" }, "30m":{ ms:1800e3, okx:"30m", ltf:"5m" }, "1H":{ ms:3600e3, okx:"1H", ltf:"5m" },
@@ -4031,7 +4034,7 @@ const SRVA = { busy:false, err:"" };
 async function srvPoll(force) {
   if (!isSrv() || SRVA.busy || (!force && Date.now() - (OX.srvAt || 0) < 20e3)) return; SRVA.busy = true;
   try { OX.srvSt = await srvApi("/api/status"); OX.srvAt = Date.now(); SRVA.err = ""; } catch (e) { SRVA.err = e.message; } finally { SRVA.busy = false; }
-  if (window.__auReady) autoRender(); }
+  const ae = document.activeElement; if (window.__auReady && !(ae && ae.closest && ae.closest("#gpForm"))) autoRender(); }
 async function srvCfg(d, ok) { try { OX.srvSt = await srvApi("/api/cfg", d); OX.srvAt = Date.now(); SRVA.err = ""; if (ok) oxMsg(ok); } catch (e) { oxMsg(e.message, 1); } autoRender(); }
 const SRV_DONE = { sent:"<b>진입함</b>", skip:"건너뜀", missed:'<span class="bad">놓침</span>', old:"켜기 전 신호", alerted:"알림 보냄", fail:'<span class="bad">주문 실패</span>', sending:"주문 중…", manual:"직접 정리" };
 function srvSigTxt(s, d) {
@@ -4050,6 +4053,51 @@ function srvCard(st, d) { const S = AU_ST[st], on = !!(d.on && d.on[st]), lev = 
     h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " " + hm(s.t) + " · 손절 " + auPx(s.sl) + " — " + srvSigTxt(s, d) + "</div>").join("")
       : '<div class="note">' + (st === "pat" ? "최근 2일 동안 신호가 없어요" : "최근 10일 동안 신호가 없어요 (평균 2주에 한 번)") + "</div>") + "</div>"; }
   return h + "</div>"; }
+
+// ---------- 서버 ③ 이격 역추세 (코인) 카드 ----------
+const GTFN = [["1m", "1분"], ["5m", "5분"], ["15m", "15분"], ["1H", "1시간"], ["4H", "4시간"]];
+const GSLM = [["margin", "증거금%"], ["price", "평단 가격%"], ["dev", "이격도%"]];
+function gpCollect() { const F = $("gpForm"); if (!F) return null; const v = id => (F.querySelector("#" + id) || {}).value;
+  const o = { lev:+v("gpLev"), size:+v("gpSize"), maxPos:+v("gpMax"), coins:String(v("gpCoins") || ""), tf:{} };
+  GTFN.forEach(([k]) => { o.tf[k] = { on:!!(F.querySelector("#gpOn_" + k) || {}).checked, X:+v("gpX_" + k), add:+v("gpA_" + k), tp:+v("gpT_" + k), slm:v("gpM_" + k), slv:+v("gpV_" + k) }; });
+  return o; }
+function gpSlHint(t, lev) { if (!t) return ""; return t.slm === "margin" ? "평단 " + (t.slv / lev).toFixed(2) + "%" : t.slm === "price" ? "증거금 " + (t.slv * lev).toFixed(0) + "%" : "이격 " + t.slv + "%에서"; }
+function srvGapCard(d) {
+  const on = !!(d.on && d.on.gap), g = SRVA.gpDraft || d.gp; if (!g) return "";
+  const inp = (id, val, w, step) => '<input id="' + id + '" type="number" step="' + (step || "any") + '" value="' + val + '" style="width:' + (w || 52) + 'px">';
+  let h = '<div class="aucard' + (on ? " on" : "") + '"><label class="cb auon"><input type="checkbox" id="gpOnAll"' + (on ? " checked" : "") + "> <b>이격 역추세 (코인)</b></label>" +
+    '<div class="note" style="margin:0">진행 중 캔들의 EMA25 이격이 기준을 넘는 순간 <b>반대로</b> 진입 (위로 벌어지면 숏, 아래로 벌어지면 롱). 1차 50% 시장가 → 2차 50%는 1차에서 정한 % 더 밀린 자리 지정가. ' +
+    "손절은 처음부터 <b>계획 평단(1·2차 평균) 기준</b>으로 고정 · 익절은 1차만이면 1차가 기준, 2차 체결 뒤엔 평단 기준. 같은 코인은 한 번에 하나</div>" +
+    '<div id="gpForm" class="gpf"><div class="gpc"><label>배율 ' + inp("gpLev", g.lev, 46, 1) + "배</label><label>거래당 증거금 " + inp("gpSize", g.size, 46) + "%</label><label>동시 최대 " + inp("gpMax", g.maxPos, 40, 1) + "개</label></div>" +
+    '<div class="note" style="margin:0">거래당 증거금 = Trading 가용 잔고의 %</div>' +
+    '<label style="display:block;margin:4px 0">코인 <input id="gpCoins" value="' + esc(g.coins) + '" style="width:100%" spellcheck="false"></label>' +
+    '<table class="mt gpt"><tr><th>봉</th><th>이격%</th><th>2차 +%</th><th>익절%</th><th>손절</th></tr>' +
+    GTFN.map(([k, nm]) => { const t = g.tf[k] || {}; return '<tr><td><label class="cb"><input type="checkbox" id="gpOn_' + k + '"' + (t.on ? " checked" : "") + "> " + nm + "</label></td><td>" + inp("gpX_" + k, t.X, 46) + "</td><td>" + inp("gpA_" + k, t.add, 46) + "</td><td>" + inp("gpT_" + k, t.tp, 46) +
+      '</td><td><select id="gpM_' + k + '">' + GSLM.map(([m, mn]) => '<option value="' + m + '"' + (t.slm === m ? " selected" : "") + ">" + mn + "</option>").join("") + "</select><br>" + inp("gpV_" + k, t.slv, 46) +
+      '<small class="note gph">' + gpSlHint(t, g.lev) + "</small></td></tr>"; }).join("") + "</table>" +
+    '<div class="orow"><button id="gpSave" class="pri">서버에 저장</button>' + (SRVA.gpDraft ? ' <span class="note" style="margin:0">바꾼 값이 아직 저장 안 됐어요</span>' : "") + "</div></div>" +
+    '<div class="aumemo">백테스트 (15분 · 이격 6% · 2차 +1.5% · 익절 3% · 손절 증거금 10%, 코인 14종 최근 1년, 수수료 포함): ' +
+    "<b>5배</b> 거래당 +0.12% · 잔고 20%씩 동시 5개면 1년 <b>+59%</b> (최대 낙폭 −34%, 체결이 0.05%씩 불리하면 +23%) · <b>3배</b>는 거의 0 · <b>2배</b>는 손실. " +
+    "손절이 '증거금 %'라 배율이 낮을수록 손절폭이 넓어져요 (5배 = 평단 2%, 3배 = 3.3%). 앞 6개월은 거래당 −0.06%, 뒤 6개월 +0.31%로 기간에 따라 차이가 커요. 주식코인은 백테스트에서 손실이라 기본 목록에서 뺐어요.</div>";
+  const P = d.gpos || [];
+  if (P.length) h += '<div class="aupos"><b>이격 포지션</b>' + P.map(x => "<div>" + x.tf + " " + x.inst.replace("-USDT-SWAP", "") + " " + (x.side === "short" ? '<span class="dn">숏</span>' : '<span class="up">롱</span>') + " " + (x.ph === 2 ? "2차까지" : "1차") +
+    " · 손절 " + x.sl + (x.tpPx ? " · 익절 " + x.tpPx : "") + (x.ph !== 2 && x.E2 ? " · 2차 " + (+x.E2).toPrecision(6) : "") + " · " + hm(x.at) + "</div>").join("") + "</div>";
+  const Sg = d.gsig || [];
+  if (Sg.length) h += '<div class="ausig"><b>최근 이격 신호</b>' + Sg.slice(0, 5).map(x => "<div>" + hm(x.at) + " " + x.tf + " " + esc(x.inst) + " " + (x.gap > 0 ? "+" : "") + x.gap + "% → " + (x.side === "short" ? "숏" : "롱") + (x.act ? " · " + esc(x.act) : "") + "</div>").join("") + "</div>";
+  return h + "</div>"; }
+function gpBind(el, d) {
+  const F = $("gpForm"); if (F) F.querySelectorAll("input,select").forEach(x => { x.oninput = x.onchange = () => { SRVA.gpDraft = gpCollect(); }; });
+  const sv = $("gpSave"); if (sv) sv.onclick = async () => { const g = gpCollect(); SRVA.gpDraft = null; try { sv.blur(); } catch (e) {} await srvCfg({ gp:g }, "이격 설정을 서버에 저장했어요"); };
+  const oa = $("gpOnAll"); if (oa) oa.onchange = () => {
+    if (!oa.checked) return srvCfg({ on:{ gap:false } }, "이격 전략을 껐어요 (열린 포지션은 서버가 계속 관리)");
+    oa.checked = false; const g = SRVA.gpDraft || d.gp, tfs = GTFN.filter(([k]) => g.tf[k] && g.tf[k].on);
+    if (!tfs.length) return oxMsg("이격 전략: 쓸 봉을 하나 이상 체크하고 저장해 주세요", 1);
+    oxConfirm("이격 역추세 켜기", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " 서버 모드: <b>" + ({ off:"꺼짐", alert:"알림만", live:"자동 주문" }[d.mode] || d.mode) + "</b></div>" +
+      '<table class="mt">' + tfs.map(([k, nm]) => { const t = g.tf[k]; return "<tr><td>" + nm + "</td><td>이격 " + t.X + "% · 2차 +" + t.add + "% · 익절 " + t.tp + "% · 손절 " + GSLM.find(m => m[0] === t.slm)[1].split(" ")[0] + " " + t.slv + "% (" + gpSlHint(t, g.lev) + ")</td></tr>"; }).join("") +
+      "<tr><td>배율·증거금</td><td>" + g.lev + "배 격리 · 거래당 Trading의 " + g.size + "% · 동시 최대 " + g.maxPos + "개</td></tr><tr><td>코인</td><td>" + esc(g.coins) + "</td></tr></table>" +
+      '<div class="note">' + (d.mode === "live" ? "서버가 자동 주문 모드라 <b>켜는 즉시 신호가 오면 주문이 나가요</b>." : d.mode === "alert" ? "지금 서버는 알림만 모드라 신호는 텔레그램 알림으로만 와요." : "지금 서버 모드가 꺼짐이라 신호를 보지 않아요.") +
+      (SRVA.gpDraft ? " 바꾼 설정도 같이 저장해요." : "") + " 끄기는 같은 체크 박스나 텔레그램 /이격끔.</div>", "이격 전략 켜기",
+      () => { const body = { on:{ gap:true } }; if (SRVA.gpDraft) { body.gp = SRVA.gpDraft; SRVA.gpDraft = null; } srvCfg(body, "이격 전략을 켰어요"); }); }; }
 function srvRender() {
   const d = OX.srvSt || {}, mode = d.mode || "off", pill = $("autoPill");
   if (pill) { pill.style.display = mode === "off" ? "none" : ""; pill.className = mode === "live" ? "on" : "al"; pill.innerHTML = "🤖<span class=\"lbl\">" + (mode === "live" ? " 서버 자동" : " 서버 알림") + "</span>"; }
@@ -4059,7 +4107,7 @@ function srvRender() {
   if (!AUS.fold) {
     h += '<div class="seg" id="auMode">' + [["off", "끔"], ["alert", "알림만"], ["live", "자동 주문"]].map(([k, t]) => '<button data-sm="' + k + '" class="' + (mode === k ? "on" : "") + '">' + t + "</button>").join("") + "</div>" +
       '<div class="note" style="margin:0">서울 서버(dantabot)가 <b>24시간</b> 돌려요 — PC·휴대폰을 꺼도 돼요. 여기서 바꾸면 서버에 바로 적용되고 텔레그램으로도 알려 줘요. BTC 무기한 · 격리 · Trading 잔고 전부 · 한 번에 한 포지션</div>' +
-      srvCard("bnf", d) + srvCard("pat", d);
+      srvCard("bnf", d) + srvCard("pat", d) + srvGapCard(d);
     const A = d.pos;
     if (A) h += '<div class="aupos"><b>자동 포지션</b> ' + (A.st === "pat" ? "패트릭 " : "BNF ") + (A.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + A.sz + "계약 · " + A.lev + "배 · 손절 " + auPx(A.sl) + " · 익절 " + (A.tp ? auPx(A.tp) : "거는 중…") + " · " + hm(A.at) + " 진입</div>";
     if (d.log && d.log.length) h += '<div class="aulog">' + d.log.slice(0, 8).map(l => '<div class="' + (l.bad ? "bad" : "") + '">' + hm(l.at) + " " + esc(l.t) + "</div>").join("") + "</div>";
@@ -4069,15 +4117,16 @@ function srvRender() {
   $("auHd").onclick = () => { AUS.fold = !AUS.fold; auSave(); autoRender(); };
   el.querySelectorAll("[data-slv]").forEach(b => b.onclick = () => srvCfg({ lev:{ [b.dataset.sst]:+b.dataset.slv } }, AU_ST[b.dataset.sst].nm + " " + b.dataset.slv + "배로 바꿨어요 (서버)"));
   el.querySelectorAll("[data-son]").forEach(c => c.onchange = () => srvCfg({ on:{ [c.dataset.son]:c.checked } }, AU_ST[c.dataset.son].nm + (c.checked ? " 켰어요" : " 껐어요") + " (서버)"));
-  el.querySelectorAll("[data-sm]").forEach(b => b.onclick = () => srvMode(b.dataset.sm)); }
+  el.querySelectorAll("[data-sm]").forEach(b => b.onclick = () => srvMode(b.dataset.sm)); gpBind(el, d); }
 async function srvMode(m) { const d = OX.srvSt || {};
   if (m === d.mode) return;
   if (m === "off") return srvCfg({ mode:"off" }, "서버 자동 주문을 껐어요");
-  if (!d.on || (!d.on.bnf && !d.on.pat)) return oxMsg("아래에서 쓸 전략을 하나 이상 체크해 주세요", 1);
+  if (!d.on || (!d.on.bnf && !d.on.pat && !d.on.gap)) return oxMsg("아래에서 쓸 전략을 하나 이상 체크해 주세요", 1);
   if (m === "alert") return srvCfg({ mode:"alert" }, "서버: 알림만 켰어요 — 진입 시점에 텔레그램으로 알려 드려요");
   try { await oxBalNow(); } catch (e) {}
   const av = OX.bal ? OX.bal.avail : 0, rows = ["bnf", "pat"].filter(st => d.on[st]).map(st => { const lev = d.lev[st], g = AU_ST[st].lev[lev] ? AU_ST[st].lev[lev][4] : "";
-    return "<tr><td>" + AU_ST[st].nm + "</td><td><b>" + lev + "배</b> 격리" + (g === "rec" ? " (추천)" : g === "risk" ? ' <span class="bad">(위험 구간)</span>' : g === "warn" ? " (주의)" : "") + "</td></tr>"; }).join("");
+    return "<tr><td>" + AU_ST[st].nm + "</td><td><b>" + lev + "배</b> 격리" + (g === "rec" ? " (추천)" : g === "risk" ? ' <span class="bad">(위험 구간)</span>' : g === "warn" ? " (주의)" : "") + "</td></tr>"; }).join("") +
+    (d.on.gap && d.gp ? "<tr><td>이격 역추세</td><td><b>" + d.gp.lev + "배</b> 격리 · 거래당 잔고 " + d.gp.size + "% · " + GTFN.filter(([k]) => d.gp.tf[k].on).map(([k, nm]) => nm + " " + d.gp.tf[k].X + "%").join(", ") + "</td></tr>" : "");
   const nx = [].concat(d.on.bnf ? d.sig || [] : [], d.on.pat ? d.psig || [] : []).filter(s => !s.ready && !s.bad && !s.skip).sort((a, b) => a.due - b.due)[0];
   oxConfirm("🤖 서버 자동 주문 켜기", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " BTC 무기한 · 🖥 서울 서버</div>" +
     '<table class="mt">' + rows + "<tr><td>증거금</td><td>Trading 잔고 전부 (지금 약 " + av.toFixed(2) + " USDT)</td></tr>" +
