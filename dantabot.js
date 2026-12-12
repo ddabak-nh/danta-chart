@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 14:33";
+const VERSION = "2026-12-12 16:26";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1077,7 +1077,7 @@ function startApi() {
     const send = (code, obj) => { res.writeHead(code, H); res.end(JSON.stringify(obj)); };
     if (req.method === "OPTIONS") { res.writeHead(204, H); return res.end(); }
     const u = new URL(req.url, "http://x"), p = u.pathname;
-    let body = ""; if (req.method === "POST") { for await (const ch of req) { body += ch; if (body.length > 50000) return send(413, { error:"too big" }); } }
+    let body = ""; if (req.method === "POST") { const lim = p === "/api/prefs" ? 2500000 : 50000; for await (const ch of req) { body += ch; if (body.length > lim) return send(413, { error:"too big" }); } }
     let d = {}; try { d = body ? JSON.parse(body) : {}; } catch (e) { return send(400, { error:"bad json" }); }
     try {
       if (p === "/api/ping") return send(200, { ok:true, ver:VERSION });
@@ -1093,6 +1093,13 @@ function startApi() {
         if (!v.token) return send(200, { status:"wait" }); PAIR.delete(p.slice(10)); return send(200, { status:"ok", token:v.token, name:v.name }); }
       const dev = devOf(req); if (!dev) return send(401, { error:"이 기기는 서버에 연결 승인이 안 됐어요" });
       if (p === "/api/status") return send(200, apiStatus());
+      if (p === "/api/prefs") {                 // 차트 설정 연동 (PC·휴대폰 같은 설정) — 키·연결 정보는 안 받음
+        const PF = path.join(DIR, "prefs.json"); let cur = {}; try { cur = JSON.parse(fs.readFileSync(PF, "utf8")); } catch (e) {}
+        if (req.method === "POST" && d.items && typeof d.items === "object") { let ch = 0;
+          for (const [k, it] of Object.entries(d.items)) { if (!/^okxchart_(P|ord|drawcfg|drawdef|draw_[A-Z0-9]{1,12})$/.test(k) || !it || typeof it.v !== "string" || it.v.length > 300000 || !(+it.at > 0)) continue;
+            if (!cur[k] || +it.at > cur[k].at) { cur[k] = { v:it.v, at:+it.at, by:dev.name }; ch++; } }
+          if (ch) { const js = JSON.stringify(cur); if (js.length > 2e6) return send(413, { error:"설정이 너무 커요" }); fs.writeFileSync(PF + ".tmp", js, { mode:0o600 }); fs.renameSync(PF + ".tmp", PF); } }
+        return send(200, { items:cur, now:Date.now() }); }
       if (p === "/api/cfg" && req.method === "POST") { const ch = [];
         if (["off", "alert", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", live:"자동 주문" }[d.mode]); }
         for (const st of ["bnf", "pat"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }

@@ -257,6 +257,7 @@
   .aulev .lv.on { color:#fff !important; } .aulev .lv.rec.on { background:#089981; } .aulev .lv.warn.on { background:#e08a00; border-color:#e08a00; } .aulev .lv.risk.on { background:#F23645; } .aulev .lv.ok.on { background:#131722; border-color:#131722; }
   .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
   .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
+  .verrow { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 2px 10px; font-size:13px; } .verrow button { white-space:nowrap; }
   .slk.on { opacity:.55; } .slk.on input { background:#f4f5f7; } .slk.on input[type=range] { cursor:not-allowed; } .slkr { gap:6px; margin:2px 0 6px; } .slkr button { white-space:nowrap; }
   .gpt { font-size:12.5px; width:100%; } .gpt td, .gpt th { padding:2px 2px; text-align:left; white-space:nowrap; vertical-align:top; } .gpf input[type=number] { padding:2px 4px; font-size:13px; } .gpt select { font-size:12px; padding:1px; max-width:92px; } .gph { display:block; margin:0; font-size:11px; white-space:normal; } .gpt td:last-child { white-space:normal; } .gpco { margin:6px 0; font-size:12.5px; } .gpcg { display:grid; grid-template-columns:1fr 1fr; gap:1px 8px; margin:3px 0; } .gpcg label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .gpcg small { font-size:10.5px; } .gpc { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; } .gpc label { white-space:nowrap; }
   @media (max-width:900px) { .gpf input[type=number], .gpt select, .gpf #gpCoins { font-size:16px; } .gpf input[type=number] { width:54px !important; } }
@@ -318,7 +319,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-12 16:13", BUILD_NOTE = "\uc190\uc808\u00b7\uc775\uc808 \uc800\uc7a5 \uae30\ub2a5 \u2014 \ud83d\udcbe \uc800\uc7a5\ud558\uba74 \uadf8\ub300\ub85c \uc720\uc9c0\u00b7\uc7a0\uae08, \u270f\ufe0f \uc218\uc815 \ub20c\ub7ec\uc57c \ubc14\ub01c \u00b7 \uc774\uaca9 \uc804\ub7b5(\uc11c\ubc84) \uce78";
+const BUILD = "2026-12-12 16:34", BUILD_NOTE = "PC\u00b7\ud734\ub300\ud3f0 \uc124\uc815 \uc5f0\ub3d9 (\uc11c\ubc84 \ubd07 \uc5f0\uacb0 \uc2dc \ucc28\ud2b8\u00b7\uc8fc\ubb38 \uc124\uc815\u00b7\uc190\uc808\uc775\uc808 \uc800\uc7a5\uac12\u00b7\uadf8\ub9bc) \u00b7 \uc190\uc808\u00b7\uc775\uc808 \uc800\uc7a5 \uae30\ub2a5";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -1548,7 +1549,8 @@ const FORM = [
 ];
 const RELOAD = ["sym", "tf", "initBars"], HTF = ["smcTf", "dvTf", "smcOn", "showDvT"];
 function buildForm() {
-  $("form").innerHTML = FORM.map(([g, items]) => '<fieldset><legend>' + g + "</legend>" + items.map(([k, lab, ty, a, b, c]) => {
+  $("form").innerHTML = '<div class="verrow"><span>지금 버전 <b>' + (typeof BUILD !== "undefined" ? BUILD : "–") + '</b></span><button id="sUpd">🔄 새 버전 확인</button></div>' +
+    FORM.map(([g, items]) => '<fieldset><legend>' + g + "</legend>" + items.map(([k, lab, ty, a, b, c]) => {
     if (!ty) return '<label class="cb"><input type="checkbox" data-k="' + k + '"' + (P[k] ? " checked" : "") + "> " + lab + "</label>";
     if (ty === "num") return '<label>' + lab + ' <input type="number" data-k="' + k + '" min="' + a + '" max="' + b + '" step="' + c + '" value="' + P[k] + '"></label>';
     if (ty === "range") return '<label>' + lab + ' <span class="rng"><input type="range" data-k="' + k + '" min="' + a + '" max="' + b + '" step="' + c + '" value="' + P[k] + '"><b>' + P[k] + "%</b></span></label>";
@@ -1566,6 +1568,8 @@ function buildForm() {
     else recompute(true);
   });
   $("form").querySelectorAll("input[type=range]").forEach(el => el.oninput = () => { el.nextElementSibling.textContent = el.value + "%"; });
+  const su = $("sUpd"); if (su) su.onclick = async () => { if (location.protocol !== "https:") return toast("PC 파일 버전은 새로고침(F5)만 하면 최신이에요", "", null, 6000);
+    UPD.seen = null; await updChk(true); setTimeout(() => { if (!UPD.seen) toast("✅ 지금이 최신 버전이에요 (" + BUILD + ")", "", null, 4000); }, 1500); };
   const fs = [...$("form").querySelectorAll("fieldset")].find(f => f.querySelector("legend").textContent === "신호 알림");
   if (fs) { const b = document.createElement("button"); b.id = "alTest"; b.textContent = "▶ 소리·알림 미리 보기"; b.onclick = () => testAlert(); fs.appendChild(b); }
 }
@@ -2514,7 +2518,7 @@ async function oxConnect(keys, demo, savePin) {
   try { const c = (await priv("GET", "/api/v5/account/config"))[0]; OX.posMode = c.posMode; OX.acctLv = c.acctLv; }
   catch (e) { OX.keys = null; throw e; }
   if (savePin) await pinRemember(await storeKeys(keys, demo, savePin));
-  await oxRefresh(true); oxRender(); }
+  await oxRefresh(true); oxRender(); if (keys.srv && typeof syRun === "function") setTimeout(() => syRun(true), 300); }
 // ---------- 포지션 분할 청산 ----------
 // pct% 만큼 시장가로 줄임 (100%면 전량 청산 + 걸린 익절·손절 취소). 돌려주는 값 = 보낸 계약 수
 async function closePart(p, pct) {
@@ -2702,7 +2706,7 @@ function oxRender() {
   $("ordBtn").classList.toggle("real", !!OX.keys && !OX.demo);
   const C = $("oConn");
   if (!canCrypto()) { C.innerHTML = '<div class="note">이 주소(http)에서는 브라우저가 암호 기능을 막아서 주문을 쓸 수 없어요. 깃허브 주소(https://…github.io)나 PC 파일로 열어 주세요.</div>'; $("oAcct").innerHTML = ""; $("oForm").innerHTML = ""; return; }
-  if (OX.keys) C.innerHTML = '<div class="orow"><span>' + (isSrv() ? '🖥 서버 봇 경유 <small class="note" style="margin:0">(' + esc(srvHost(OX.keys.srv)) + (OX.keys.name ? " · " + esc(OX.keys.name) : "") + ')</small> · ' : "OKX 연결됨 · ") + (OX.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드" + (hasStored() && pinMemDur() ? ' <small class="note" style="margin:0">· 🔓 PIN 기억 ' + PINMEM[OXS.pinMem || "12h"][0] + "</small>" : "") + '</span><button id="oLock">연결 끊기</button></div>' +
+  if (OX.keys) C.innerHTML = '<div class="orow"><span>' + (isSrv() ? '🖥 서버 봇 경유 <small class="note" style="margin:0">(' + esc(srvHost(OX.keys.srv)) + (OX.keys.name ? " · " + esc(OX.keys.name) : "") + ' · ⇅ 설정 연동)</small> · ' : "OKX 연결됨 · ") + (OX.posMode === "long_short_mode" ? "롱/숏 양방향" : "단방향") + " 모드" + (hasStored() && pinMemDur() ? ' <small class="note" style="margin:0">· 🔓 PIN 기억 ' + PINMEM[OXS.pinMem || "12h"][0] + "</small>" : "") + '</span><button id="oLock">연결 끊기</button></div>' +
       (OX.acctLv === "1" ? '<div class="bad">이 계정은 현물 전용 모드라 선물 주문이 안 돼요. OKX 앱 → 거래 설정 → 계정 모드를 바꿔 주세요.</div>' : "");
   else if (hasStored() && !OX.newConn) C.innerHTML = '<div class="ofs"><b>' + (storedSrv() ? "저장된 서버 연결 잠금 해제 <small class=\"note\" style=\"margin:0\">(" + esc(storedSrv()) + ")</small>" : "저장된 키 잠금 해제") + '</b><div class="orow"><input id="oPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button id="oUnlock" class="pri">잠금 해제</button></div>' + pinSel() +
       '<button id="oForget" class="lnk">저장된 키 지우기</button>' + (storedSrv() ? "" : ' · <button id="oNewSrv" class="lnk">🖥 서버 봇으로 새로 연결</button>') + "</div>";
@@ -4224,6 +4228,53 @@ setInterval(() => autoTick(false), 30e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) autoTick(false); });
 setTimeout(() => { autoRender(); if (AUS.mode !== "off") autoTick(true); }, 3000);
 window.__auReady = true;
+
+// ====================================================================
+// PC·휴대폰 설정 연동 — 서버 봇(dantabot)에 차트 설정·주문 설정·그림을 올려 두고 다른 기기에서 받아옴
+//  연동: 차트 설정(코인·봉 빼고), 주문 설정(손절·익절 저장값 포함), 그림·그림 도구 설정
+//  안 함: API 키·PIN·서버 연결 정보·접힘 상태 (기기마다 따로)  · 나중에 바꾼 쪽이 이김
+// ====================================================================
+const SY = { re:/^okxchart_(P|ord|drawcfg|drawdef|draw_[A-Z0-9]{1,12})$/, applying:false, dirty:new Set(), timer:null, busy:false, last:0, got:0 };
+const _lsSet = Storage.prototype.setItem;
+const SY_POFF = ["sym", "tf"], SY_OOFF = ["pinMem", "srv", "devName", "conn", "fold", "px", "sl", "tp"];
+const syMeta = () => { try { return JSON.parse(localStorage.getItem("okxchart_sync") || "{}"); } catch (e) { return {}; } };
+const sySetMeta = m => { try { _lsSet.call(localStorage, "okxchart_sync", JSON.stringify(m)); } catch (e) {} };
+Storage.prototype.setItem = function (k, v) {
+  let old = null; const tr = this === localStorage && !SY.applying && SY.re.test(k); if (tr) { try { old = this.getItem(k); } catch (e) {} }
+  _lsSet.call(this, k, v);
+  try { if (tr && old != null && syOut(k, old) !== syOut(k, String(v))) { const m = syMeta(); m[k] = Date.now(); sySetMeta(m); SY.dirty.add(k); syKick(); } } catch (e) {} };   // 기기 전용 값만 바뀐 것·처음 만들어진 기본값은 안 올림 (처음 연동 때 서버 값을 받음)
+function syOut(k, v) { if (k !== "okxchart_P" && k !== "okxchart_ord") return v; try { const o = JSON.parse(v); (k === "okxchart_P" ? SY_POFF : SY_OOFF).forEach(x => delete o[x]); return JSON.stringify(o); } catch (e) { return v; } }
+function syIn(k, v) { if (k !== "okxchart_P" && k !== "okxchart_ord") return v;
+  try { const r = JSON.parse(v), loc = JSON.parse(localStorage.getItem(k) || "{}"); (k === "okxchart_P" ? SY_POFF : SY_OOFF).forEach(x => { if (x in loc) r[x] = loc[x]; else delete r[x]; }); return JSON.stringify(r); } catch (e) { return v; } }
+function syKick() { clearTimeout(SY.timer); SY.timer = setTimeout(() => syRun(false), 2500); }
+function syApply(k, v) {
+  SY.applying = true; try { _lsSet.call(localStorage, k, syIn(k, v)); } catch (e) {} SY.applying = false;
+  let o; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) { return; }
+  if (k === "okxchart_P") { const ch = Object.keys(o).some(x => !SY_POFF.includes(x) && JSON.stringify(P[x]) !== JSON.stringify(o[x])); if (!ch) return 0;
+    Object.assign(P, o); try { buildForm(); syncTop(); loadAll(); } catch (e) {} return 1; }
+  if (k === "okxchart_ord") { SY_OOFF.forEach(x => delete o[x]); Object.assign(OXS, o); if (OX.keys) { try { oxRenderForm(); oxLines(); } catch (e) {} } return 1; }
+  if (k === "okxchart_drawcfg") { Object.assign(DR, { magnet:o.magnet || 0, stay:!!o.stay, grp:o.grp || {}, fav:o.fav || [], favBar:!!o.favBar, cursor:o.cursor || "cross" }); try { renderTB(); } catch (e) {} return 1; }
+  if (k === "okxchart_drawdef") { Object.keys(DRDEF).forEach(x => delete DRDEF[x]); Object.assign(DRDEF, o); return 1; }
+  if (k === "okxchart_draw_" + P.sym) { try { loadDrawings(); } catch (e) {} }
+  return 1; }
+async function syRun(pull) {
+  if (!isSrv() || SY.busy) return; SY.busy = true;
+  try { const meta = syMeta(), items = {};
+    for (const k of SY.dirty) { const v = localStorage.getItem(k); if (v != null && v.length < 290000) items[k] = { v:syOut(k, v), at:meta[k] || Date.now() }; }
+    const r = Object.keys(items).length ? await srvApi("/api/prefs", { items }) : pull ? await srvApi("/api/prefs") : null;
+    Object.keys(items).forEach(k => SY.dirty.delete(k));
+    if (!r || !r.items) return;
+    let got = 0, by = ""; const m2 = syMeta();
+    for (const [k, it] of Object.entries(r.items)) { if (!SY.re.test(k)) continue; const L = m2[k] || 0;
+      if (it.at > L) { if (syApply(k, it.v)) { got++; by = it.by || by; } m2[k] = it.at; } else if (L > it.at) SY.dirty.add(k); }
+    // 이 기기에만 있는 설정 (처음 연동이거나 서버에 없음) → 올림
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SY.re.test(k) || r.items[k]) continue; if (!m2[k]) m2[k] = Date.now(); SY.dirty.add(k); }
+    sySetMeta(m2); SY.last = Date.now();
+    if (got && SY.got++ >= 0) toast("⇅ 다른 기기" + (by ? "(" + esc(by) + ")" : "") + "에서 바꾼 설정 " + got + "개를 받아왔어요", "", null, 5000);
+    if (SY.dirty.size) syKick();
+  } catch (e) {} finally { SY.busy = false; } }
+setInterval(() => { if (!document.hidden) syRun(true); }, 45e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syRun(true); });
 
 window.__DR = DR; window.__TOOLS = TOOLS; window.__OX = OX; window.__OXS = OXS;
 loadAll();
