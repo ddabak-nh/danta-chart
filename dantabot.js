@@ -506,7 +506,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-12 13:55";
+const VERSION = "2026-12-12 14:33";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -528,11 +528,11 @@ const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximum
 
 // ---------- 설정·상태 ----------
 const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
-const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE",
+const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true },
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
 const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false }, lev:{ bnf:3, pat:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF };
-function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{} });
+function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
   for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); return o; }
 let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp) }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
@@ -703,7 +703,21 @@ async function gBars(inst, tf) {            // 마감된 봉 + EMA25 (마감봉 
   const B = (await pub("/api/v5/market/candles?instId=" + inst + "&bar=" + tf + "&limit=300")).map(rowBar).filter(b => b.done).sort((a, b) => a.t - b.t);
   if (B.length < 60) throw new Error(gSym(inst) + " " + tf + " 봉이 부족해요");
   const e = emaA(B.map(b => b.c), 25), n = B.length;
-  return GC[k] = { lastT:B[n - 1].t, at:now, e:e[n - 1], gap:B[n - 1].c / e[n - 1] - 1 }; }
+  const gaps = []; for (let i = Math.max(0, n - 40); i < n; i++) gaps.push(B[i].c / e[i] - 1);
+  return GC[k] = { lastT:B[n - 1].t, at:now, e:e[n - 1], gap:B[n - 1].c / e[n - 1] - 1, gaps }; }
+const GTR = {};
+async function gTrend(inst) {               // 중기 추세: 4시간봉 EMA50(≈8일)이 최근 12봉(2일) 동안 올랐는지
+  const g = GTR[inst], now = Date.now(); if (g && now < g.lastT + 2 * GTF["4H"] + 4000 && now - g.at < 60 * 60e3) return g;
+  const B = (await pub("/api/v5/market/candles?instId=" + inst + "&bar=4H&limit=300")).map(rowBar).filter(b => b.done).sort((a, b) => a.t - b.t);
+  const e = emaA(B.map(b => b.c), 50), n = B.length; if (n < 80) throw new Error("4시간봉 부족");
+  return GTR[inst] = { lastT:B[n - 1].t, at:now, slope:e[n - 1] / e[n - 13] - 1 }; }
+async function gFilter(inst, side, g, cf, btc24) {   // 백테스트에서 손실이 컸던 상황 거르기 (끄고 켤 수 있음)
+  const F = C.gp.flt || {}, X = cf.X / 100;
+  if (F.trend && side === "short") { try { const t = await gTrend(inst); if (t.slope > 0) return "상승 추세(8일)라 숏 안 함"; } catch (e) {} }
+  if (F.btc && btc24 != null && (side === "short" ? btc24 <= -0.03 : btc24 >= 0.03)) return "BTC는 반대로 " + (btc24 * 100).toFixed(1) + "% 움직이는 중 (이 코인만 혼자 튐)";
+  if (F.slow && g.gaps) { let k = 0; for (let i = g.gaps.length - 1; i >= 0 && Math.abs(g.gaps[i]) >= X / 2; i--) k++;
+    if (k > 8) return "기준 절반(" + (X * 50).toFixed(1) + "%)에서 " + k + "봉 넘게 천천히 벌어짐"; }
+  return null; }
 function gSL(side, E1, E2, w1, cf, ePrev) {    // 고정 손절가 (계획 평단 기준)
   const up = side === "short", avg = w1 * E1 + (1 - w1) * E2;
   if (cf.slm === "dev") return gTrig(ePrev, cf.slv / 100, up);
@@ -718,8 +732,9 @@ async function gTick() {
     if (!C.on.gap || C.mode === "off") return;
     const tfs = Object.keys(GTF).filter(k => C.gp.tf[k] && C.gp.tf[k].on); if (!tfs.length) return;
     const coins = gCoins(); if (!coins.length) return;
-    const px = {};
+    const px = {}; let btc24 = null;
     await Promise.all(coins.map(async i => { try { px[i] = +(await pub("/api/v5/market/ticker?instId=" + i))[0].last; } catch (e) {} }));
+    try { const t = (await pub("/api/v5/market/ticker?instId=" + INST))[0]; btc24 = +t.last / +t.open24h - 1; if (!isFinite(btc24)) btc24 = null; } catch (e) {}
     for (const inst of coins) { if (!(px[inst] > 0)) continue;
       for (const tf of tfs) { const cf = C.gp.tf[tf], X = cf.X / 100, k = inst + "|" + tf;
         let g; try { g = await gBars(inst, tf); } catch (e) { continue; }
@@ -731,6 +746,8 @@ async function gTick() {
         GARM[k] = false;
         const side = gap > 0 ? "short" : "long", sig = { at:Date.now(), inst:gSym(inst), tf, side, gap:+(gap * 100).toFixed(2), px:p, act:"" };
         S.gsig.unshift(sig);
+        const why = await gFilter(inst, side, g, cf, btc24);
+        if (why) { sig.act = "필터: " + why; saveSt(); out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 필터로 건너뜀 (" + why + ")"); continue; }
         if (C.mode === "alert") { sig.act = "알림"; saveSt(); await note("이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") + " 자리 (알림만) · 지금 " + p); continue; }
         await gEnter(inst, tf, side, p, g.e, cf, sig); } }
   } catch (e) { await errOnce("gap", "이격 전략 확인 중 오류 — " + e.message); }
@@ -1084,10 +1101,11 @@ function startApi() {
         if (d.gp && typeof d.gp === "object") { const g = d.gp, o = C.gp, num = (v, a, b) => { v = +v; return v >= a && v <= b ? v : null; }; const bf = JSON.stringify(o);
           if (num(g.lev, 1, 20) != null) o.lev = Math.round(+g.lev); if (num(g.size, 1, 100) != null) o.size = +g.size; if (num(g.maxPos, 1, 20) != null) o.maxPos = Math.round(+g.maxPos);
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
+          if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, 0.2, 50) != null) q.X = +t.X; if (num(t.add, 0, 50) != null) q.add = +t.add; if (num(t.tp, 0.1, 50) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, 0.1, 100) != null) q.slv = +t.slv; }
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + ")"); }
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개 · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3)"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
@@ -1130,4 +1148,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, gTrig, gSL, mergeGp, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };

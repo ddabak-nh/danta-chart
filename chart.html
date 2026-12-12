@@ -257,7 +257,7 @@
   .aulev .lv.on { color:#fff !important; } .aulev .lv.rec.on { background:#089981; } .aulev .lv.warn.on { background:#e08a00; border-color:#e08a00; } .aulev .lv.risk.on { background:#F23645; } .aulev .lv.ok.on { background:#131722; border-color:#131722; }
   .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
   .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
-  .gpt { font-size:12.5px; width:100%; } .gpt td, .gpt th { padding:2px 2px; text-align:left; white-space:nowrap; vertical-align:top; } .gpf input[type=number] { padding:2px 4px; font-size:13px; } .gpt select { font-size:12px; padding:1px; max-width:92px; } .gph { display:block; margin:0; font-size:11px; white-space:normal; } .gpt td:last-child { white-space:normal; } .gpc { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; } .gpc label { white-space:nowrap; }
+  .gpt { font-size:12.5px; width:100%; } .gpt td, .gpt th { padding:2px 2px; text-align:left; white-space:nowrap; vertical-align:top; } .gpf input[type=number] { padding:2px 4px; font-size:13px; } .gpt select { font-size:12px; padding:1px; max-width:92px; } .gph { display:block; margin:0; font-size:11px; white-space:normal; } .gpt td:last-child { white-space:normal; } .gpco { margin:6px 0; font-size:12.5px; } .gpcg { display:grid; grid-template-columns:1fr 1fr; gap:1px 8px; margin:3px 0; } .gpcg label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .gpcg small { font-size:10.5px; } .gpc { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; } .gpc label { white-space:nowrap; }
   @media (max-width:900px) { .gpf input[type=number], .gpt select, .gpf #gpCoins { font-size:16px; } .gpf input[type=number] { width:54px !important; } }
   .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
   .aug { color:#089981; } .auo { color:#e08a00; } .aur { color:#F23645; }
@@ -317,7 +317,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-12 13:56", BUILD_NOTE = "\uc790\ub3d9 \uc8fc\ubb38 \uc11c\ubc84 \uce78\uc5d0 '\uc774\uaca9 \uc5ed\ucd94\uc138 (\ucf54\uc778)' \ucd94\uac00 \u2014 \ubd09\ub9c8\ub2e4 \uc774\uaca9\u00b72\ucc28\u00b7\uc775\uc808\u00b7\uc190\uc808(\uc99d\uac70\uae08%/\uac00\uaca9%/\uc774\uaca9\ub3c4%) \uc124\uc815";
+const BUILD = "2026-12-12 14:34", BUILD_NOTE = "\uc774\uaca9 \uc804\ub7b5: \ud544\ud130 3\uac1c(\uc0c1\uc2b9 \ucd94\uc138 \uc20f \u00b7 BTC \ubc18\ub300 \ud63c\uc790 \ud290 \u00b7 \ucc9c\ucc9c\ud788 \ubc8c\uc5b4\uc9d0) + \ucf54\uc778 \uccb4\ud06c\ub85c \uace0\ub974\uae30";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -4057,8 +4057,14 @@ function srvCard(st, d) { const S = AU_ST[st], on = !!(d.on && d.on[st]), lev = 
 // ---------- 서버 ③ 이격 역추세 (코인) 카드 ----------
 const GTFN = [["1m", "1분"], ["5m", "5분"], ["15m", "15분"], ["1H", "1시간"], ["4H", "4시간"]];
 const GSLM = [["margin", "증거금%"], ["price", "평단 가격%"], ["dev", "이격도%"]];
+const GPOOL = "BTC ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE".split(" ");
+const GBT = { HYPE:[13, 1.37], ZEC:[62, 0.62], ETH:[9, 0.61], NEAR:[31, 0.56], SUI:[18, 0.41], DOGE:[12, 0.35], BNB:[5, 0.34], AAVE:[18, 0.33], PEPE:[27, 0.26], LINK:[11, 0.17], SOL:[8, 0.13], LTC:[9, 0.05], XRP:[9, -0.19], UNI:[26, -0.28] };
+const GFLT = [["trend", "상승 추세(8일)일 때 숏 안 함", "백테스트에서 가장 많이 진 경우 (143번, 거래당 −0.20%)"], ["btc", "BTC와 반대로 혼자 튄 코인 안 함", "BTC가 24시간 3% 넘게 반대로 가는데 그 코인만 벌어짐 (30번, −0.55%)"], ["slow", "천천히 벌어진 건 안 함", "기준 절반 → 기준까지 8봉 넘게 걸림 (15분봉 = 2시간, 15번, −1.05%)"]];
+const gpCoinList = g => { const sel = String(g.coins || "").toUpperCase().split(/[\s,]+/).filter(Boolean); return { sel, all:[...new Set(GPOOL.concat(sel))] }; };
 function gpCollect() { const F = $("gpForm"); if (!F) return null; const v = id => (F.querySelector("#" + id) || {}).value;
-  const o = { lev:+v("gpLev"), size:+v("gpSize"), maxPos:+v("gpMax"), coins:String(v("gpCoins") || ""), tf:{} };
+  const coins = [...F.querySelectorAll("[data-gc]")].filter(x => x.checked).map(x => x.dataset.gc), add = String(v("gpAdd") || "").toUpperCase().split(/[\s,]+/).filter(x => /^[A-Z0-9]{2,12}$/.test(x));
+  const flt = {}; GFLT.forEach(([k]) => flt[k] = !!(F.querySelector("#gpF_" + k) || {}).checked);
+  const o = { lev:+v("gpLev"), size:+v("gpSize"), maxPos:+v("gpMax"), coins:[...new Set(coins.concat(add))].join(" "), flt, tf:{} };
   GTFN.forEach(([k]) => { o.tf[k] = { on:!!(F.querySelector("#gpOn_" + k) || {}).checked, X:+v("gpX_" + k), add:+v("gpA_" + k), tp:+v("gpT_" + k), slm:v("gpM_" + k), slv:+v("gpV_" + k) }; });
   return o; }
 function gpSlHint(t, lev) { if (!t) return ""; return t.slm === "margin" ? "평단 " + (t.slv / lev).toFixed(2) + "%" : t.slm === "price" ? "증거금 " + (t.slv * lev).toFixed(0) + "%" : "이격 " + t.slv + "%에서"; }
@@ -4070,7 +4076,12 @@ function srvGapCard(d) {
     "손절은 처음부터 <b>계획 평단(1·2차 평균) 기준</b>으로 고정 · 익절은 1차만이면 1차가 기준, 2차 체결 뒤엔 평단 기준. 같은 코인은 한 번에 하나</div>" +
     '<div id="gpForm" class="gpf"><div class="gpc"><label>배율 ' + inp("gpLev", g.lev, 46, 1) + "배</label><label>거래당 증거금 " + inp("gpSize", g.size, 46) + "%</label><label>동시 최대 " + inp("gpMax", g.maxPos, 40, 1) + "개</label></div>" +
     '<div class="note" style="margin:0">거래당 증거금 = Trading 가용 잔고의 %</div>' +
-    '<label style="display:block;margin:4px 0">코인 <input id="gpCoins" value="' + esc(g.coins) + '" style="width:100%" spellcheck="false"></label>' +
+    (() => { const L = gpCoinList(g); return '<div class="gpco"><b>코인</b> <small class="note" style="margin:0">(옆 숫자 = 백테스트 1년 거래 수 · 거래당, 필터 3개 켬)</small><div class="gpcg">' +
+      L.all.map(c => { const b = GBT[c]; return '<label class="cb"><input type="checkbox" data-gc="' + c + '"' + (L.sel.includes(c) ? " checked" : "") + "> " + c +
+        (b ? ' <small class="' + (b[1] >= 0 ? "up" : "dn") + '">' + b[0] + "번 " + (b[1] >= 0 ? "+" : "") + b[1].toFixed(2) + "%</small>" : c === "BTC" ? ' <small class="note" style="margin:0">BNF·패트릭과 겹치면 건너뜀</small>' : "") + "</label>"; }).join("") +
+      '</div><div class="orow" style="gap:4px"><input id="gpAdd" placeholder="다른 코인 추가 (예: ADA)" spellcheck="false" style="width:150px"> <button id="gpAll" class="lnk">전체</button> <button id="gpNone" class="lnk">해제</button></div></div>'; })() +
+    '<div class="gpco"><b>필터</b> <small class="note" style="margin:0">(백테스트에서 손실이 컸던 상황 거르기)</small>' + GFLT.map(([k, nm, why]) => '<label class="cb" style="display:block"><input type="checkbox" id="gpF_' + k + '"' + ((g.flt || {})[k] !== false ? " checked" : "") + "> " + nm + ' <small class="note" style="margin:0">— ' + why + "</small></label>").join("") +
+      '<div class="note" style="margin:0">셋 다 켜면 1년 백테스트 거래당 +0.12% → +0.39%, 1년 +59% → +163% (5배·잔고 20%·동시 5개). 결과를 보고 고른 필터라 앞으로는 이보다 낮게 나올 수 있어요.</div></div>' +
     '<table class="mt gpt"><tr><th>봉</th><th>이격%</th><th>2차 +%</th><th>익절%</th><th>손절</th></tr>' +
     GTFN.map(([k, nm]) => { const t = g.tf[k] || {}; return '<tr><td><label class="cb"><input type="checkbox" id="gpOn_' + k + '"' + (t.on ? " checked" : "") + "> " + nm + "</label></td><td>" + inp("gpX_" + k, t.X, 46) + "</td><td>" + inp("gpA_" + k, t.add, 46) + "</td><td>" + inp("gpT_" + k, t.tp, 46) +
       '</td><td><select id="gpM_' + k + '">' + GSLM.map(([m, mn]) => '<option value="' + m + '"' + (t.slm === m ? " selected" : "") + ">" + mn + "</option>").join("") + "</select><br>" + inp("gpV_" + k, t.slv, 46) +
@@ -4087,6 +4098,8 @@ function srvGapCard(d) {
   return h + "</div>"; }
 function gpBind(el, d) {
   const F = $("gpForm"); if (F) F.querySelectorAll("input,select").forEach(x => { x.oninput = x.onchange = () => { SRVA.gpDraft = gpCollect(); }; });
+  const setAll = on => { el.querySelectorAll("[data-gc]").forEach(x => x.checked = on); SRVA.gpDraft = gpCollect(); };
+  if ($("gpAll")) $("gpAll").onclick = () => setAll(true); if ($("gpNone")) $("gpNone").onclick = () => setAll(false);
   const sv = $("gpSave"); if (sv) sv.onclick = async () => { const g = gpCollect(); SRVA.gpDraft = null; try { sv.blur(); } catch (e) {} await srvCfg({ gp:g }, "이격 설정을 서버에 저장했어요"); };
   const oa = $("gpOnAll"); if (oa) oa.onchange = () => {
     if (!oa.checked) return srvCfg({ on:{ gap:false } }, "이격 전략을 껐어요 (열린 포지션은 서버가 계속 관리)");
