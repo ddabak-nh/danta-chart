@@ -321,7 +321,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-12 23:39", BUILD_NOTE = "\uc774\ub3d9\ud3c9\uade0\uc120 \uc5ec\ub7ec \uac1c (\ud83d\udcca \uc9c0\ud45c \u2192 \uc774\ub3d9\ud3c9\uade0\uc120: EMA/SMA\u00b7\uae30\uac04\u00b7\uc0c9\u00b7\uad75\uae30, \ucd94\uac00\u00b7\uc0ad\uc81c)";
+const BUILD = "2026-12-13 00:00", BUILD_NOTE = "\uac70\ub798\ub7c9 \uac00\uc911 \uc774\ub3d9\ud3c9\uade0\uc120(VWMA) \ucd94\uac00 \u2014 \ud83d\udcca \uc9c0\ud45c \u2192 \uc774\ub3d9\ud3c9\uade0\uc120 (\uae30\ubcf8 VWMA100 \ucf1c\uc9d0)";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -826,7 +826,7 @@ const DEF = {
   showDv:true, dvPiv:5, dvMax:60, showSum:true, sumLen:20,
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
   showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
-  mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }],
+  mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }, { on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }],
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
   absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7,
@@ -836,6 +836,7 @@ const DEF = {
 let P = Object.assign({}, DEF);
 try { Object.assign(P, JSON.parse(localStorage.getItem("okxchart_P") || "{}")); } catch (e) {}
 if (!Array.isArray(P.mas) || P.mas === DEF.mas) P.mas = JSON.parse(JSON.stringify(DEF.mas));       // 이동평균선 목록 (기본값을 직접 건드리지 않게 복사)
+if (!P.maVw) { P.maVw = 1; if (!P.mas.some(m => m.t === "VWMA")) P.mas.push({ on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }); }       // 거래량 가중선 한 번 추가
 if (P.dev_15m == null) P.dev_15m = P.nDev;                          // 15분 이격 기준은 예전에 쓰던 값 그대로
 // 봉마다 따로 정한 EMA25 이격 기준 (%). 15초·1분·5분·15분 말고는 nDev
 const devKey = tf => ["15s", "1m", "5m", "15m"].includes(tf) ? "dev_" + tf : "nDev";
@@ -1341,7 +1342,12 @@ const SER_TTL = new Map([[sE, "EMA25"]]);
 // ---------- 이동평균선 여러 개 (📊 지표 메뉴에서 켜기·끄기, EMA/SMA, 기간, 색) ----------
 const MAS = [];
 const maList = () => Array.isArray(P.mas) ? P.mas : (P.mas = JSON.parse(JSON.stringify(DEF.mas)));
-const maName = m => (m.t === "SMA" ? "SMA" : "EMA") + m.n;
+const maName = m => (m.t === "SMA" ? "SMA" : m.t === "VWMA" ? "VWMA" : "EMA") + m.n;
+// 거래량 가중 이동평균: 최근 N봉의 (종가 × 거래량) 합 ÷ 거래량 합 — 거래가 많이 된 가격 쪽으로 끌려감 (거래량 0이면 단순 평균)
+function vwmaA(B, n) { const o = new Float64Array(B.length).fill(NaN); let pv = 0, vv = 0, cs = 0;
+  for (let i = 0; i < B.length; i++) { const v = +B[i].v || 0, c = B[i].c; pv += c * v; vv += v; cs += c;
+    if (i >= n) { const ov = +B[i - n].v || 0, oc = B[i - n].c; pv -= oc * ov; vv -= ov; cs -= oc; }
+    if (i >= n - 1) o[i] = vv > 1e-12 ? pv / vv : cs / n; } return o; }
 function maSync() { const L = maList(), hide = typeof DR !== "undefined" && DR.hideInd;
   while (MAS.length < L.length) MAS.push(chart.addSeries(LW.LineSeries, { priceScaleId:PSIDE(), lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false }));
   while (MAS.length > L.length) { const x = MAS.pop(); SER_TTL.delete(x); try { chart.removeSeries(x); } catch (e) {} }
@@ -1350,7 +1356,7 @@ function maSync() { const L = maList(), hide = typeof DR !== "undefined" && DR.h
 function maData(B, full) { maSync(); const L = maList(); if (!L.some(m => m.on)) { MAS.forEach(s => s.setData([])); return; }
   const cl = B.map(b => b.c);
   L.forEach((m, i) => { const s = MAS[i]; if (!m.on || !(+m.n >= 2)) { s.setData([]); return; }
-    const v = m.t === "SMA" ? smaA(cl, +m.n) : emaA(cl, +m.n), pt = j => nan(v[j]) || j < Math.min(+m.n, B.length) - 1 ? { time:toT(B[j].t) } : { time:toT(B[j].t), value:v[j] };
+    const v = m.t === "SMA" ? smaA(cl, +m.n) : m.t === "VWMA" ? vwmaA(B, +m.n) : emaA(cl, +m.n), pt = j => nan(v[j]) || j < Math.min(+m.n, B.length) - 1 ? { time:toT(B[j].t) } : { time:toT(B[j].t), value:v[j] };
     if (full) s.setData(B.map((b, j) => pt(j))); else { const p = pt(B.length - 1); if (p.value != null) s.update(p); } }); }
 const LTAG = { rects:[] };
 function ltagItems() { const out = [], n = G.bars.length;
@@ -3294,11 +3300,12 @@ function indRender() {
     '<div class="fh">EMA25 · 이격</div><div class="irow ndev">' + TFNAME[P.tf] + '봉 이격 기준 <input id="iDev" type="number" step="' + (nd < 1 ? 0.05 : 0.1) + '" min="0.05" value="' + nd + '"> %<small>봉마다 따로 저장돼요</small></div>' +
     row("showE25", "EMA25 선") + row("devBand", "이격 기준선 (EMA25 ±" + nd + "%)") + row("devCandle", "기준 넘은 캔들 색칠", "종가가 아래로 넘으면 파랑 · 위로 넘으면 보라") + row("devTag", "꼭짓점마다 이격 % 표시", "기준의 절반 넘게 벌어진 저점·고점") + row("showDvT", "현재 캔들 이격 라벨") +
     '<div class="fh">이동평균선</div>' + maList().map((m, i) => '<div class="irow marow"><input type="checkbox" data-mi="' + i + '" data-mk="on"' + (m.on ? " checked" : "") + '>' +
-      '<select data-mi="' + i + '" data-mk="t"><option' + (m.t !== "SMA" ? " selected" : "") + '>EMA</option><option' + (m.t === "SMA" ? " selected" : "") + ">SMA</option></select>" +
+      '<select data-mi="' + i + '" data-mk="t" title="EMA 지수 · SMA 단순 · VWMA 거래량 가중">' + ["EMA", "SMA", "VWMA"].map(x => "<option" + ((m.t || "EMA") === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select>" +
       '<input type="number" data-mi="' + i + '" data-mk="n" min="2" max="1000" step="1" value="' + m.n + '">' +
       '<input type="color" data-mi="' + i + '" data-mk="c" value="' + (m.c || "#2962FF") + '">' +
       '<select data-mi="' + i + '" data-mk="w" title="굵기"><option value="1"' + ((+m.w || 1) === 1 ? " selected" : "") + '>얇게</option><option value="2"' + (+m.w === 2 ? " selected" : "") + '>보통</option><option value="3"' + (+m.w === 3 ? " selected" : "") + ">굵게</option></select>" +
       '<button data-mdel="' + i + '" title="지우기">✕</button></div>').join("") +
+      '<div class="note" style="margin:2px 0 4px">VWMA = 거래량 가중 이동평균 (거래가 많이 된 가격 쪽으로 끌려가는 선 · 불단왕은 MA와 거래량 가중 100선을 같이 봄)</div>' +
       '<div class="irow2">' + (maList().length < 10 ? '<button id="iMaAdd">+ 이동평균선 추가</button>' : "") + '<button id="iMaAll">' + (maList().some(m => m.on) ? "모두 끄기" : "모두 켜기") + "</button></div>" +
     '<div class="fh">아래 보조지표</div>' + row("paneRsi", "RSI 창") + row("paneDelta", "델타·CVD 창") + row("showSum", "요약 상자") +
     '<div class="fh">주문</div><label class="irow"><input type="checkbox" id="iCo"' + (typeof OXS !== "undefined" && OXS.clickOrd ? " checked" : "") + '><span>📍 가격 눈금 옆 + 로 지정가 주문<small>오른쪽 가격 눈금에 마우스를 올리면 + 가 생겨요 (휴대폰은 눈금을 톡)</small></span></label>' +
