@@ -300,7 +300,7 @@
     <div id="list"></div>
     <div id="ordPanel">
       <div class="ohead"><b>OKX 주문</b><span id="oMode"></span><button id="oQk" onclick="qkOpenWin()">⚡ 빠른 주문 창</button><button id="oClose">✕ 닫기</button></div>
-      <div id="oMsg"></div><div id="oConn"></div><div class="ofs" id="oBalBox" style="display:none"><div id="oBal"></div><div id="oTr"></div></div><div class="ofs" id="oAuto"></div><div id="oAcct"></div><div id="oForm"></div>
+      <div id="oMsg"></div><div id="oConn"></div><div class="ofs" id="oBalBox" style="display:none"><div id="oBal"></div><div id="oTr"></div></div><div id="oAcct"></div><div class="ofs" id="oAuto"></div><div id="oFills"></div><div id="oForm"></div>
       <div class="note">직접 하는 주문은 확인창에서 한 번 더 눌러야 나가요. 자동 주문은 위 🤖 칸을 켰을 때 체크한 전략(4시간 BNF · 15분 패트릭 BNF 반대)만 나가요.</div>
     </div>
     <div id="panel">
@@ -331,7 +331,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-13 21:21", BUILD_NOTE = "\ucee4\uc11c(\uc2ed\uc790\uc120) \uac00\uaca9\ud45c\uac00 \uc9c0\uc815\uac00\u00b7\uc190\uc808\u00b7\uc775\uc808 \uce69\ubcf4\ub2e4 \uc704\uc5d0 \ubcf4\uc774\uac8c \u00b7 \uac00\uaca9 \uc774\ub984\ud45c(\uce69) \uc791\uac8c";
+const BUILD = "2026-12-13 21:25", BUILD_NOTE = "\uc8fc\ubb38 \ucc3d: \ud3ec\uc9c0\uc158\u00b7\ub300\uae30 \uc8fc\ubb38\uc744 \ud83e\udd16 \uc790\ub3d9 \uc8fc\ubb38 \uce78 \uc704\ub85c (\ucd5c\uadfc \uccb4\uacb0\uc740 \uc544\ub798) \u00b7 \ucee4\uc11c \uac00\uaca9\ud45c\uac00 \uce69 \uc704\ub85c \u00b7 \uac00\uaca9 \uc774\ub984\ud45c \uc791\uac8c";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -2799,7 +2799,7 @@ function oxRender() {
 const OXF = () => OXS.fold || (OXS.fold = {});
 const foldH = (k, title, sum) => '<div class="fhd" data-fold="' + k + '"><b>' + (OXF()[k] ? "▸ " : "▾ ") + title + "</b>" + (OXF()[k] && sum ? '<span class="fsm">' + sum + "</span>" : "") + "</div>";
 function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== !!OX.keys) qkRender();
-  const A = $("oAcct"); if (!OX.keys) { A.innerHTML = ""; return; }
+  const A = $("oAcct"), AF = $("oFills"); if (!OX.keys) { A.innerHTML = ""; if (AF) AF.innerHTML = ""; return; }
   const f2 = x => (+x).toLocaleString("en-US", { maximumFractionDigits:2 });
   // 잔고 칸 (옮기기 입력칸은 따로 있어서 4초마다 새로 그려도 안 지워짐)
   const BB = $("oBalBox"); if (BB) BB.style.display = "";
@@ -2827,12 +2827,13 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
     .concat(OX.algos.map((a, i) => ({ k:"a", i, t:a.instId.replace("-USDT-SWAP", "") + " " + (a.tpTriggerPx ? "익절 " + a.tpTriggerPx + " " : "") + (a.slTriggerPx ? "손절 " + a.slTriggerPx : "") })));
   h += foldH("ord", "대기 주문 (지정가·익절·손절)", ords.length + "건") + (fo.ord ? "" : ords.length ? ords.map(o => '<div class="pos"><div>' + esc(o.t) + '</div><button data-cancel="' + o.k + o.i + '">취소</button></div>').join("") : '<div class="note">없음</div>');
   const fr = (OX.fills || []).slice(0, 8);
-  h += foldH("fill", "최근 체결", fr.length ? fr.length + "건" : "없음") + (fo.fill ? "" : fr.length ? fr.map(f => { const nm = fillName(f), pnl = +f.fillPnl || 0, d = new Date(+f.ts);
+  h += "</div>"; let hf = '<div class="ofs">';                         // 최근 체결은 🤖 자동 주문 칸 아래 (포지션·대기 주문만 맨 위)
+  hf += foldH("fill", "최근 체결", fr.length ? fr.length + "건" : "없음") + (fo.fill ? "" : fr.length ? fr.map(f => { const nm = fillName(f), pnl = +f.fillPnl || 0, d = new Date(+f.ts);
       return '<div class="pos"><div><span class="note" style="margin:0">' + z2(d.getMonth() + 1) + "/" + z2(d.getDate()) + " " + z2(d.getHours()) + ":" + z2(d.getMinutes()) + ":" + z2(d.getSeconds()) + '</span> <b class="' + (nm.long === nm.open ? "up" : "dn") + '">' +
         f.instId.replace("-USDT-SWAP", "") + " " + nm.txt + "</b> " + f.fillSz + "계약 @ " + f.fillPx + (pnl ? ' · <b class="' + (pnl >= 0 ? "up" : "dn") + '">' + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + "</b>" : "") + "</div></div>"; }).join("")
     : '<div class="note">없음 (최근 3일)</div>') + "</div>";
-  A.innerHTML = h;
-  document.querySelectorAll("#oBal [data-fold], #oAcct [data-fold]").forEach(el => el.onclick = () => { const k = el.dataset.fold; OXF()[k] = !OXF()[k]; oxSave(); oxRenderAcct(); });
+  A.innerHTML = h; if (AF) AF.innerHTML = hf; else A.innerHTML += hf;
+  document.querySelectorAll("#oBal [data-fold], #oAcct [data-fold], #oFills [data-fold]").forEach(el => el.onclick = () => { const k = el.dataset.fold; OXF()[k] = !OXF()[k]; oxSave(); oxRenderAcct(); });
   const rf = $("oRef"); if (rf) rf.onclick = () => oxRefresh(true);
   A.querySelectorAll("[data-close]").forEach(b => b.onclick = () => { const p = OX.pos[+b.dataset.close]; if (!p) return;
     oxConfirm("포지션 시장가 청산", p.instId + " " + (p.posSide === "short" || +p.pos < 0 ? "숏" : "롱") + " " + Math.abs(+p.pos) + "계약을 시장가로 모두 닫아요.<br>이 포지션에 걸린 익절·손절 주문도 같이 취소돼요.", "청산하기", async () => {
