@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-13 14:34";
+const VERSION = "2026-12-13 16:18";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -522,7 +522,7 @@ const SHORT = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파�
 // 신호 뒤 몇 봉 기다렸다 진입 (기본 7봉 = 백테스트 조건) · 선택 전략(패트릭 전체·파비오) 기본값 — 차트의 ↺ 는 이 값으로 돌아감
 const DLYDEF = { bnf:7, pat:7 };
 const XTF = { "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 }, XLTF = { "5m":"1m", "15m":"1m", "1H":"5m", "4H":"1H" }, LTFMS = { "1m":60e3, "5m":300e3, "1H":3600e3 };
-const XODEF = { patx:{ tf:"15m", dly:7, tp:"sig" }, fab:{ tf:"15m", dly:7, tp:"sig" } };
+const XODEF = { patx:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false }, fab:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false } };   // rvi: 4H RVI 방향 필터 (off·sig·zero) · adx: 1H ADX 20 넘을 때만
 const clampD = v => Math.max(0, Math.min(50, Math.round(+v || 0)));
 const LEVT = {   // 백테스트 [앞 구간 %, 뒤 구간 %, 가장 나쁜 달 %, 등급] — 잔고 전부 증거금, 수수료·펀딩비 포함
   bnf:{ 1:[12, 9, -4, "ok"], 2:[24, 17, -8, "ok"], 3:[36, 26, -13, "추천"], 5:[60, 44, -21, "추천"], 7:[84, 51, -30, "주의"], 10:[103, 58, -50, "위험"], 15:[90, 66, -74, "위험"], 20:[49, 118, -38, "위험"] },
@@ -712,6 +712,9 @@ function sigStrength(st, lg, o) {        // 켜 둔 필터로 신호 강도 판�
   if (st === "bnf" && F.bnfCci) (sg * o.cci > 0 ? good : bad).push("4H CCI " + (o.cci >= 0 ? "+" : "") + o.cci.toFixed(0));
   if (st === "pat" && F.patRvi !== "off") { const v = F.patRvi === "zero" ? o.rvi : o.rvi - o.sig; (sg * v > 0 ? good : bad).push("4H RVI " + (F.patRvi === "zero" ? (o.rvi >= 0 ? "0 위" : "0 아래") : (o.rvi > o.sig ? "시그널 위" : "시그널 아래"))); }
   if (st === "pat" && F.patAdx && o.adx1 != null) (o.adx1 > 20 ? good : bad).push("1H ADX " + o.adx1.toFixed(0));
+  if ((st === "patx" || st === "fab") && C.xo && C.xo[st]) { const X = C.xo[st];          // 선택 전략: 카드에서 고른 필터
+    if (X.rvi === "sig" || X.rvi === "zero") { const v = X.rvi === "zero" ? o.rvi : o.rvi - o.sig; (sg * v > 0 ? good : bad).push("4H RVI " + (X.rvi === "zero" ? (o.rvi >= 0 ? "0 위" : "0 아래") : (o.rvi > o.sig ? "시그널 위" : "시그널 아래"))); }
+    if (X.adx && o.adx1 != null) (o.adx1 > 20 ? good : bad).push("1H ADX " + o.adx1.toFixed(0) + (o.adx1 > 20 ? " 추세" : " 횡보")); }
   return { ok:!bad.length, txt:bad.length ? "약함 — " + bad.join(" · ") : good.length ? "강함 — " + good.join(" · ") : "" }; }
 const sigHead = (lg, ss) => (lg ? "🟢 롱 신호" : "🔴 숏 신호") + (ss && ss.txt ? " (" + ss.txt + ")" : "");
 async function rviAlert() {              // 4시간 RVI 골든·데드크로스 · 0선 돌파 → 텔레그램
@@ -1021,7 +1024,7 @@ async function statusText() {
   const L = ["📊 단타 자동 주문 상태 (" + kst(Date.now()) + ")",
     "모드: " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode] || C.mode) + " · " + (C.demo ? "모의투자" : "실거래") + " 키",
     "전략: " + ["bnf", "pat"].map(st => NM[st] + " " + (C.on[st] ? lev(st) + "배 · " + clampD(C.dly[st]) + "봉 뒤" : "꺼짐")).join(" / ") +
-      ["patx", "fab"].filter(st => C.on[st]).map(st => " / " + NM[st] + " " + TFKO[C.xo[st].tf] + " " + lev(st) + "배 · " + clampD(C.xo[st].dly) + "봉 뒤" + (C.xo[st].tp === "none" ? " · 익절 직접" : "")).join("")];
+      ["patx", "fab"].filter(st => C.on[st]).map(st => " / " + NM[st] + " " + TFKO[C.xo[st].tf] + " " + lev(st) + "배 · " + clampD(C.xo[st].dly) + "봉 뒤" + (C.xo[st].tp === "none" ? " · 익절 직접" : "") + (C.xo[st].rvi !== "off" ? " · RVI 필터" : "") + (C.xo[st].adx ? " · ADX 필터" : "")).join("")];
   if (C.key) { try { await syncTime(); L.push("Trading 가용: " + (await avail()).toFixed(2) + " USDT"); } catch (e) { L.push("잔고 확인 실패 — " + e.message); } }
   if (S.pos) { const A = S.pos; L.push("자동 포지션: " + (SHORT[A.st] || A.st) + " " + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 " + A.lev + "배 · 손절 " + px1(A.sl) + " · 익절 " + (A.noTp ? "직접 정리" : A.tp ? px1(A.tp) : "거는 중") + " · " + kst(A.at) + " 진입"); }
   else L.push("자동 포지션: 없음");
@@ -1030,7 +1033,7 @@ async function statusText() {
   if (C.on.bnf) { L.push("4시간 BNF 신호(10일):"); W.sig.slice(0, 3).forEach(s => L.push(sigLine(s))); if (!W.sig.length) L.push("  없음"); }
   if (C.on.pat) { const ps = W.psig.filter(s => !s.skip).slice(0, 3); L.push("패트릭(BNF 반대, 2일):"); ps.forEach(s => L.push(sigLine(s))); if (!ps.length) L.push("  없음"); }
   for (const st of ["patx", "fab"]) if (C.on[st]) { const xs = W.xsig[st].slice(0, 3); L.push(NM[st] + " " + TFKO[C.xo[st].tf] + "(2일):"); xs.forEach(s => L.push(sigLine(s))); if (!xs.length) L.push("  없음"); }
-  { const o = W.osc, d = oscDir(o); L.push("4시간 방향: " + (d >= 1 ? "🟢 롱 우위" : d > 0 ? "🟢 롱 쪽(약함)" : d <= -1 ? "🔴 숏 우위" : d < 0 ? "🔴 숏 쪽(약함)" : "-") + " · " + oscTxt(o)); }
+  { const o = W.osc, d = oscDir(o); L.push("4시간 방향: " + (d >= 1 ? "🟢 롱 우위" : d > 0 ? "🟢 롱 쪽(약함)" : d <= -1 ? "🔴 숏 우위" : d < 0 ? "🔴 숏 쪽(약함)" : "-") + " · " + oscTxt(o) + (o && o.adx1 != null ? " · " + (o.adx1 > 20 ? "추세장" : "횡보장") : "")); }
   gStatusLines().forEach(x => L.push(x));
   if (S.log.length) { L.push("최근 기록:"); S.log.slice(0, 3).forEach(l => L.push("  " + kst(l.at) + " " + l.t)); }
   return L.join("\n"); }
@@ -1224,7 +1227,7 @@ function apiStatus() {
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
     pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
     gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc),
-    str:Object.fromEntries([].concat(W.sig.slice(0, 4), W.psig.filter(s => !s.skip).slice(0, 4)).map(s => [s.st + (s.tSig + (s.st === "pat" ? M15 : H4)), sigStrength(s.st, s.lg, W.osc)])) }; }
+    str:Object.fromEntries([].concat(W.sig.slice(0, 4), W.psig.filter(s => !s.skip).slice(0, 4), W.xsig.patx.slice(0, 5), W.xsig.fab.slice(0, 5)).map(s => [s.st + (s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))), sigStrength(s.st, s.lg, W.osc)])) }; }
 let ordNoteAt = 0;
 async function apiOrderNote(dev, path, body) {
   if (!/trade\/(order|close-position|order-algo)$/.test(path) || Date.now() - ordNoteAt < 1500) return; ordNoteAt = Date.now();
@@ -1271,7 +1274,9 @@ function startApi() {
           if (v !== clampD(C.dly[st])) { C.dly[st] = v; W.re = true; xs(st); ch.push(NM[st] + " 신호 뒤 " + v + "봉 기다림"); } }
         if (d.xo && typeof d.xo === "object") for (const st of ["patx", "fab"]) { const x = d.xo[st], o = C.xo[st]; if (!x || typeof x !== "object") continue; const bf = JSON.stringify(o);
           if (XTF[x.tf]) o.tf = x.tf; if (x.dly != null && +x.dly >= 0 && +x.dly <= 50) o.dly = clampD(x.dly); if (["sig", "none"].includes(x.tp)) o.tp = x.tp;
-          if (JSON.stringify(o) !== bf) { xs(st); ch.push(NM[st] + " " + TFKO[o.tf] + " · 신호 뒤 " + o.dly + "봉 · 익절 " + (o.tp === "none" ? "안 걸기(직접 정리)" : "신호 목표가")); } }
+          if (["off", "sig", "zero"].includes(x.rvi)) o.rvi = x.rvi; if (typeof x.adx === "boolean") o.adx = x.adx;
+          if (JSON.stringify(o) !== bf) { xs(st); ch.push(NM[st] + " " + TFKO[o.tf] + " · 신호 뒤 " + o.dly + "봉 · 익절 " + (o.tp === "none" ? "안 걸기(직접 정리)" : "신호 목표가") +
+            " · 4H RVI " + ({ off:"필터 끔", sig:"시그널선 같은 방향만", zero:"0선 같은 방향만" }[o.rvi]) + (o.adx ? " · 1H ADX 20↑만" : "")); } }
         if (d.on && typeof d.on.gap === "boolean" && d.on.gap !== !!C.on.gap) { C.on.gap = d.on.gap; ch.push("이격 전략 " + (d.on.gap ? "켬" : "끔")); }
         if (d.flt && typeof d.flt === "object") { const F = C.flt, bf = JSON.stringify(F);
           for (const k of ["bnfCci", "patAdx", "rviAlert"]) if (typeof d.flt[k] === "boolean") F[k] = d.flt[k];

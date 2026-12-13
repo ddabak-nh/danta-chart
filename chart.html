@@ -214,7 +214,7 @@
   @media (max-width:900px) {
     header { gap:6px 8px; padding:5px 8px; padding-top:max(5px, env(safe-area-inset-top)); }
     header h1, #st:empty, #cnt { display:none; }
-    #px { font-size:15px; } header select, header button { padding:4px 6px; font-size:14px; } header .lbl { display:none; } #connTxt { font-weight:400; }
+    #px { font-size:15px; } header select, header button { padding:4px 6px; font-size:14px; } header .lbl { display:none; } #adxPill { display:none !important; } header #dirPill .adxm { display:inline; } #connTxt { font-weight:400; }
     #conn { font-size:12px; } #st { order:10; width:100%; font-size:12px; }
     .mob { display:inline-block; }
     main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
@@ -261,6 +261,8 @@
   .aulev .lv i { position:absolute; top:-9px; right:-5px; font-style:normal; font-size:9.5px; background:#089981; color:#fff; border-radius:6px; padding:0 4px; line-height:14px; }
   .aumemo { font-size:12px; border-radius:6px; padding:6px 8px; background:#f4f5f7; line-height:1.5; } .aumemo.rec { background:#e6f6f1; } .aumemo.warn { background:#fff6e6; } .aumemo.risk { background:#fdecee; }
   .marow { display:flex; align-items:center; gap:5px; } .marow input[type=number] { flex:0 0 58px; width:58px !important; } .marow input[type=color] { flex:0 0 30px; width:30px !important; min-width:30px; height:24px; padding:0; border:1px solid #d1d4dc; border-radius:4px; background:none; } .marow select { font-size:12.5px; padding:1px 2px; } .marow button { padding:0 6px; color:#9598a1; }
+  #dirPill .adxm { display:none; font-weight:600; font-size:11px; }
+  #adxPill { font-size:12px; padding:2px 8px; border-radius:10px; cursor:pointer; font-weight:700; white-space:nowrap; } #adxPill.sd { background:#eceff3; color:#5b6170; } #adxPill.tr { background:#e3ecff; color:#1d4ed8; }
   #dirPill { font-size:12px; padding:2px 8px; border-radius:10px; cursor:pointer; font-weight:700; white-space:nowrap; } #dirPill.up { background:#089981; color:#fff; } #dirPill.dn { background:#F23645; color:#fff; } #dirPill.weak.up { background:#d7f0ea; color:#067a66; } #dirPill.weak.dn { background:#fde2e4; color:#c4202f; }
   .pend { border:2px solid #f5a623; background:#fff8ec; border-radius:8px; padding:7px 8px; margin:4px 0 8px; font-size:12.5px; } .pendi { border-top:1px dashed #f5c97a; padding-top:5px; margin-top:5px; } .pendt { line-height:1.5; margin-bottom:4px; }
   .srvbtn { display:block; width:100%; margin:6px 0 2px; padding:8px; border:1px solid #2962FF; color:#2962FF; background:#f4f8ff; border-radius:8px; font-weight:600; }
@@ -281,7 +283,7 @@
   <span id="px">–</span>
   <span id="st"></span>
   <button id="snd">🔕<span class="lbl"> 소리 켜기</span></button>
-  <button id="ordBtn">💱<span class="lbl"> 주문</span></button><span id="autoPill" style="display:none" onclick="openOrd()" title="자동 주문 상태 — 누르면 주문 창"></span><span id="dirPill" style="display:none"></span>
+  <button id="ordBtn">💱<span class="lbl"> 주문</span></button><span id="autoPill" style="display:none" onclick="openOrd()" title="자동 주문 상태 — 누르면 주문 창"></span><span id="dirPill" style="display:none"></span><span id="adxPill" style="display:none"></span>
   <button id="qkBtn">⚡<span class="lbl"> 빠른 주문</span></button>
   <button id="indBtn">📊<span class="lbl"> 지표</span></button>
   <button id="listBtn">📋</button>
@@ -327,7 +329,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-13 14:38", BUILD_NOTE = "\uc2e0\ud638 \uc9c0\uc5f0 BNF\u00b7\ud30c\ube44\uc624\u00b7\ud328\ud2b8\ub9ad \ub530\ub85c(\uce78\ub9c8\ub2e4 \u21ba) \u00b7 \uc11c\ubc84: \ud328\ud2b8\ub9ad(BNF \uc870\uac74 \uc5c6\uc774)\u00b7\ud30c\ube44\uc624 \uc120\ud0dd \uc790\ub3d9 \uc9c4\uc785 \u00b7 BNF\u00b7\ud328\ud2b8\ub9ad \ub300\uae30 \ubd09 \uc218 \uc124\uc815 \u00b7 \uc774\uaca9 \uce78\ub9c8\ub2e4 \u21ba \u00b7 \ube60\ub978 \uc8fc\ubb38 \uc9c4\uc785 \ube44\uc728";
+const BUILD = "2026-12-13 16:21", BUILD_NOTE = "\ud328\ud2b8\ub9ad\u00b7\ud30c\ube44\uc624 \uc120\ud0dd \uc790\ub3d9 \uc9c4\uc785\uc5d0 4H RVI \ubc29\ud5a5\u00b71H ADX \ud544\ud130 \u00b7 \uc704\ucabd\uc5d0 \ud6a1\ubcf4/\ucd94\uc138 \ubc30\uc9c0(1H ADX)";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -4137,7 +4139,7 @@ setInterval(() => { if (typeof isSrv === "function" && isSrv() && !document.hidd
 async function srvCfg(d, ok) { try { OX.srvSt = await srvApi("/api/cfg", d); OX.srvAt = Date.now(); SRVA.err = ""; if (ok) oxMsg(ok); } catch (e) { oxMsg(e.message, 1); } autoRender(); }
 const SRV_DONE = { asked:'<b style="color:#f5a623">확인 기다리는 중</b>', passed:"패스", expired:"시간 지나 안 들어감", weak:'<span class="note">약한 신호 · 건너뜀</span>', sent:"<b>진입함</b>", skip:"건너뜀", missed:'<span class="bad">놓침</span>', old:"켜기 전 신호", alerted:"알림 보냄", fail:'<span class="bad">주문 실패</span>', sending:"주문 중…", manual:"직접 정리" };
 const oscDirTxt = v => v >= 1 ? '<b class="up">🟢 롱 우위</b>' : v > 0 ? '<span class="up">🟢 롱 쪽(약함)</span>' : v <= -1 ? '<b class="dn">🔴 숏 우위</b>' : v < 0 ? '<span class="dn">🔴 숏 쪽(약함)</span>' : "–";
-const oscVals = o => !o ? "계산 중" : "RVI " + (o.rvi >= 0 ? "+" : "") + o.rvi.toFixed(2) + (o.rvi > o.sig ? " > " : " < ") + "시그널 " + (o.sig >= 0 ? "+" : "") + o.sig.toFixed(2) + " · CCI " + (o.cci >= 0 ? "+" : "") + o.cci.toFixed(0) + (o.adx1 != null ? " · 1H ADX " + o.adx1.toFixed(0) : "");
+const oscVals = o => !o ? "계산 중" : "RVI " + (o.rvi >= 0 ? "+" : "") + o.rvi.toFixed(2) + (o.rvi > o.sig ? " > " : " < ") + "시그널 " + (o.sig >= 0 ? "+" : "") + o.sig.toFixed(2) + " · CCI " + (o.cci >= 0 ? "+" : "") + o.cci.toFixed(0) + (o.adx1 != null ? " · 1H ADX " + o.adx1.toFixed(0) + (o.adx1 > 20 ? " (추세)" : " (횡보)") : "");
 function srvStr(s, d) { const x = d.str && d.str[s.st + s.t]; if (!x || !x.txt || s.done === "weak") return "";
   return ' <small class="' + (x.ok ? "up" : "dn") + '">[' + (s.lg ? "롱" : "숏") + " " + esc(x.txt.split(" — ")[0]) + "]</small>"; }
 function srvSigTxt(s, d) {
@@ -4147,7 +4149,9 @@ function srvSigTxt(s, d) {
   return SRV_DONE[s.done] || (d.mode === "off" ? "지남" : Date.now() - s.due <= AUTO.win ? "진입 시점" : "지남"); }
 // ---------- 기본값 되돌리기(칸마다) · 선택 전략(패트릭 전체·파비오) ----------
 const SMODE = { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" };
-const FLTDEF0 = { bnfCci:true, patRvi:"sig", patAdx:false }, DLYDEF0 = { bnf:7, pat:7 }, XODEF0 = { patx:{ tf:"15m", dly:7, tp:"sig" }, fab:{ tf:"15m", dly:7, tp:"sig" } };
+const FLTDEF0 = { bnfCci:true, patRvi:"sig", patAdx:false }, DLYDEF0 = { bnf:7, pat:7 }, XODEF0 = { patx:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false }, fab:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false } };
+const XRVI = [["off", "끔 (방향 상관없이)"], ["sig", "시그널선 같은 방향만"], ["zero", "0선 같은 방향만"]];
+const adxTxt = a => a == null ? "계산 중" : a.toFixed(0) + (a > 20 ? " — 추세장" : " — 횡보장");
 const rsBtn = (key, show, lab) => show ? '<button class="rsb" data-rs="' + key + '" title="이 칸만 기본값(' + lab + ')으로">↺ ' + lab + "</button>" : "";
 const XST = { patx:{ nm:"패트릭 (BNF 조건 없이)", kind:"패트릭", desc:"차트에 <b>패트릭 매수·매도</b> 신호가 뜨면 BNF 방향과 상관없이" },
   fab:{ nm:"파비오", kind:"파비오", desc:"차트에 <b>파비오 매수·매도</b> 신호가 뜨면" } };
@@ -4163,9 +4167,13 @@ function srvXCard(st, d) {
     '<div class="xgrid"><label>봉 <select data-xo="' + st + ':tf">' + XTFS.map(([v, t]) => '<option value="' + v + '"' + (o.tf === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" + rsBtn("xo:" + st + ":tf", o.tf !== D.tf, tfn(D.tf)) + "</label>" +
     '<label>신호 뒤 <input type="number" min="0" max="50" step="1" data-xo="' + st + ':dly" value="' + o.dly + '" style="width:50px"> 봉 기다림' + rsBtn("xo:" + st + ":dly", +o.dly !== +D.dly, D.dly + "봉") + "</label>" +
     '<label>익절 <select data-xo="' + st + ':tp"><option value="sig"' + (o.tp === "sig" ? " selected" : "") + '>신호 목표가</option><option value="none"' + (o.tp === "none" ? " selected" : "") + ">안 걸기 (직접 정리)</option></select>" + rsBtn("xo:" + st + ":tp", o.tp !== D.tp, "신호 목표가") + "</label>" +
-    '<label>배율 <input type="number" min="1" max="20" step="1" data-xl="' + st + '" value="' + lv + '" style="width:46px"> 배' + rsBtn("xl:" + st, +lv !== 3, "3배") + "</label></div>";
+    '<label>배율 <input type="number" min="1" max="20" step="1" data-xl="' + st + '" value="' + lv + '" style="width:46px"> 배' + rsBtn("xl:" + st, +lv !== 3, "3배") + "</label></div>" +
+    '<div class="xgrid"><label>4시간 RVI <select data-xo="' + st + ':rvi">' + XRVI.map(([v, t]) => '<option value="' + v + '"' + ((o.rvi || "off") === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" +
+      rsBtn("xo:" + st + ":rvi", (o.rvi || "off") !== (D.rvi || "off"), "끔") + "</label>" +
+      '<label class="cb"><input type="checkbox" data-xo="' + st + ':adx"' + (o.adx ? " checked" : "") + "> 1시간 ADX 20 넘을 때만 (횡보장 거름)</label>" + rsBtn("xo:" + st + ":adx", !!o.adx !== !!D.adx, "끔") + "</div>" +
+    '<div class="note" style="margin:0">지금 BTC: 4시간 ' + oscDirTxt(d.odir) + " · 1시간 ADX " + adxTxt(d.osc && d.osc.adx1) + " · 필터에 안 맞는 신호는 '약한 신호'로 건너뛰어요 (패트릭 BNF 반대 백테스트: 4H RVI 시그널선 같은 방향만 → 승률 49% → 71%)</div>";
   if (on) h += '<div class="ausig"><b>최근 신호 (' + tfn(o.tf) + "봉 · 2일)</b>" + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + (s.tag ? " " + esc(s.tag) : "") + " " + hm(s.t) + " · 손절 " + auPx(s.sl) +
-      (s.tp && o.tp !== "none" ? " · 익절 " + auPx(s.tp) : "") + " — " + srvSigTxt(s, d) + "</div>").join("") : '<div class="note">최근 2일 동안 신호가 없어요</div>') + "</div>";
+      (s.tp && o.tp !== "none" ? " · 익절 " + auPx(s.tp) : "") + " — " + srvSigTxt(s, d) + srvStr(s, d) + "</div>").join("") : '<div class="note">최근 2일 동안 신호가 없어요</div>') + "</div>";
   return h + '<div class="aumemo warn">추천 전략이 아니에요 — 예전 백테스트(2022~2026, 수수료 포함)에서 패트릭 신호 전체·파비오 단독은 손실이었어요 (파비오 15분 PF 0.89). 직접 보고 고를 때 쓰는 자동 진입이에요.</div></div>'; }
 function srvCard(st, d) { const S = AU_ST[st], on = !!(d.on && d.on[st]), lev = (d.lev && d.lev[st]) || 3, sig = (st === "pat" ? d.psig : d.sig) || [];
   let h = '<div class="aucard' + (on ? " on" : "") + '"><label class="cb auon"><input type="checkbox" data-son="' + st + '"' + (on ? " checked" : "") + "> <b>" + S.nm + "</b></label>" +
@@ -4313,7 +4321,7 @@ function srvRender() {
     OX.srvAt = 0; srvPoll(true); if (b.dataset.cf === "go") oxAfter(); });
   el.querySelectorAll("[data-flt]").forEach(x => x.onchange = () => { const k = x.dataset.flt, v = x.type === "checkbox" ? x.checked : x.value; srvCfg({ flt:{ [k]:v } }, "신호 강도 필터를 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-dly]").forEach(x => x.onchange = () => { const st = x.dataset.dly, v = Math.max(0, Math.min(50, Math.round(+x.value || 0))); srvCfg({ dly:{ [st]:v } }, stNm(st) + ": 신호 뒤 " + v + "봉 기다렸다 진입 (서버)"); });
-  el.querySelectorAll("[data-xo]").forEach(x => x.onchange = () => { const [st, k] = x.dataset.xo.split(":"), v = k === "dly" ? Math.max(0, Math.min(50, Math.round(+x.value || 0))) : x.value; srvCfg({ xo:{ [st]:{ [k]:v } } }, XST[st].nm + " 설정을 바꿨어요 (서버)"); });
+  el.querySelectorAll("[data-xo]").forEach(x => x.onchange = () => { const [st, k] = x.dataset.xo.split(":"), v = k === "dly" ? Math.max(0, Math.min(50, Math.round(+x.value || 0))) : x.type === "checkbox" ? x.checked : x.value; srvCfg({ xo:{ [st]:{ [k]:v } } }, XST[st].nm + " 설정을 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-xl]").forEach(x => x.onchange = () => { const st = x.dataset.xl, v = Math.max(1, Math.min(20, Math.round(+x.value || 3))); srvCfg({ lev:{ [st]:v } }, XST[st].nm + " " + v + "배로 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-rs]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const a = b.dataset.rs.split(":"); let body = null;
     if (a[0] === "dly") body = { dly:{ [a[1]]:(d.dlyDef || DLYDEF0)[a[1]] } };
@@ -4326,6 +4334,7 @@ function srvRender() {
     c.checked = false; const o = d.xo[st], lv = (d.lev && d.lev[st]) || 3, tfn = (XTFS.find(x => x[0] === o.tf) || [0, o.tf])[1];
     oxConfirm(X.nm + " 자동 진입 켜기", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " 서버 모드: <b>" + (SMODE[d.mode] || d.mode) + "</b></div>" +
       '<table class="mt"><tr><td>조건</td><td>' + tfn + "봉 " + X.kind + " 신호 (차트 설정 그대로) → " + o.dly + "봉 뒤 시장가</td></tr><tr><td>손절·익절</td><td>신호 손절가 · " + (o.tp === "none" ? "익절 안 걸기 (직접 정리)" : "신호 목표가") + "</td></tr>" +
+      "<tr><td>필터</td><td>4시간 RVI " + ((XRVI.find(x => x[0] === (o.rvi || "off")) || XRVI[0])[1]) + (o.adx ? " · 1시간 ADX 20 넘을 때만" : "") + "</td></tr>" +
       "<tr><td>배율·증거금</td><td>" + lv + "배 격리 · Trading 잔고 전부 · BTC 포지션은 한 번에 하나</td></tr></table>" +
       '<div class="note">추천 전략이 아니에요 (예전 백테스트에서 손실). ' + (d.mode === "live" ? "서버가 자동 주문 모드라 <b>켠 뒤 새 신호가 나면 바로 주문이 나가요</b>." : d.mode === "confirm" ? "서버가 확인 후 진입 모드라 신호마다 [진입][패스] 버튼이 와요." : d.mode === "alert" ? "지금은 알림만 모드라 텔레그램 알림만 와요." : "지금 서버 모드가 꺼짐이라 신호를 보지 않아요.") +
       " 켜기 전에 이미 난 신호로는 안 들어가요.</div>", "켜기", () => srvCfg({ on:{ [st]:true } }, X.nm + " 자동 진입을 켰어요")); }); }
@@ -4467,15 +4476,22 @@ async function dirPoll(force) {
     DIRP.o = { rvi:R.r[k], sig:R.s[k], cci:cc[k], adx1:ax ? ax[ax.length - 1] : null, t:B4[k].t }; DIRP.sym = sym; DIRP.at = Date.now(); dirRender();
   } catch (e) {} finally { DIRP.busy = false; } }
 function dirVal(o) { return !o ? 0 : (o.rvi > 0 && o.rvi > o.sig) ? 1 : (o.rvi < 0 && o.rvi < o.sig) ? -1 : o.rvi > o.sig ? 0.5 : -0.5; }
-function dirRender() { const el = $("dirPill"); if (!el) return; const o = DIRP.o; if (!o || DIRP.sym !== P.sym) { el.style.display = "none"; return; }
+function adxRender() { const el = $("adxPill"); if (!el) return; const o = DIRP.o; if (!o || DIRP.sym !== P.sym || o.adx1 == null) { el.style.display = "none"; return; }
+  const tr = o.adx1 > 20; el.style.display = ""; el.className = tr ? "tr" : "sd"; el.innerHTML = (tr ? "↗ 추세" : "〰 횡보") + '<span class="lbl"> ADX ' + o.adx1.toFixed(0) + "</span>";
+  el.title = P.sym + " 1시간 ADX " + o.adx1.toFixed(1) + " — " + (tr ? "추세장 (20 넘음)" : "횡보장 (20 아래)") + " · 누르면 설명"; }
+const adxPillClick = () => { const o = DIRP.o; if (!o || o.adx1 == null) return; const tr = o.adx1 > 20;
+  toast("<b>" + P.sym + " 1시간 ADX " + o.adx1.toFixed(0) + " — " + (tr ? "↗ 추세장" : "〰 횡보장") + "</b><br>ADX는 방향이 아니라 <b>추세의 세기</b>예요. 20 넘으면 한쪽으로 가는 중, 20 아래면 옆으로 왔다 갔다 하는 중이에요. 방향은 옆의 4H 배지(RVI·CCI)로 보세요." +
+    (tr ? "<br>추세장: 방향(4H 배지)과 같은 신호가 잘 먹히는 편" : "<br>횡보장: 패트릭 같은 돌파·반전 신호가 자주 실패해요 (패트릭 BNF 반대 백테스트: ADX 20 넘을 때만 → 승률 71% → 80%, 거래 수는 줄어요)"), tr ? "up" : "", null, 9000); };
+function dirRender() { adxRender(); const el = $("dirPill"); if (!el) return; const o = DIRP.o; if (!o || DIRP.sym !== P.sym) { el.style.display = "none"; return; }
   const v = dirVal(o); el.style.display = ""; el.className = v >= 1 ? "up" : v > 0 ? "up weak" : v <= -1 ? "dn" : "dn weak";
-  el.innerHTML = (v > 0 ? "▲" : "▼") + '<span class="lbl"> 4H ' + (v >= 1 ? "롱 우위" : v > 0 ? "롱 쪽" : v <= -1 ? "숏 우위" : "숏 쪽") + "</span>";
+  el.innerHTML = (v > 0 ? "▲" : "▼") + '<span class="lbl"> 4H ' + (v >= 1 ? "롱 우위" : v > 0 ? "롱 쪽" : v <= -1 ? "숏 우위" : "숏 쪽") + "</span>" +
+    (o.adx1 != null ? '<small class="adxm">' + (o.adx1 > 20 ? " 추세" : " 횡보") + "</small>" : "");             // 휴대폰: 횡보/추세 배지를 따로 두면 줄이 넘쳐서 여기에
   el.title = P.sym + " 4시간 " + (v >= 1 ? "롱 우위 (강함)" : v > 0 ? "롱 쪽 (약함)" : v <= -1 ? "숏 우위 (강함)" : "숏 쪽 (약함)") + " — " + oscVals(o) + " · 누르면 설명"; }
 const dirPillClick = () => { const o = DIRP.o; if (!o) return; const v = dirVal(o);
   toast("<b>" + P.sym + " 4시간 방향: " + (v >= 1 ? "🟢 롱 우위" : v > 0 ? "🟢 롱 쪽 (약함)" : v <= -1 ? "🔴 숏 우위" : "🔴 숏 쪽 (약함)") + "</b><br>" + esc(oscVals(o)) +
     "<br>" + (v > 0 ? "롱 신호는 강하게, 숏 신호는 약하게" : "숏 신호는 강하게, 롱 신호는 약하게") + " 받아들이세요 (패트릭·이격 전략 백테스트에서 이 방향과 같은 신호의 승률이 크게 높았어요)" +
     (o.adx1 != null ? "<br>1시간 ADX " + o.adx1.toFixed(0) + (o.adx1 > 20 ? " — 추세 있음" : " — 횡보 (패트릭 신호 약함)") : ""), v > 0 ? "up" : "dn", null, 9000); };
-setTimeout(() => { const el = $("dirPill"); if (el) el.onclick = dirPillClick; dirPoll(true); }, 2500);
+setTimeout(() => { const el = $("dirPill"); if (el) el.onclick = dirPillClick; const ax = $("adxPill"); if (ax) ax.onclick = adxPillClick; dirPoll(true); }, 2500);
 setInterval(() => { if (!document.hidden) dirPoll(false); }, 60e3);
 
 window.__DR = DR; window.__TOOLS = TOOLS; window.__OX = OX; window.__OXS = OXS;
