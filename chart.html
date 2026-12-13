@@ -44,6 +44,26 @@
   #favbar span { padding:3px 7px 3px 4px; border-radius:6px; cursor:pointer; font-size:12px; display:inline-flex; align-items:center; gap:3px; } #favbar span em { font-style:normal; } #favbar svg { flex:none; } #favbar span:hover { background:#f0f3fa; } #favbar span.on { background:#e3effd; color:#2962FF; }
   #wrap { position:relative; min-height:0; border-right:1px solid #e0e3eb; }
   #chart { position:absolute; inset:0; }
+  /* ⊞ 화면 분할 */
+  #mc { position:relative; min-height:0; min-width:0; display:grid; gap:4px; background:#c9ccd6; }
+  #mc.mc2h { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  #mc.mc2v { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
+  #mc.mc3 { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
+  #mc.mc4 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
+  #mc > #wrap, #mc > iframe { min-width:0; min-height:0; width:100%; height:100%; border:0; background:#fff; display:block; }
+  body.mcon #wrap { border-right:0; } body.mcon #wrap::after { content:""; position:absolute; inset:0; border:2px solid #2962ff; pointer-events:none; z-index:10; }
+  #mcTag { display:none; } body.mcon #mcTag { display:block; position:absolute; top:0; left:50%; transform:translateX(-50%); z-index:11; background:#2962ff; color:#fff; font:600 11px/1 sans-serif; padding:3px 8px 4px; border-radius:0 0 6px 6px; pointer-events:none; white-space:nowrap; }
+  body.fs #mc { grid-row:1; }
+  @media (min-width:901px) { body.mcon.sheet:not(.fs) #mc { margin-right:380px; } body.mcon.sheet:not(.fs) #wrap { margin-right:0; } }
+  @media (max-width:900px) { #mc { grid-row:1; } }
+  /* 분할 화면의 작은 칸 (iframe 안) */
+  body.emb header > :not(#sym):not(#tf):not(#px):not(#st):not(#embHint):not(#dirPill) { display:none !important; }
+  body.emb header { padding:2px 6px !important; gap:3px 6px !important; flex-wrap:nowrap; overflow:hidden; }
+  body.emb header select { font-size:12px; padding:1px 3px; } body.emb #px { font-size:12.5px; } body.emb #st { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  body.emb #embHint { font-size:11px; color:#2962ff; margin-left:auto; white-space:nowrap; cursor:pointer; }
+  body.emb main { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; }
+  body.emb #tb, body.emb aside, body.emb #qk, body.emb #ordPanel, body.emb #panel, body.emb #updBar, body.emb #alertBox, body.emb #fsBtn, body.emb #lnChips, body.emb #coPlus, body.emb #toasts, body.emb #rvBtn { display:none !important; }
+  body.emb #wrap { border-right:0; grid-row:1; }
   #lg { position:absolute; left:8px; top:6px; z-index:3; background:rgba(255,255,255,.86); padding:3px 7px; border-radius:6px; font-size:12px; pointer-events:none; font-variant-numeric:tabular-nums; }
   #lg .k { color:#6a6d78; }
   #sum { position:absolute; right:70px; z-index:3; font-size:12px; pointer-events:none; max-width:60%; }
@@ -80,6 +100,7 @@
   #indMenu.open { display:block; } #indMenu .fh { padding:8px 14px 2px; } #indMenu { max-height:calc(100dvh - 70px); overflow:auto; }
   .rsb { border:1px solid #f0b37e; background:#fff7ed; color:#c2410c; border-radius:5px; padding:0 6px; margin-left:4px; font-size:12px; line-height:19px; cursor:pointer; white-space:nowrap; vertical-align:middle; }
   .rsb:hover { background:#ffedd5; } .xgrid { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; margin:5px 0; } .xgrid label { white-space:nowrap; } .xgrid select { font-size:12.5px; } .xopt { color:#c2410c; font-weight:normal; font-size:11px; border:1px solid #f0b37e; border-radius:4px; padding:0 4px; margin-left:2px; } #indMenu .dlyr { display:flex; align-items:center; gap:4px; margin-top:4px; } #indMenu .dlyr span { width:48px; font-size:13px; }
+  #indMenu .mcrow { display:flex; gap:4px; cursor:default; } #indMenu .mcrow:hover { background:none; } #indMenu .mcrow button { flex:1; padding:5px 0; font-size:12.5px; } #indMenu .mcrow button.on { background:#2962ff; color:#fff; border-color:#2962ff; }
   #indMenu .irow.ndev { display:block; cursor:default; } #indMenu .ndev input { width:68px; margin:0 3px; } #indMenu .irow.ndev:hover { background:none; }
   #indMenu .irow { display:flex; gap:9px; align-items:flex-start; padding:6px 14px; cursor:pointer; } #indMenu .irow:hover { background:#f0f3fa; } #indMenu .irow input { margin-top:3px; }
   #indMenu .irow small { display:block; color:#6a6d78; font-size:11.5px; } #indMenu .irow2 { padding:4px 14px; } #indMenu .irow2 button { width:100%; text-align:left; padding:6px 10px; display:flex; gap:7px; align-items:center; }
@@ -331,7 +352,8 @@
 
 </script>
 <script>
-const BUILD = "2026-12-13 21:25", BUILD_NOTE = "\uc8fc\ubb38 \ucc3d: \ud3ec\uc9c0\uc158\u00b7\ub300\uae30 \uc8fc\ubb38\uc744 \ud83e\udd16 \uc790\ub3d9 \uc8fc\ubb38 \uce78 \uc704\ub85c (\ucd5c\uadfc \uccb4\uacb0\uc740 \uc544\ub798) \u00b7 \ucee4\uc11c \uac00\uaca9\ud45c\uac00 \uce69 \uc704\ub85c \u00b7 \uac00\uaca9 \uc774\ub984\ud45c \uc791\uac8c";
+const BUILD = "2026-12-13 23:59", BUILD_NOTE = "\u229e \ud654\uba74 \ubd84\ud560 (\ucc28\ud2b8 2~4\uac1c, \ud83d\udcca \uba54\ub274) \u2014 \ub204\ub978 \uce78\uc774 \uc8fc\ubb38 \ucc28\ud2b8 \u00b7 \ucf54\uc778 \ubc14\uafc0 \ub54c \ucc28\ud2b8\uac00 \uc548 \ubd88\ub7ec\uc640\uc9c0\ub358 \ubb38\uc81c (\ub9e4\ub2ec\ub9b0 \uc694\uccad\u00b7\ubc00\ub9b0 \uc694\uccad) \uace0\uce68";
+const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf') } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -845,13 +867,14 @@ const DEF = {
 };
 let P = Object.assign({}, DEF);
 try { Object.assign(P, JSON.parse(localStorage.getItem("okxchart_P") || "{}")); } catch (e) {}
+if (EMB) { if (EMB.sym && INST[EMB.sym]) P.sym = EMB.sym; if (EMB.tf && TFS[EMB.tf]) P.tf = EMB.tf; P.alOn = false; P.sound = false; }     // 분할 화면 작은 차트: 코인·봉은 주소에서, 알림은 끔
 if (!Array.isArray(P.mas) || P.mas === DEF.mas) P.mas = JSON.parse(JSON.stringify(DEF.mas));       // 이동평균선 목록 (기본값을 직접 건드리지 않게 복사)
 if (!P.maVw) { P.maVw = 1; if (!P.mas.some(m => m.t === "VWMA")) P.mas.push({ on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }); }       // 거래량 가중선 한 번 추가
 if (P.dev_15m == null) P.dev_15m = P.nDev;                          // 15분 이격 기준은 예전에 쓰던 값 그대로
 // 봉마다 따로 정한 EMA25 이격 기준 (%). 15초·1분·5분·15분 말고는 nDev
 const devKey = tf => ["15s", "1m", "5m", "15m"].includes(tf) ? "dev_" + tf : "nDev";
 const devFor = tf => { const v = +P[devKey(tf)]; return v > 0 ? v : P.nDev; };
-const save = () => { try { localStorage.setItem("okxchart_P", JSON.stringify(P)); } catch (e) {} };
+const save = () => { if (EMB) return; try { localStorage.setItem("okxchart_P", JSON.stringify(P)); } catch (e) {} };      // 분할 화면 작은 차트는 내 설정을 건드리지 않음
 const tzOff = -new Date().getTimezoneOffset() * 60;            // 차트 시간을 내 컴퓨터 시간으로 보이게
 const toT = ms => Math.floor(ms / 1000) + tzOff;
 const z2 = n => String(n).padStart(2, "0");
@@ -862,32 +885,40 @@ const fmtQ = q => { const a = Math.abs(q); return a >= 1e6 ? (q / 1e6).toFixed(2
 
 // ---------- OKX 요청 (초당 8회 이하) ----------
 let qBusy = 0; const qWait = [];
-function okx(path, low) {             // low: 뒤로 미뤄도 되는 요청(지난 체결 채우기). 차트 요청이 먼저
-  return new Promise((res, rej) => { (low ? qLow : qWait).push({ path, res, rej, tries:0, low }); pump(); });
+function okx(path, low, gen) {             // low: 뒤로 미뤄도 되는 요청(지난 체결 채우기). 차트 요청이 먼저
+  return new Promise((res, rej) => { (low ? qLow : qWait).push({ path, res, rej, tries:0, low, gen }); pump(); });
 }
 const qLow = [];
 let lastSend = 0;
+//  코인·봉을 바꾸면 그 전 화면용으로 줄 서 있던 요청은 버림 (예전엔 남은 요청 수백 개를 다 보낸 뒤에야 새 차트를 불러와서 '안 불러오는' 것처럼 보였음)
+//  응답이 안 오는 요청은 12초에 끊음 (VPN 등에서 매달린 요청이 쌓여 줄 전체가 멈추던 문제)
+const QMAX = EMB ? 3 : 6, QGAP = EMB ? 350 : 125;                    // 분할 화면의 작은 차트는 천천히 (OKX 요청 한도 나눠 쓰기)
+function qStale(j) { return j.gen != null && typeof G !== "undefined" && j.gen !== G.gen; }
+const QFLY = new Set();                                                  // 보내고 답을 기다리는 요청 (지난 화면용이면 끊음)
 function pump() {
-  if (qBusy >= 6 || (!qWait.length && (!qLow.length || qBusy >= 4))) return;   // 초당 8번 이하, 지난 체결 채우기는 동시에 4개까지
-  const now = Date.now(), wait = Math.max(0, lastSend + 125 - now);
+  for (const q of [qWait, qLow]) for (let i = q.length - 1; i >= 0; i--) if (qStale(q[i])) q.splice(i, 1)[0].rej(new Error("stale"));
+  for (const f of QFLY) if (qStale(f.j) && f.ac) { QFLY.delete(f); f.ac.abort(); }
+  if (qBusy >= QMAX || (!qWait.length && (!qLow.length || qBusy >= Math.min(4, QMAX)))) return;   // 초당 8번 이하, 지난 체결 채우기는 동시에 4개까지
+  const now = Date.now(), wait = Math.max(0, lastSend + QGAP - now);
   if (wait > 0) { clearTimeout(pump.t); pump.t = setTimeout(pump, wait); return; }
   const j = qWait.length ? qWait.shift() : qLow.shift(); qBusy++; lastSend = Date.now();
-  fetch("https://www.okx.com" + j.path).then(r => r.json()).then(d => {
-    qBusy--; pump();
+  const ac = typeof AbortController === "function" ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 12000), fl = { j, ac }; QFLY.add(fl);
+  fetch("https://www.okx.com" + j.path, ac ? { signal:ac.signal } : {}).then(r => r.json()).then(d => {
+    clearTimeout(to); QFLY.delete(fl); qBusy--; pump();
     if (d.code === "0") j.res(d.data);
     else if ((d.code === "50011" || d.code === "50013") && j.tries < 4) { j.tries++; setTimeout(() => { (j.low ? qLow : qWait).unshift(j); pump(); }, 800); }
     else j.rej(new Error(d.msg || d.code));
-  }).catch(e => { qBusy--; pump(); if (j.tries < 3) { j.tries++; setTimeout(() => { (j.low ? qLow : qWait).push(j); pump(); }, 1000); } else j.rej(e); });
+  }).catch(e => { clearTimeout(to); QFLY.delete(fl); qBusy--; pump(); if (j.tries < 3 && !qStale(j)) { j.tries++; setTimeout(() => { (j.low ? qLow : qWait).push(j); pump(); }, 1000); } else j.rej(e); });
   pump();
 }
 const rowBar = r => ({ t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[6], done:r[8] === "1" });
 // n개 이상(가능하면) 봉, before(ms) 이전 것. 오름차순
 async function candles(instId, bar, n, before, gen) {
   const out = []; let after = before;
-  if (!before) { const d = await okx("/api/v5/market/candles?instId=" + instId + "&bar=" + bar + "&limit=300"); d.forEach(r => out.push(rowBar(r))); after = d.length ? d[d.length - 1][0] : null; }
+  if (!before) { const d = await okx("/api/v5/market/candles?instId=" + instId + "&bar=" + bar + "&limit=300", false, gen); d.forEach(r => out.push(rowBar(r))); after = d.length ? d[d.length - 1][0] : null; }
   while (out.length < n && after) {
     if (gen != null && gen !== G.gen) return [];
-    const d = await okx("/api/v5/market/history-candles?instId=" + instId + "&bar=" + bar + "&limit=100&after=" + after);
+    const d = await okx("/api/v5/market/history-candles?instId=" + instId + "&bar=" + bar + "&limit=100&after=" + after, false, gen);
     if (!d.length) break; d.forEach(r => out.push(rowBar(r))); after = d[d.length - 1][0];
   }
   const m = new Map(); out.forEach(b => m.set(b.t, b));
@@ -897,9 +928,9 @@ async function candles(instId, bar, n, before, gen) {
 async function tfCandles(tf, n, before, gen) {
   const T = TFS[tf]; if (!T.agg) return candles(P.sym + "-USDT-SWAP", OKXBAR[tf], n, before, gen);
   const inst = P.sym + "-USDT-SWAP", end = before || (Math.floor(Date.now() / T.ms) + 1) * T.ms, start = end - (n + 1) * T.ms, raw = new Map();
-  if (!before) (await okx("/api/v5/market/candles?instId=" + inst + "&bar=1s&limit=300")).forEach(r => raw.set(+r[0], r));
+  if (!before) (await okx("/api/v5/market/candles?instId=" + inst + "&bar=1s&limit=300", false, gen)).forEach(r => raw.set(+r[0], r));
   const pages = []; for (let a = before ? end : Math.min(end, raw.size ? Math.min(...raw.keys()) : end); a > start; a -= 100e3) pages.push(a);
-  await Promise.all(pages.map(a => okx("/api/v5/market/history-candles?instId=" + inst + "&bar=1s&limit=100&after=" + a).then(d => d.forEach(r => raw.set(+r[0], r))).catch(() => {})));
+  await Promise.all(pages.map(a => okx("/api/v5/market/history-candles?instId=" + inst + "&bar=1s&limit=100&after=" + a, false, gen).then(d => d.forEach(r => raw.set(+r[0], r))).catch(() => {})));
   if (gen != null && gen !== G.gen) return [];
   const by = new Map();
   for (const r of [...raw.values()].sort((x, y) => +x[0] - +y[0])) { const t = +r[0]; if (t < start || (before && t >= before)) continue;
@@ -917,7 +948,8 @@ async function estDelta(bars, from, to, gen) {
   const pages = []; for (let a = t1; a > t0; a -= 100 * ltfMs) pages.push(a);     // 100개씩 끊어서 한꺼번에 요청 (초당 8회 제한 안에서)
   const acc = new Map(); let done = 0;
   status("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 0%");
-  await Promise.all(pages.map(a => okx("/api/v5/market/history-candles?instId=" + P.sym + "-USDT-SWAP&bar=" + OKXBAR[tf.ltf] + "&limit=100&after=" + a).then(d => {
+  const reqs = pages.map(a => okx("/api/v5/market/history-candles?instId=" + P.sym + "-USDT-SWAP&bar=" + OKXBAR[tf.ltf] + "&limit=100&after=" + a, false, gen));
+  await Promise.all(reqs.map(r => r.then(d => {
     if (gen !== G.gen) return;
     for (const r of d) { const t = +r[0]; if (t < t0) continue; const o = +r[1], c = +r[4], v = +r[6]; acc.set(t, c > o ? v : c < o ? -v : 0); }
     done++; status("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 " + Math.round(done / pages.length * 100) + "%");
@@ -952,22 +984,27 @@ async function loadHTF(gen) {
   }
 }
 
-async function loadAll() {
-  const gen = ++G.gen;
+async function loadAll(pre) {                 // pre: 분할 화면에서 다른 칸이 넘겨준 봉 { sym, tf, bars, dlOk } — 있으면 다시 안 받음
+  const gen = ++G.gen; pump(); G.dlOk = false;
   const symChg = ABS.sym() !== P.sym;
   G.bars = []; G.R = null; G.noMore = false; G.seen = new Set(); G.evList = []; renderList(); loadDrawings();
   status("차트 불러오는 중…");
   if (symChg) { ABS.setSym(P.sym); G.wasOpen = false; }               // 흡수 데이터는 코인을 바꿀 때만 새로 (분봉을 바꿔도 유지)
   if (symChg || !G.ws || G.ws.readyState > 1) connectWS();
   let b;
-  try { b = await tfCandles(P.tf, TFS[P.tf].agg ? Math.min(P.initBars, 240) : P.initBars, null, gen); }
-  catch (e) { status("OKX 데이터를 못 불러왔어요: " + e.message + " (인터넷·VPN 확인)"); return; }
+  const usePre = pre && pre.sym === P.sym && pre.tf === P.tf && Array.isArray(pre.bars) && pre.bars.length > 50;
+  try { b = usePre ? pre.bars.map(x => Object.assign({}, x)) : await tfCandles(P.tf, TFS[P.tf].agg ? Math.min(P.initBars, 240) : P.initBars, null, gen); }
+  catch (e) { if (gen !== G.gen) return; G.retry = (G.retry || 0) + 1;
+    status("OKX 데이터를 못 불러왔어요: " + e.message + (G.retry <= 3 ? " — 3초 뒤 다시 시도 (" + G.retry + "/3)" : " (인터넷·VPN 확인 후 코인을 다시 골라 주세요)"));
+    if (G.retry <= 3) setTimeout(() => { if (gen === G.gen) loadAll(); }, 3000); return; }
+  G.retry = 0;
   if (gen !== G.gen) return;
-  b.forEach(x => { x.dl = x.dlA != null ? x.dlA : x.c > x.o ? x.v : x.c < x.o ? -x.v : 0; x.est = 1; x.bv = 0; x.sv = 0; });
+  if (!usePre) b.forEach(x => { x.dl = x.dlA != null ? x.dlA : x.c > x.o ? x.v : x.c < x.o ? -x.v : 0; x.est = 1; x.bv = 0; x.sv = 0; });
   G.bars = b; G.loadT = Date.now();
   await loadHTF(gen); if (gen !== G.gen) return;
   recompute(true); fitInit();
-  await estDelta(G.bars, 0, G.bars.length, gen); if (gen !== G.gen) return;
+  if (!(usePre && pre.dlOk)) { await estDelta(G.bars, 0, G.bars.length, gen); if (gen !== G.gen) return; }
+  G.dlOk = true; status("");
   G.evList = G.evList.filter(e => e.kind === "흡수"); G.seen = new Set(G.evList.map(e => e.kind + "|" + e.t + "|" + e.text));
   recompute(true);
 }
@@ -990,7 +1027,7 @@ async function loadMore() {
     recompute(true);
     if (r) chart.timeScale().setVisibleLogicalRange({ from:r.from + add.length, to:r.to + add.length });
     status("");
-  } catch (e) { status("과거 봉을 못 불러왔어요"); }
+  } catch (e) { if (gen === G.gen) status("과거 봉을 못 불러왔어요"); }
   finally { G.loadingMore = false; }
 }
 
@@ -1631,8 +1668,12 @@ function buildForm() {
 function syncTop() { $("sym").value = P.sym; $("tf").value = P.tf; }
 $("sym").innerHTML = Object.keys(INST).map(k => "<option>" + k + "</option>").join("");
 $("tf").innerHTML = Object.keys(TFS).map(k => '<option value="' + k + '">' + TFNAME[k] + "</option>").join("");
-$("sym").onchange = e => { P.sym = e.target.value; save(); buildForm(); loadAll(); if (typeof oxRender === "function") { oxLines(); oxRender(); } if (typeof qkRender === "function") qkRender(); if (typeof dirPoll === "function") { dirRender(); dirPoll(true); } };
-$("tf").onchange = e => { P.tf = e.target.value; save(); buildForm(); loadAll(); };
+// 코인·봉 바꾸기 (분할 화면에서 다른 칸과 바꿀 때도 이걸로) — pre: 넘겨받은 봉
+function setSymTf(sym, tf, pre) { const sc = sym && sym !== P.sym; if (sym && INST[sym]) P.sym = sym; if (tf && TFS[tf]) P.tf = tf; save(); syncTop(); buildForm(); loadAll(pre);
+  if (sc) { if (typeof oxRender === "function") { oxLines(); oxRender(); } if (typeof qkRender === "function") qkRender(); if (typeof dirPoll === "function") { dirRender(); dirPoll(true); } }
+  if (typeof mcChanged === "function") mcChanged(); }
+$("sym").onchange = e => setSymTf(e.target.value, null);
+$("tf").onchange = e => setSymTf(null, e.target.value);
 $("setBtn").onclick = () => { const op = !$("panel").classList.contains("open"); $("ordPanel").classList.remove("open"); $("panel").classList.toggle("open", op); document.body.classList.toggle("sheet", op || false); };
 $("listBtn").onclick = () => { $("panel").classList.remove("open"); $("ordPanel").classList.remove("open"); document.body.classList.toggle("sheet"); };
 $("setX").onclick = () => { $("panel").classList.remove("open"); document.body.classList.remove("sheet"); };
@@ -2493,7 +2534,7 @@ window.addEventListener("keydown", e => { if (e.key === "Escape" && DS.d) { e.st
 const OX = { keys:null, demo:true, inst:{}, posMode:null, acctLv:null, bal:null, pos:[], ords:[], algos:[], lines:[], tOff:0, busy:false, tick:0, err:"" };
 const OXS = Object.assign({ side:"long", ordType:"market", mgn:"cross", lev:5, px:"", sl:"", tp:"", maxLev:10, showLines:true, slBasis:"px" },
   (() => { try { return JSON.parse(localStorage.getItem("okxchart_ord") || "{}"); } catch (e) { return {}; } })());
-const oxSave = () => { try { const { px, sl, tp, ...rest } = OXS; localStorage.setItem("okxchart_ord", JSON.stringify(rest)); } catch (e) {} };
+const oxSave = () => { if (EMB) return; try { const { px, sl, tp, ...rest } = OXS; localStorage.setItem("okxchart_ord", JSON.stringify(rest)); } catch (e) {} };
 const enc = new TextEncoder(), b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const canCrypto = () => !!(window.crypto && crypto.subtle);
 async function hmacB64(secret, msg) { const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name:"HMAC", hash:"SHA-256" }, false, ["sign"]);
@@ -2518,7 +2559,7 @@ const secOp = (mode, f) => secDb().then(db => new Promise(res => { try { const q
 const pinMemDur = () => (PINMEM[OXS.pinMem] || PINMEM["12h"])[1];
 async function pinRemember(k) { const d = pinMemDur(); if (!k || !d) return secForget(); await secOp("readwrite", st => st.put({ k, dur:d, until:d > 0 ? Date.now() + d : 0 }, "pin")); }
 const secForget = () => secOp("readwrite", st => st.delete("pin"));
-async function pinAuto() {
+async function pinAuto() { if (EMB) return;          // 분할 화면 작은 차트는 키 연결 안 함 (주문은 큰 차트에서)
   if (OX.keys || !canCrypto() || !hasStored()) return; const r = await secOp("readonly", st => st.get("pin")); if (!r || !r.k) return;
   if (r.until && Date.now() > r.until) { secForget(); return; }
   let got; try { const st = JSON.parse(localStorage.getItem("okxchart_keys")); const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(st.i) }, r.k, unb64(st.c));
@@ -3326,7 +3367,9 @@ function indRender() {
   const M = $("indMenu"); if (!M.classList.contains("open")) return;
   const row = (k, lab, sub, id) => '<label class="irow"><input type="checkbox" data-ik="' + k + '"' + (P[k] ? " checked" : "") + "><span>" + lab + (sub != null ? "<small" + (id ? ' id="' + id + '"' : "") + ">" + sub + "</small>" : "") + "</span></label>";
   const nd = devFor(P.tf);
-  M.innerHTML = '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
+  M.innerHTML = '<div class="fh">⊞ 화면 분할 <small style="font-weight:400;color:#6a6d78">(파란 테두리 = 주문 차트 · 다른 칸을 누르면 그 칸으로 주문)</small></div><div class="irow mcrow">' +
+      MCL.map(([k, n, l, t]) => '<button data-mcl="' + k + '" class="' + (mcKey() === k ? "on" : "") + '" title="차트 ' + t + '">' + ({ "1":"▢ 1", "2h":"◫ 2", "2v":"⬒ 2", "3":"◧ 3", "4":"⊞ 4" }[k]) + "</button>").join("") + "</div>" +
+    '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
     row("absOn", "흡수 태그 + 작은 알림", absStatus(), "iAbsSt") +
     '<div class="irow ndev">⏱ 신호 지연<small>신호가 뜨고 이만큼 지난 봉 마감에 진입 신호·알림 (0 = 바로) · 기본 ' + DLY0 + '봉 · ↺ = 그 칸만 기본값으로</small>' +
       Object.keys(DLYK).map(k => { const v = dlyOf(k); return '<div class="dlyr"><span>' + k + '</span><input data-dk="' + k + '" type="number" step="1" min="0" max="50" value="' + v + '"> 봉' +
@@ -3363,6 +3406,7 @@ function indRender() {
   const mall = $("iMaAll"); if (mall) mall.onclick = () => { const on = !maList().some(m => m.on); maList().forEach(m => m.on = on); maCh(); };
   $("iCo").onchange = () => coSet($("iCo").checked);
   const dlySet = (k, v) => { P[DLYK[k]] = Math.max(0, Math.min(50, Math.round(+v || 0))); save(); buildForm(); recompute(true); indRender(); };
+  M.querySelectorAll("[data-mcl]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); mcSet(b.dataset.mcl); indRender(); });
   M.querySelectorAll("[data-dk]").forEach(x => x.onchange = () => dlySet(x.dataset.dk, x.value));
   M.querySelectorAll("[data-dr]").forEach(x => x.onclick = ev => { ev.preventDefault(); dlySet(x.dataset.dr, DLY0); });
   $("iDev").onchange = () => { const v = +$("iDev").value; if (!(v > 0)) return; P[devKey(P.tf)] = v; save(); buildForm(); recompute(true); indRender(); };
@@ -3420,7 +3464,7 @@ setInterval(() => {
 //  sw.js · manifest.webmanifest · icon-*.png 를 chart.html 과 같은 곳에 올려야 함
 // ====================================================================
 const PWA = { bip:null, standalone:() => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true };
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!EMB && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); PWA.bip = e; indRender();
   if (!sessionStorage.getItem("okxchart_instTip")) { try { sessionStorage.setItem("okxchart_instTip", "1"); } catch (x) {}
     toast('📲 이 차트를 앱으로 설치할 수 있어요 — <a href="#" id="tInst">지금 설치</a> (또는 📊 메뉴 → 앱으로 설치)', "", null, 12000);
@@ -3440,7 +3484,7 @@ async function updChk(force) {
   B.classList.add("on"); $("updGo").onclick = () => updGo(j.build); $("updX").onclick = () => B.classList.remove("on"); }
 function updGo(v) { try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } catch (e) {}
   location.replace(location.pathname.replace(/[^/]*$/, "") + "chart.html?v=" + encodeURIComponent(v)); }
-setTimeout(() => updChk(true), 6000); setInterval(() => { if (!document.hidden) updChk(); }, 10 * 60e3);
+if (!EMB) { setTimeout(() => updChk(true), 6000); setInterval(() => { if (!document.hidden) updChk(); }, 10 * 60e3); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updChk(); });
 async function pwaInstall() { if (!PWA.bip) return pwaHow(); const e = PWA.bip; PWA.bip = null; e.prompt(); try { await e.userChoice; } catch (x) {} indRender(); }
 function pwaHow() {
@@ -3482,7 +3526,7 @@ function beep(up) { playTone(up); }            // 예전 이름 (흡수 알림 �
 
 // ---- 알림 ----
 function isEntry(e) { return e.side !== 0 && !/진입 안 함|구조 반대/.test(e.text); }
-function wantAlert(e) { if (!P.alOn) return false; const k = AL_KIND[e.kind]; if (!k || !P[k]) return false;
+function wantAlert(e) { if (EMB || !P.alOn) return false; const k = AL_KIND[e.kind]; if (!k || !P[k]) return false;
   return e.kind === "흡수" || isEntry(e) || (P.alExit && e.kind === "패트릭"); }
 function sigAlert(e) {
   if (!wantAlert(e)) return false;
@@ -3702,7 +3746,7 @@ function qkPlace() { const el = $("qk"); let p = null; try { p = JSON.parse(loca
   mo.onclick = () => { OXS.qkMore = !OXS.qkMore; oxSave(); el.classList.toggle("more", OXS.qkMore); mo.textContent = OXS.qkMore ? "접기 ▴" : "더보기 ▾"; }; $("qkSetB").onclick = () => { QW.cfg = !QW.cfg; $("qkSetB").classList.toggle("on", QW.cfg); qkRender(); };
   window.addEventListener("resize", () => { if (el.classList.contains("open")) qkPlace(); }); })();
 setInterval(qkUpdate, 1000);
-if (OXS.qkOn) qkOpenWin();
+if (OXS.qkOn && !EMB) qkOpenWin();
 
 // ====================================================================
 // 📍 가격 눈금 옆 + 버튼으로 지정가 주문 (켜고 끄기)
@@ -4034,7 +4078,7 @@ function auSignalsP() {
   return out.reverse(); }
 
 // ---------- 30초마다: 새 봉 마감 확인 → 진입 시점이면 주문, 자동 포지션 관리 ----------
-async function autoTick(force) {
+async function autoTick(force) { if (EMB) return;
   if (typeof isSrv === "function" && isSrv()) return srvPoll(force);        // 서버 봇 연결이면 이 화면은 주문 안 함 (서버가 함)
   if ((AUS.mode === "off" && !force) || AUTO.busy) return; AUTO.busy = true;
   try {
@@ -4149,7 +4193,7 @@ function auCard(st) { const S = AU_ST[st], lev = auLev(st), on = !!AUS.on[st], s
   return h + "</div>"; }
 // ---------- 서버 봇(dantabot) 모드: 서울 서버가 24시간 자동 주문, 이 화면은 보기·설정만 ----------
 const SRVA = { busy:false, err:"" };
-async function srvPoll(force) {
+async function srvPoll(force) { if (EMB) return;
   if (!isSrv() || SRVA.busy || (!force && Date.now() - (OX.srvAt || 0) < 20e3)) return; SRVA.busy = true;
   try { OX.srvSt = await srvApi("/api/status"); OX.srvAt = Date.now(); SRVA.err = ""; } catch (e) { SRVA.err = e.message; } finally { SRVA.busy = false; }
   const ae = document.activeElement; if (window.__auReady && !(ae && ae.closest && ae.closest("#gpForm"))) autoRender(); }
@@ -4456,7 +4500,7 @@ function syApply(k, v) {
   if (k === "okxchart_drawdef") { Object.keys(DRDEF).forEach(x => delete DRDEF[x]); Object.assign(DRDEF, o); return 1; }
   if (k === "okxchart_draw_" + P.sym) { try { loadDrawings(); } catch (e) {} }
   return 1; }
-async function syRun(pull) {
+async function syRun(pull) { if (EMB) return;
   if (!isSrv() || SY.busy) return; SY.busy = true;
   try { const meta = syMeta(), items = {};
     for (const k of SY.dirty) { const v = localStorage.getItem(k); if (v != null && v.length < 290000) items[k] = { v:syOut(k, v), at:meta[k] || Date.now() }; }
@@ -4517,8 +4561,76 @@ const dirPillClick = () => { const o = DIRP.o; if (!o) return; const v = dirVal(
 setTimeout(() => { const el = $("dirPill"); if (el) el.onclick = dirPillClick; const ax = $("adxPill"); if (ax) ax.onclick = adxPillClick; dirPoll(true); }, 2500);
 setInterval(() => { if (!document.hidden) dirPoll(false); }, 60e3);
 
+// ====================================================================
+// ⊞ 화면 분할 — 차트를 2~4개 (📊 지표 메뉴 맨 위에서 고름)
+//  · 파란 테두리 칸 = 주문 차트: 위쪽 코인·봉, 💱 주문, ⚡ 빠른 주문, 가격 옆 + 지정가, 포지션·주문 선이 모두 이 차트 기준
+//  · 다른 칸을 누르면 그 칸이 주문 차트가 됨 (두 칸이 코인·봉을 서로 바꿔 그려서 자리는 그대로, 받은 봉을 그대로 써서 빠름)
+//  · 다른 칸은 같은 차트를 작은 창(iframe)으로 띄움 — 신호·지표는 같고, 주문·알림·설정 저장은 안 함
+// ====================================================================
+const MCL = [["1", 1, "h", "1개"], ["2h", 2, "h", "2개 좌우"], ["2v", 2, "v", "2개 위아래"], ["3", 3, "h", "3개"], ["4", 4, "g", "4개"]];
+const MC = Object.assign({ n:1, lay:"h", cells:[], main:0 }, (() => { try { return EMB ? {} : JSON.parse(localStorage.getItem("okxchart_mc") || "{}"); } catch (e) { return {}; } })());
+const MCF = {};                                                         // 칸 번호 → iframe
+const mcSave = () => { if (EMB) return; try { localStorage.setItem("okxchart_mc", JSON.stringify({ n:MC.n, lay:MC.lay, cells:MC.cells, main:MC.main })); } catch (e) {} };
+const mcKey = () => (MCL.find(x => x[1] === MC.n && (MC.n !== 2 || x[2] === MC.lay)) || MCL[0])[0];
+function mcPack() { return { sym:P.sym, tf:P.tf, dlOk:!!G.dlOk, bars:(G.bars || []).map(b => ({ t:b.t, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v, dl:b.dl, dl0:b.dl0, dlA:b.dlA, est:b.est, bv:b.bv || 0, sv:b.sv || 0, done:!!b.done, live:!!b.live, real:!!b.real })) }; }
+
+// ---------- 작은 칸 (iframe 안) ----------
+if (EMB) {
+  document.body.classList.add("emb");
+  const up = m => { try { parent.postMessage(Object.assign({ mc:1 }, m), "*"); } catch (e) {} };
+  // 누르면(끌지 않고 짧게) 이 칸을 주문 차트로
+  let dn = null;
+  $("wrap").addEventListener("pointerdown", e => { dn = { x:e.clientX, y:e.clientY, t:Date.now() }; }, true);
+  $("wrap").addEventListener("pointerup", e => { const d = dn; dn = null; if (!d || Date.now() - d.t > 450 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
+    const h = $("embHint"); if (h) h.textContent = "주문 차트로 바꾸는 중…"; up(Object.assign({ act:1 }, mcPack())); }, true);
+  window.addEventListener("message", e => { const m = e.data; if (!m || !m.mc || e.source !== parent) return;
+    if (m.load) { const h = $("embHint"); if (h) h.textContent = "누르면 주문 차트"; setSymTf(m.sym, m.tf, m.bars ? m : null); } });
+  var mcChanged = () => up({ set:1, sym:P.sym, tf:P.tf });               // 이 칸의 코인·봉을 바꾸면 큰 화면이 기억
+  { const s = document.createElement("span"); s.id = "embHint"; s.textContent = "누르면 주문 차트"; document.querySelector("header").appendChild(s); }
+}
+
+// ---------- 큰 화면 ----------
+function mcDefaults(n) {                                                 // 빈 칸에 넣을 코인 (안 겹치게)
+  const used = new Set(MC.cells.slice(0, n).filter(Boolean).map(c => c.sym)), pool = ["BTC", "ETH", "SOL", "XRP", "DOGE"].concat(Object.keys(INST));
+  for (let i = 0; i < n; i++) if (!MC.cells[i] || !INST[MC.cells[i].sym]) { const s = pool.find(x => !used.has(x)) || "BTC"; used.add(s); MC.cells[i] = { sym:s, tf:P.tf }; } }
+function mcSrc(i) { const c = MC.cells[i], u = location.href.split("#")[0].split("?")[0]; return u + "?cell=" + (i + 1) + "&sym=" + encodeURIComponent(c.sym) + "&tf=" + encodeURIComponent(c.tf); }
+function mcPos(el, i) {                                                  // 칸 자리 (CSS grid)
+  const L = MC.n === 2 ? (MC.lay === "v" ? [[1, 1], [1, 2]] : [[1, 1], [2, 1]]) : MC.n === 3 ? [[1, "1 / span 2"], [2, 1], [2, 2]] : [[1, 1], [2, 1], [1, 2], [2, 2]];
+  const p = L[i] || [1, 1]; el.style.gridColumn = String(p[0]); el.style.gridRow = String(p[1]); }
+function mcBuild() {
+  const main = document.querySelector("main"), W = $("wrap"); let box = $("mc");
+  Object.keys(MCF).forEach(k => { MCF[k].remove(); delete MCF[k]; });
+  if (MC.n <= 1) {                                                       // 한 칸: 원래대로
+    if (box) { main.insertBefore(W, box); box.remove(); } W.style.gridColumn = W.style.gridRow = ""; document.body.classList.remove("mcon"); MC.main = 0; mcSave(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "mc"; main.insertBefore(box, W); box.appendChild(W); }
+  document.body.classList.add("mcon"); box.className = "mc" + MC.n + (MC.n === 2 ? MC.lay : "");
+  MC.main = Math.min(MC.main || 0, MC.n - 1); mcDefaults(MC.n); MC.cells[MC.main] = { sym:P.sym, tf:P.tf }; MC.cells.length = MC.n;
+  mcPos(W, MC.main);
+  for (let i = 0; i < MC.n; i++) { if (i === MC.main) continue;
+    const f = document.createElement("iframe"); f.className = "mcf"; f.title = "차트 " + (i + 1); f.loading = "eager"; f.src = mcSrc(i); mcPos(f, i); box.appendChild(f); MCF[i] = f; }
+  if (!$("mcTag")) { const t = document.createElement("div"); t.id = "mcTag"; t.textContent = "🎯 주문 차트"; W.appendChild(t); }
+  mcSave(); }
+function mcSet(key) {                                                    // 📊 메뉴에서 분할 고르기 → 주문 차트가 첫 칸
+  const L = MCL.find(x => x[0] === key) || MCL[0], keep = MC.cells.filter((c, i) => c && i !== MC.main);
+  MC.cells = [{ sym:P.sym, tf:P.tf }].concat(keep); MC.main = 0; MC.n = L[1]; MC.lay = L[2]; mcBuild();
+  toast(MC.n > 1 ? "⊞ 차트 " + MC.n + "개 — <b>파란 테두리</b>가 주문 차트예요. 다른 칸을 누르면 그 칸으로 주문해요" : "차트 1개로 돌아왔어요", "", null, 6000); }
+var mcChanged = mcChanged || (() => { if (MC.n > 1) { MC.cells[MC.main] = { sym:P.sym, tf:P.tf }; mcSave(); } });
+if (!EMB) {
+  window.addEventListener("message", e => { const m = e.data; if (!m || !m.mc) return;
+    const k = Object.keys(MCF).find(i => MCF[i].contentWindow === e.source); if (k == null) return; const i = +k;
+    if (m.set) { MC.cells[i] = { sym:m.sym, tf:m.tf }; mcSave(); return; }
+    if (m.act) {                                                         // 그 칸을 주문 차트로: 두 칸이 코인·봉(과 받은 봉)을 맞바꾸고 자리도 맞바꿈
+      const f = MCF[i], old = MC.main, mine = mcPack();
+      delete MCF[i]; MCF[old] = f; MC.main = i; MC.cells[old] = { sym:mine.sym, tf:mine.tf }; MC.cells[i] = { sym:m.sym, tf:m.tf };
+      mcPos($("wrap"), i); mcPos(f, old);
+      try { f.contentWindow.postMessage(Object.assign({ mc:1, load:1 }, mine), "*"); } catch (x) {}
+      setSymTf(m.sym, m.tf, m.bars && m.bars.length ? m : null); mcSave();
+      toast("🎯 주문 차트: <b>" + esc(m.sym) + " " + (TFNAME[m.tf] || m.tf) + "</b>", "", null, 3000); } });
+  if (MC.n > 1) setTimeout(mcBuild, 50);
+}
+
 window.__DR = DR; window.__TOOLS = TOOLS; window.__OX = OX; window.__OXS = OXS;
-loadAll();
+if (EMB) setTimeout(() => loadAll(), 400 + EMB.cell * 1500); else loadAll();
 
 </script>
 </body>
