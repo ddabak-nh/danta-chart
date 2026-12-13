@@ -116,18 +116,20 @@
     cursor:ns-resize; user-select:none; touch-action:none; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.25); opacity:0; pointer-events:none; transform:translateY(1px) scale(.96); transition:opacity .1s, transform .12s, box-shadow .12s; }
   #lnGrip.on { opacity:1; pointer-events:auto; transform:translateY(-2px) scale(1.06); box-shadow:0 5px 12px rgba(0,0,0,.38); }
   /* 내 포지션·주문 가격 칩 [가격 | 이름] — 눈금 위에서 서로 비켜 서고, 손절·익절·지정가 칩은 잡고 끌면 가격 변경 */
+  #xLab { position:absolute; z-index:9; display:none; height:17px; line-height:17px; background:#131722; color:#fff; font:11px/17px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif; text-align:center; pointer-events:none; border-radius:2px; box-sizing:border-box; font-variant-numeric:tabular-nums; }
+  body.xh #lg { z-index:9; }
   #lnChips { position:absolute; left:0; right:0; top:0; height:0; z-index:7; pointer-events:none; }
-  .lnChip { position:absolute; left:0; display:inline-flex; align-items:stretch; height:20px; border-radius:3px; color:#fff; font:600 11px/20px sans-serif; white-space:nowrap; pointer-events:auto; user-select:none; -webkit-user-select:none;
+  .lnChip { position:absolute; left:0; display:inline-flex; align-items:stretch; height:16px; border-radius:3px; color:#fff; font:600 10px/16px sans-serif; white-space:nowrap; pointer-events:auto; user-select:none; -webkit-user-select:none;
     box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .12s, box-shadow .12s; }
   #lnChips.r .lnChip { left:auto; right:0; flex-direction:row-reverse; }
-  .lnChip .cp { padding:0 5px; text-align:right; font-variant-numeric:tabular-nums; box-sizing:border-box; } .lnChip .cn { padding:0 6px; border-left:1px solid rgba(255,255,255,.55); }
+  .lnChip .cp { padding:0 4px; text-align:right; font-variant-numeric:tabular-nums; box-sizing:border-box; } .lnChip .cn { padding:0 4px; border-left:1px solid rgba(255,255,255,.55); }
   #lnChips.r .lnChip .cn { border-left:0; border-right:1px solid rgba(255,255,255,.55); }
   .lnChip.dr { cursor:ns-resize; touch-action:none; } .lnChip.dr:hover { transform:translateY(-2px) scale(1.04); box-shadow:0 4px 10px rgba(0,0,0,.35); z-index:2; }
   .lnChip.hold { transition:transform .35s ease-out, box-shadow .35s; transform:translateY(-3px) scale(1.08); box-shadow:0 6px 14px rgba(0,0,0,.4); z-index:3; }
   .lnChip.drag { transform:translateY(-3px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); z-index:4; transition:none; }
   .lnChip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnChips.r .lnChip .gh { left:auto; right:calc(100% + 6px); }
-  @media (max-width:900px) { .lnChip { height:23px; font-size:12px; line-height:23px; } }
+  @media (max-width:900px) { .lnChip { height:18px; font-size:10.5px; line-height:18px; } }
   #lnGrip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnGrip.drag { transform:translateY(-2px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); }
   #coPlus { position:absolute; z-index:6; width:18px; height:18px; padding:0; display:none; align-items:center; justify-content:center; font:700 14px/1 sans-serif; border-radius:4px;
@@ -329,7 +331,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-13 16:44", BUILD_NOTE = "\uc774\uaca9 \uc5ed\ucd94\uc138: '\ucd94\uc138 \ubc29\ud5a5 \uc0c1\uad00\uc5c6\uc774 \uc9c4\uc785' \uc635\uc158 (\uc0c1\uc2b9 \ucd94\uc138 \uc20f \uae08\uc9c0\u00b74H RVI \ud544\ud130 \ubb34\uc2dc)";
+const BUILD = "2026-12-13 21:21", BUILD_NOTE = "\ucee4\uc11c(\uc2ed\uc790\uc120) \uac00\uaca9\ud45c\uac00 \uc9c0\uc815\uac00\u00b7\uc190\uc808\u00b7\uc775\uc808 \uce69\ubcf4\ub2e4 \uc704\uc5d0 \ubcf4\uc774\uac8c \u00b7 \uac00\uaca9 \uc774\ub984\ud45c(\uce69) \uc791\uac8c";
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
 //  B: 봉 배열 [{t,o,h,l,c,v,dl}]  (t = 봉 시작 시각 ms)
@@ -1533,6 +1535,21 @@ function legend(i) {
       ' <span class="k">' + hms(e.t) + " · 델타 평소의 " + e.k.toFixed(1) + "배" + (e.same > 1 ? " · 같은 자리 " + e.same + "번째" : "") + "</span>").join(" &nbsp;") : "");
 }
 chart.subscribeCrosshairMove(p => { legend(p && p.logical != null ? Math.round(p.logical) : null); });
+// 십자선 가격표: 내 지정가·손절·익절·포지션 칩보다 위에 보이게 (차트 캔버스의 가격표는 칩 밑에 깔려서 따로 그림)
+//  칩 위에 마우스를 올려 잡으려 할 때·칩을 끄는 중에는 숨김 · 커서로 보는 동안은 위쪽 정보(봉 값)도 칩보다 위로
+const XLAB = (() => { const d = document.createElement("div"); d.id = "xLab"; $("wrap").appendChild(d); return d; })();
+function xLabHide() { XLAB.style.display = "none"; document.body.classList.remove("xh"); }
+chart.subscribeCrosshairMove(p => {
+  const pane0 = !p || p.paneIndex == null || p.paneIndex === 0, y = p && p.point ? p.point.y : null;
+  if (y == null || !pane0) return xLabHide();
+  document.body.classList.add("xh");
+  const busy = (typeof LD !== "undefined" && LD.drag) || document.querySelector(".lnChip:hover, .lnChip.drag, .lnChip.hold, #lnGrip.on");
+  const pr = sC.coordinateToPrice(y), H = chart.panes().length ? chart.panes()[0].getHeight() : 0, aw = axW();
+  if (busy || pr == null || !(aw > 0) || y < 0 || (H && y > H)) { XLAB.style.display = "none"; return; }
+  XLAB.textContent = fmtP(pr); XLAB.style.display = "block"; XLAB.style.width = aw + "px";
+  XLAB.style.left = P.axisL ? "0px" : "auto"; XLAB.style.right = P.axisL ? "auto" : "0px";
+  XLAB.style.top = Math.round(y - XLAB.offsetHeight / 2) + "px"; });
+$("wrap").addEventListener("mouseleave", xLabHide);
 chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 15) loadMore(); });
 function fitInit() { chart.timeScale().applyOptions({ secondsVisible:TFS[P.tf].ms < 60e3 });
   const n = G.bars.length, w = MOB ? 70 : 160; chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - w), to:n + (MOB ? 12 : 25) }); paneHeights(); }
@@ -2672,7 +2689,7 @@ function chipsBuild() { const B = chipsBox(); B.innerHTML = "";
     el.innerHTML = '<b class="cp"></b><span class="cn">' + esc(c.title.replace(/^내 /, "")) + "</span>"; c.el = el; B.appendChild(el);
     if (c.meta) { el.title = "잡고 위아래로 끌면 가격 변경"; el.addEventListener("pointerdown", e => chipDown(e, c.meta)); } });
   chipsLayout(); }
-function chipsLayout() { const B = CHIPS; if (!B) return; const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height, aw = axW(), h = MOB ? 23 : 20;
+function chipsLayout() { const B = CHIPS; if (!B) return; const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height, aw = axW(), h = MOB ? 18 : 16;
   const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, d = LD.drag, it = [];
   B.classList.toggle("r", !P.axisL);
   OX.lines.forEach(l => { const c = l._chip; if (!c || !c.el) return; let o; try { o = l.options(); } catch (e) { return; }
@@ -3173,7 +3190,7 @@ function ldFrame(d) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == nu
   const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, px = roundTick(p, tk); if (px === d.px) return; d.px = px;
   const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind], col = cross ? "#f5a623" : m.color;
   m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:col });
-  const el = m.line._chip && m.line._chip.el; if (!el) return; const h = MOB ? 23 : 20, y = sC.priceToCoordinate(px);
+  const el = m.line._chip && m.line._chip.el; if (!el) return; const h = MOB ? 18 : 16, y = sC.priceToCoordinate(px);
   el.classList.add("drag"); el.style.background = col; el.style.top = Math.round((y != null ? y : d.qy) - h / 2) + "px"; el.querySelector(".cp").textContent = fmtTick(px, tk);
   let g = el.querySelector(".gh"); if (!g) { g = document.createElement("span"); g.className = "gh"; el.appendChild(g); }
   g.textContent = nm + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : "놓으면 시장가 청산") : "놓으면 변경"); }
