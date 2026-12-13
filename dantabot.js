@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-13 16:18";
+const VERSION = "2026-12-13 16:44";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -535,7 +535,7 @@ const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximum
 
 // ---------- 설정·상태 ----------
 const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
-const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true },
+const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true, anyTrend:false },
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
@@ -860,10 +860,10 @@ async function gTrend(inst) {               // 중기 추세: 4시간봉 EMA50(�
   const R = rviA(B);
   return GTR[inst] = { lastT:B[n - 1].t, at:now, slope:e[n - 1] / e[n - 13] - 1, rvi:R.r[n - 1], rsig:R.s[n - 1] }; }
 async function gFilter(inst, side, g, cf, btc24) {   // 백테스트에서 손실이 컸던 상황 거르기 (끄고 켤 수 있음)
-  const F = C.gp.flt || {}, X = cf.X / 100;
-  if (F.trend && side === "short") { try { const t = await gTrend(inst); if (t.slope > 0) return "상승 추세(8일)라 숏 안 함"; } catch (e) {} }
+  const F = C.gp.flt || {}, X = cf.X / 100, tOk = !F.anyTrend;          // anyTrend: 추세 방향 상관없이 (상승 추세 숏 금지·4H RVI 필터를 안 봄)
+  if (tOk && F.trend && side === "short") { try { const t = await gTrend(inst); if (t.slope > 0) return "상승 추세(8일)라 숏 안 함"; } catch (e) {} }
   if (F.btc && btc24 != null && (side === "short" ? btc24 <= -0.03 : btc24 >= 0.03)) return "BTC는 반대로 " + (btc24 * 100).toFixed(1) + "% 움직이는 중 (이 코인만 혼자 튐)";
-  if (F.rvi) { try { const t = await gTrend(inst); if (!((side === "long" ? 1 : -1) * t.rvi > 0)) return "4H RVI " + f2(t.rvi) + " — 진입 방향(" + (side === "long" ? "롱" : "숏") + ")과 반대"; } catch (e) {} }
+  if (tOk && F.rvi) { try { const t = await gTrend(inst); if (!((side === "long" ? 1 : -1) * t.rvi > 0)) return "4H RVI " + f2(t.rvi) + " — 진입 방향(" + (side === "long" ? "롱" : "숏") + ")과 반대"; } catch (e) {} }
   if (F.slow && g.gaps) { let k = 0; for (let i = g.gaps.length - 1; i >= 0 && Math.abs(g.gaps[i]) >= X / 2; i--) k++;
     if (k > 8) return "기준 절반(" + (X * 50).toFixed(1) + "%)에서 " + k + "봉 넘게 천천히 벌어짐"; }
   return null; }
@@ -897,7 +897,7 @@ async function gTick() {
         S.gsig.unshift(sig);
         const why = await gFilter(inst, side, g, cf, btc24);
         if (why) { sig.act = "약한 신호: " + why; saveSt(); out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ")"); continue; }
-        try { const t = GTR[inst]; sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (t && (C.gp.flt || {}).rvi ? " (강함 — 4H RVI " + f2(t.rvi) + ")" : ""); } catch (e) {}
+        try { const t = GTR[inst]; sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (t && (C.gp.flt || {}).rvi && !(C.gp.flt || {}).anyTrend ? " (강함 — 4H RVI " + f2(t.rvi) + ")" : ""); } catch (e) {}
         if (C.mode === "confirm") { sig.act = "확인 기다림"; saveSt();
           await ask("gap", { inst, tf, side, px:p, e:g.e, cf, sig }, (sig.str || (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호")) + "\n이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") +
             " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · " + C.gp.lev + "배", 10 * 60e3); continue; }
@@ -1285,11 +1285,11 @@ function startApi() {
         if (d.gp && typeof d.gp === "object") { const g = d.gp, o = C.gp, num = (v, a, b) => { v = +v; return v >= a && v <= b ? v : null; }; const bf = JSON.stringify(o);
           if (num(g.lev, 1, 20) != null) o.lev = Math.round(+g.lev); if (num(g.size, 1, 100) != null) o.size = +g.size; if (num(g.maxPos, 1, 20) != null) o.maxPos = Math.round(+g.maxPos);
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
-          if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "rvi"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
+          if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "rvi", "anyTrend"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, 0.2, 50) != null) q.X = +t.X; if (num(t.add, 0, 50) != null) q.add = +t.add; if (num(t.tp, 0.1, 50) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, 0.1, 100) != null) q.slv = +t.slv; }
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개 · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3)"); }
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개 · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3" + (o.flt.anyTrend ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
