@@ -352,7 +352,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-13 23:59", BUILD_NOTE = "\u229e \ud654\uba74 \ubd84\ud560 (\ucc28\ud2b8 2~4\uac1c, \ud83d\udcca \uba54\ub274) \u2014 \ub204\ub978 \uce78\uc774 \uc8fc\ubb38 \ucc28\ud2b8 \u00b7 \ucf54\uc778 \ubc14\uafc0 \ub54c \ucc28\ud2b8\uac00 \uc548 \ubd88\ub7ec\uc640\uc9c0\ub358 \ubb38\uc81c (\ub9e4\ub2ec\ub9b0 \uc694\uccad\u00b7\ubc00\ub9b0 \uc694\uccad) \uace0\uce68";
+const BUILD = "2026-12-14 22:52", BUILD_NOTE = "\uc8fc\ubb38 \uc774\ub984\ud45c \uc9e7\uac8c (\uc775\uc808 50% \u00b7 \uc190\uc808 25% \ucc98\ub7fc) \u00b7 \ud654\uba74 \ubd84\ud560 \u00b7 \ucf54\uc778 \ubc14\uafc0 \ub54c \uc548 \ubd88\ub7ec\uc640\uc9c0\ub358 \ubb38\uc81c \uace0\uce68";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf') } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -2710,16 +2710,20 @@ function oxLines() {
   // 가격표·이름표는 차트 기본 대신 직접 만든 칩(chip)으로 — 겹치면 칩끼리 비켜 서고, 칩을 잡고 끌면 가격 변경
   const add = (price, color, title, style, meta) => { if (!(+price > 0)) return; const l = sC.createPriceLine({ price:+price, color, lineWidth:2, lineStyle:style == null ? 2 : style, lineVisible:false, axisLabelVisible:false, title:"" });
     l._chip = { title, color, meta:null }; OX.lines.push(l); if (meta) { const m = Object.assign({ line:l, price:+price, color, title }, meta); OX.lineMeta.push(m); l._chip.meta = m; } };
+  const myPos = OX.pos.filter(p => p.instId === id), both = new Set(myPos.map(p => p.mgnMode)).size > 1;
   OX.pos.filter(p => p.instId === id).forEach(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0);
-    add(p.avgPx, lg ? "#089981" : "#F23645", "내 " + (lg ? "롱" : "숏") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가"); });
-  // 익절·손절이 여러 개면 어느 포지션 것인지 (교차/격리 · 수량) 같이 표시
-  const many = OX.algos.filter(a => a.instId === id).length > 1, tagOf = a => many ? " " + (a.tdMode === "cross" ? "교차" : a.tdMode === "isolated" ? "격리" : "") + (+a.sz > 0 ? " " + a.sz + "계약" : "") : "";
-  OX.algos.filter(a => a.instId === id).forEach(a => { add(a.tpTriggerPx, "#089981", "내 익절 ↕" + tagOf(a), null, { kind:"tp", algo:a }); add(a.slTriggerPx, "#F23645", "내 손절 ↕" + tagOf(a), null, { kind:"sl", algo:a }); });
+    add(p.avgPx, lg ? "#089981" : "#F23645", (lg ? "롱" : "숏") + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : "") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가"); });
+  // 이름표는 짧게: 익절·손절이 여러 개면 포지션의 몇 %인지만 (교차·격리 포지션이 같이 있을 때만 '교'/'격')
+  const posOf = (ps, md, long) => myPos.find(p => (ps === "long" || ps === "short" ? p.posSide === ps : (long ? +p.pos > 0 : +p.pos < 0)) && (!md || p.mgnMode === md)) || null;
+  const share = (sz, p) => { if (!(+sz > 0)) return ""; if (!p) return " " + +sz; const r = Math.round(+sz / Math.abs(+p.pos) * 100); return r >= 100 ? "" : " " + r + "%"; };
+  const many = OX.algos.filter(a => a.instId === id).length > 1, mdT = md => both ? (md === "cross" ? " 교" : md === "isolated" ? " 격" : "") : "";
+  const tagOf = a => many ? mdT(a.tdMode) + share(a.sz, posOf(a.posSide, a.tdMode, a.side === "sell")) : "";
+  OX.algos.filter(a => a.instId === id).forEach(a => { add(a.tpTriggerPx, "#089981", "익절" + tagOf(a), null, { kind:"tp", algo:a }); add(a.slTriggerPx, "#F23645", "손절" + tagOf(a), null, { kind:"sl", algo:a }); });
   OX.ords.filter(o => o.instId === id && o.px).forEach(o => { const it = ordIntent(o);
-    add(o.px, it.color, "내 " + it.txt + " 지정가 " + (it.close ? "(" + it.act + " " + o.sz + "계약) " : "") + "↕", 1, { kind:"ord", ord:o });
+    add(o.px, it.color, it.close ? (it.kind || "청산") + " 지정가" + mdT(o.tdMode) + share(o.sz, posOf(o.posSide, o.tdMode, it.long)) : (it.long ? "롱" : "숏") + " 지정가 " + +o.sz, 1, { kind:"ord", ord:o });
     // 아직 안 체결된 지정가에 붙은 익절·손절 (체결되면 포지션 익절·손절이 됨)
     const at = (o.attachAlgoOrds && o.attachAlgoOrds.length) ? o.attachAlgoOrds : (o.tpTriggerPx || o.slTriggerPx) ? [{ tpTriggerPx:o.tpTriggerPx, slTriggerPx:o.slTriggerPx, legacy:true }] : [];
-    at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "지정가 익절 ↕", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "지정가 손절 ↕", 3, { kind:"asl", ord:o, at:x }); }); });
+    at.forEach(x => { add(x.tpTriggerPx, "rgba(8,153,129,.7)", "대기 익절", 3, { kind:"atp", ord:o, at:x }); add(x.slTriggerPx, "rgba(242,54,69,.7)", "대기 손절", 3, { kind:"asl", ord:o, at:x }); }); });
   chipsBuild(); }
 // ---------- 가격 칩 ----------
 //  [가격 | 이름] 상자를 가격 눈금 위에. 서로 겹치면 아래로 비켜 서고(선 위치와 조금 달라도 숫자는 정확), 내 손절·익절·지정가는 잡고 끌면 가격 변경
