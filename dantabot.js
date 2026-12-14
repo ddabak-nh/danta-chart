@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600,
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-13 16:44";
+const VERSION = "2026-12-15 00:42";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -540,6 +540,14 @@ const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AA
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false, patx:false, fab:false }, lev:{ bnf:3, pat:3, patx:3, fab:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF, dly:DLYDEF, xo:XODEF };
+// 이격 설정 허용 범위 — 벗어나면 저장하지 않고 이유를 알려 줌 (예전엔 말없이 무시해서 저장해도 예전 값으로 돌아갔음)
+const GPR = { lev:[1, 20], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };
+const GTFKO = { "1m":"1분", "5m":"5분", "15m":"15분", "1H":"1시간", "4H":"4시간" };
+function gpCheck(g) { const bad = [], chk = (v, k, nm) => { if (v == null || v === "") return; const x = +v; if (!(x >= GPR[k][0] && x <= GPR[k][1])) bad.push(nm + " " + v + " (" + GPR[k][0] + "~" + GPR[k][1] + ")"); };
+  chk(g.lev, "lev", "배율"); chk(g.size, "size", "거래당 증거금%"); chk(g.maxPos, "maxPos", "동시 최대");
+  for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const nm = GTFKO[k];
+    chk(t.X, "X", nm + " 이격%"); chk(t.add, "add", nm + " 2차 +%"); chk(t.tp, "tp", nm + " 익절%"); chk(t.slv, "slv", nm + " 손절 값"); }
+  return bad; }
 function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
   for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); return o; }
 let C = loadCfg(), S = loadSt();
@@ -1222,7 +1230,7 @@ async function privRaw(method, p, body) {            // OKX 응답 그대로 (�
 function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
   const b = bnfDir(Date.now());
-  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF,
+  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR,
     xsig:{ patx:W.xsig.patx.slice(0, 5).map(sl), fab:W.xsig.fab.slice(0, 5).map(sl) }, xat:W.xat || 0, xprefs:UPF.at > 0, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
     pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
@@ -1266,6 +1274,7 @@ function startApi() {
           if (ch) { const js = JSON.stringify(cur); if (js.length > 2e6) return send(413, { error:"설정이 너무 커요" }); fs.writeFileSync(PF + ".tmp", js, { mode:0o600 }); fs.renameSync(PF + ".tmp", PF); } }
         return send(200, { items:cur, now:Date.now() }); }
       if (p === "/api/cfg" && req.method === "POST") { const ch = [];
+        if (d.gp && typeof d.gp === "object") { const bad = gpCheck(d.gp); if (bad.length) return send(400, { error:"이격 설정을 저장하지 않았어요 — 범위를 벗어난 값: " + bad.join(", ") }); }
         if (["off", "alert", "confirm", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[d.mode]); }
         const xs = st => { S.xsince = S.xsince || {}; S.xsince[st] = Date.now(); saveSt(); };          // 켜거나 조건 바꾸기 전 신호로는 안 들어감
         for (const st of ["bnf", "pat", "patx", "fab"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }
@@ -1287,8 +1296,8 @@ function startApi() {
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
           if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "rvi", "anyTrend"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
-            if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, 0.2, 50) != null) q.X = +t.X; if (num(t.add, 0, 50) != null) q.add = +t.add; if (num(t.tp, 0.1, 50) != null) q.tp = +t.tp;
-            if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, 0.1, 100) != null) q.slv = +t.slv; }
+            if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, GPR.X[0], GPR.X[1]) != null) q.X = +t.X; if (num(t.add, GPR.add[0], GPR.add[1]) != null) q.add = +t.add; if (num(t.tp, GPR.tp[0], GPR.tp[1]) != null) q.tp = +t.tp;
+            if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, GPR.slv[0], GPR.slv[1]) != null) q.slv = +t.slv; }
           if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개 · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3" + (o.flt.anyTrend ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
