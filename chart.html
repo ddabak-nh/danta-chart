@@ -369,7 +369,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-15 20:04", BUILD_NOTE = "\ud3ec\uc9c0\uc158\uc5d0 \uc190\uc775\ubd84\uae30(\uc2dc\uc7a5\uac00 \uc9c4\uc785\u00b7\uccad\uc0b0 \uc218\uc218\ub8cc \ud3ec\ud568) \u00b7 \ube60\ub978 \uc8fc\ubb38 \uc9c0\uc815\uac00 \uc9c4\uc785 \u00b7 \ucc28\ud2b8 \uc228\uae40 \u00b7 \ubbf8\ub2c8 \ucc28\ud2b8 \u00b7 \uc774\uaca9 \uae30\uc900 \u21ba \u00b7 \ub300\uae30 \uc8fc\ubb38 \uc608\uc0c1 \uc190\uc775";
+const BUILD = "2026-12-15 20:06", BUILD_NOTE = "\ucc28\ud2b8\uc5d0 BEP(\uc190\uc775\ubd84\uae30) \ud45c\uc2dc \u00b7 \ud3ec\uc9c0\uc158\uc5d0 \uc190\uc775\ubd84\uae30 \u00b7 \ube60\ub978 \uc8fc\ubb38 \uc9c0\uc815\uac00 \uc9c4\uc785 \u00b7 \ucc28\ud2b8 \uc228\uae40 \u00b7 \ubbf8\ub2c8 \ucc28\ud2b8 \u00b7 \uc774\uaca9 \uae30\uc900 \u21ba";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -2744,7 +2744,8 @@ function oxLineSpecs(add) {
   // 가격표·이름표는 차트 기본 대신 직접 만든 칩(chip)으로 — 겹치면 칩끼리 비켜 서고, 칩을 잡고 끌면 가격 변경
   const myPos = OX.pos.filter(p => p.instId === id), both = new Set(myPos.map(p => p.mgnMode)).size > 1;
   OX.pos.filter(p => p.instId === id).forEach(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0);
-    add(p.avgPx, lg ? "#089981" : "#F23645", (lg ? "롱" : "숏") + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : "") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가"); });
+    add(p.avgPx, lg ? "#089981" : "#F23645", (lg ? "롱" : "숏") + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : "") + " 진입", 0); add(p.liqPx, "#9C27B0", "청산가");
+    add(bepPx(p), "#5d606b", "BEP" + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : ""), 1); });   // 손익분기: 시장가 진입·청산 수수료 0.05%×2 포함
   // 이름표는 짧게: 익절·손절이 여러 개면 포지션의 몇 %인지만 (교차·격리 포지션이 같이 있을 때만 '교'/'격')
   const posOf = (ps, md, long) => myPos.find(p => (ps === "long" || ps === "short" ? p.posSide === ps : (long ? +p.pos > 0 : +p.pos < 0)) && (!md || p.mgnMode === md)) || null;
   const share = (sz, p) => { if (!(+sz > 0)) return ""; if (!p) return " " + +sz; const r = Math.round(+sz / Math.abs(+p.pos) * 100); return r >= 100 ? "" : " " + r + "%"; };
