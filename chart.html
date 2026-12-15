@@ -369,7 +369,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-15 19:06", BUILD_NOTE = "\ube60\ub978 \uc8fc\ubb38 \uc9c0\uc815\uac00 \uc9c4\uc785 \u00b7 \ucc28\ud2b8 \uc228\uae40 \u00b7 \ubbf8\ub2c8 \ucc28\ud2b8(\ud56d\uc0c1 \uc704 \ucc3d / \ud654\uba74 \uc548) \u00b7 \uc774\uaca9 \uae30\uc900 \u21ba \uae30\ubcf8\uac12 \u00b7 \ub300\uae30 \uc8fc\ubb38 \uc608\uc0c1 \uc190\uc775";
+const BUILD = "2026-12-15 20:04", BUILD_NOTE = "\ud3ec\uc9c0\uc158\uc5d0 \uc190\uc775\ubd84\uae30(\uc2dc\uc7a5\uac00 \uc9c4\uc785\u00b7\uccad\uc0b0 \uc218\uc218\ub8cc \ud3ec\ud568) \u00b7 \ube60\ub978 \uc8fc\ubb38 \uc9c0\uc815\uac00 \uc9c4\uc785 \u00b7 \ucc28\ud2b8 \uc228\uae40 \u00b7 \ubbf8\ub2c8 \ucc28\ud2b8 \u00b7 \uc774\uaca9 \uae30\uc900 \u21ba \u00b7 \ub300\uae30 \uc8fc\ubb38 \uc608\uc0c1 \uc190\uc775";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -2897,6 +2897,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
       return '<div class="pos"><div><b class="' + (lg ? "up" : "dn") + '">' + p.instId.replace("-USDT-SWAP", "") + " " + (lg ? "롱" : "숏") + " " + p.lever + "x</b> " + (p.mgnMode === "cross" ? "교차" : "격리") +
         "<br>수량 " + Math.abs(+p.pos) + "계약 · 진입 " + pxTxt(p.avgPx, p.instId) + " · 청산가 " + (p.liqPx ? (+p.liqPx).toFixed(1) : "–") +
         '<br>손익 <b class="' + (u >= 0 ? "up" : "dn") + '">' + (u >= 0 ? "+" : "") + f2(u) + " USDT" + (isFinite(+p.uplRatio) && p.uplRatio !== "" ? " (" + (+p.uplRatio * 100).toFixed(2) + "%)" : "") + '</b>' +
+        (bepPx(p) ? '<br><span class="note" style="margin:0">' + bepHtml(p) + "</span>" : "") +
         "<br>" + posTpSlTxt(p) + ' <button class="lnk" data-pst="' + i + '">손절·익절 설정</button>' +
         '<div class="pcl"><button data-plc="' + i + '">지정가로 정리…</button></div>' +
         '<div class="pcl">시장가로 ' + [25, 50, 75].map(x => '<button data-pc="' + i + ':' + x + '">' + x + "%</button>").join("") + '<button class="dang" data-close="' + i + '">전량</button></div></div></div>'; }).join("") : '<div class="note">없음</div>');
@@ -3216,6 +3217,15 @@ function closePnl(p, px, sz, mkt, entryFee) { const ii = p && OX.inst[p.instId];
   return { net, fee, roe:mg > 0 ? net / mg * 100 : null }; }
 const pnlS = (r, pct) => r ? (r.net >= 0 ? "+" : "") + r.net.toFixed(2) + " USDT" + (pct !== false && r.roe != null ? " (" + (r.roe >= 0 ? "+" : "") + r.roe.toFixed(1) + "%)" : "") : "";
 const pnlB = (r, pct) => r ? '<b class="' + (r.net >= 0 ? "up" : "dn") + '">' + pnlS(r, pct) + "</b>" : "";
+// 손익분기(BEP): 시장가로 들어가고 시장가로 나갈 때 수수료(0.05% × 2)까지 빼서 0이 되는 가격
+//  롱 = 평단 × (1 + 0.05%) ÷ (1 − 0.05%) · 숏 = 평단 × (1 − 0.05%) ÷ (1 + 0.05%)  → 롱은 틱 올림, 숏은 틱 내림 (안전하게)
+function bepPx(p) { const ap = +p.avgPx, ii = OX.inst[p.instId]; if (!(ap > 0)) return 0; const lg = isLongPos(p), b = lg ? ap * (1 + FEE_T) / (1 - FEE_T) : ap * (1 - FEE_T) / (1 + FEE_T);
+  if (!ii) return b; const t = ii.tick, n = b / t; return (lg ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9)) * t; }
+function posNowPx(p) { return p.instId === P.sym + "-USDT-SWAP" && lastPx() > 0 ? lastPx() : +p.last || +p.markPx || 0; }
+function bepHtml(p) { const b = bepPx(p); if (!b) return ""; const ap = +p.avgPx, d = (b / ap - 1) * 100, now = posNowPx(p), ii = OX.inst[p.instId];
+  const net = now > 0 ? closePnl(p, now, 0, true, FEE_T) : null;
+  return '손익분기 <b title="시장가 진입·시장가 청산 수수료(각 0.05%)까지 뺀 본전 가격">' + (ii ? fmtTick(b, ii.tick) : b.toFixed(2)) + "</b> <small>(평단 " + (d >= 0 ? "+" : "") + d.toFixed(2) + "%)</small>" +
+    (net ? ' · 수수료 빼면 지금 <b class="' + (net.net >= 0 ? "up" : "dn") + '">' + (net.net >= 0 ? "+" : "") + net.net.toFixed(2) + " USDT</b>" : ""); }
 function algoPos(a) { return posFor(a.instId, a.posSide, a.tdMode, a.side === "sell"); }
 function ordPnl(o, px) {                                               // 지정가 주문: 정리면 예상 손익, 진입이면 체결 뒤 평단
   const it = ordIntent(o), p = posFor(o.instId, o.posSide, o.tdMode, it.long), x = px || o.px;
@@ -3774,7 +3784,7 @@ async function qkUpdate() {
     const ca = $("qkSlTxt").querySelector(".qcfgA"); if (ca) ca.onclick = ev => { ev.preventDefault(); QW.cfg = true; qkRender(); }; }
   const ps = OX.pos.filter(p => p.instId === qkInst());
   $("qkPosTxt").innerHTML = ps.length ? ps.map(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0), u = +p.upl;
-    return '<b class="' + (lg ? "up" : "dn") + '">' + (lg ? "롱" : "숏") + " " + Math.abs(+p.pos) + "계약 " + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리") + "</b> 평단 " + pxTxt(p.avgPx, p.instId) + ' <a href="#" class="qpst" data-qpst="' + OX.pos.indexOf(p) + '">손절·익절</a> · <b class="' + (u >= 0 ? "up" : "dn") + '">' + (u >= 0 ? "+" : "") + f2(u) + " USDT</b>"; }).join("<br>")
+    return '<b class="' + (lg ? "up" : "dn") + '">' + (lg ? "롱" : "숏") + " " + Math.abs(+p.pos) + "계약 " + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리") + "</b> 평단 " + pxTxt(p.avgPx, p.instId) + (bepPx(p) ? ' · <span title="시장가 진입·청산 수수료 0.05%×2 포함 본전">손익분기 ' + fmtTick(bepPx(p), (OX.inst[p.instId] || { tick:0.1 }).tick) + "</span>" : "") + ' <a href="#" class="qpst" data-qpst="' + OX.pos.indexOf(p) + '">손절·익절</a> · <b class="' + (u >= 0 ? "up" : "dn") + '">' + (u >= 0 ? "+" : "") + f2(u) + " USDT</b>"; }).join("<br>")
     : '<span class="note">' + P.sym + " 포지션 없음</span>";
   $("qkPosTxt").querySelectorAll("[data-qpst]").forEach(a => a.onclick = ev => { ev.preventDefault(); const p = OX.pos[+a.dataset.qpst]; if (p) posTpSl(p); });
   // 교차·격리가 다르면 OKX는 같은 롱이라도 따로 잡음 → 미리 알려주고 한 번에 맞추기
