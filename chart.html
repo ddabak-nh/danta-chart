@@ -376,7 +376,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-16 23:52", BUILD_NOTE = "\ube60\ub978 \uc8fc\ubb38 OPEN(\uc9c4\uc785) \u00b7 CLOSE(\uc815\ub9ac) \ud0ed\uc73c\ub85c \ub098\ub214 \u00b7 \uc815\ub9ac \uc9c0\uc815\uac00 \ubc18\ub300\ud3b8\u00b7\uc624\ud0c0 \uac00\uaca9 \ub9c9\uc74c \u00b7 \uc815\ub9ac \uc608\uc0c1 \uc190\uc775 \u00b7 \ucf54\uc778 \uc774\ub984 \ub204\ub974\uba74 \ucc28\ud2b8 \uc774\ub3d9 \u00b7 BEP";
+const BUILD = "2026-12-17 00:35", BUILD_NOTE = "\ud3c9\ud589 \ucc44\ub110 \ub4f1 \uadf8\ub9bc\uc774 \ub2e4\ub978 \ubd09\uc73c\ub85c \ubc14\uafd4\ub3c4 \uac19\uc740 \uc2dc\uac01\u00b7\uac00\uaca9 \uc790\ub9ac\uc5d0 (\ubc18 \ubd09\uc529 \ubc00\ub9ac\ub358 \ubb38\uc81c) \u00b7 \ube60\ub978 \uc8fc\ubb38 OPEN/CLOSE \ud0ed";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -1730,7 +1730,14 @@ try { const s = JSON.parse(localStorage.getItem("okxchart_drawcfg") || "{}"); Ob
 const saveCfg = () => { try { localStorage.setItem("okxchart_drawcfg", JSON.stringify({ magnet:DR.magnet, stay:DR.stay, grp:DR.grp, fav:DR.fav, favBar:DR.favBar, cursor:DR.cursor })); } catch (e) {} };
 const dKey = () => "okxchart_draw_" + P.sym;
 function loadDrawings() { DR.list = []; DR.sel = null; DR.undo = []; DR.redo = [];
-  try { DR.list = JSON.parse(localStorage.getItem(dKey()) || "[]"); } catch (e) {} drawReq(); }
+  try { DR.list = JSON.parse(localStorage.getItem(dKey()) || "[]"); } catch (e) {}
+  let mig = false; DR.list.forEach(d => { if (drMigrate(d)) mig = true; }); if (mig && !EMB) saveDrawings(); drawReq(); }
+// 예전 그림: 시각을 '봉 시작'으로 저장했음 → 그 봉이 차지하는 시간의 가운데(시작 + 봉 길이/2)로 한 번만 바꿈 (점마다 c:1 표시)
+//  어느 봉에서 그렸는지는 저장 안 돼 있어서, 점들이 지금 봉 경계에 맞으면 지금 봉, 아니면 점들이 맞는 가장 큰 봉으로 추정
+function drMigrate(d) { const ps = (d.pts || []).filter(p => p && p.t != null && p.fx == null && !p.c); if (!ps.length) return false;
+  const cur = TFS[P.tf].ms, al = ms => ps.every(p => Math.abs(p.t % ms) < 1);
+  const tf = al(cur) ? cur : (Object.values(TFS).map(x => x.ms).filter(ms => ms < cur && al(ms)).sort((a, b) => b - a)[0] || cur);
+  ps.forEach(p => { p.t += tf / 2; p.c = 1; }); return true; }
 function saveDrawings() { try { localStorage.setItem(dKey(), JSON.stringify(DR.list.map(d => ({ id:d.id, type:d.type, pts:d.pts, o:d.o, lock:d.lock })))); }
   catch (e) { status("그림 저장 공간이 꽉 찼어요 (이미지를 줄이거나 지워 주세요)"); } }
 function snapshot() { DR.undo.push(JSON.stringify(DR.list.map(d => ({ id:d.id, type:d.type, pts:d.pts, o:d.o, lock:d.lock })))); if (DR.undo.length > 60) DR.undo.shift(); DR.redo = []; }
@@ -1738,12 +1745,18 @@ function undo() { if (!DR.undo.length) return; DR.redo.push(JSON.stringify(DR.li
 function redo() { if (!DR.redo.length) return; DR.undo.push(JSON.stringify(DR.list)); DR.list = JSON.parse(DR.redo.pop()); DR.sel = null; saveDrawings(); drawReq(); propBar(); }
 
 // ---------- 좌표 변환: 시각 ↔ 봉 번호(소수) ↔ 화면 ----------
-function t2l(t) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return null;
+//  봉 하나는 [시작, 시작 + 봉 길이) 시간을 차지하고 화면에선 봉 번호 ±0.5 너비로 그려짐
+//  → 그림의 시각은 '실제 시각'으로 저장하고 (봉 가운데 = 시작 + 봉 길이/2), 화면에 그릴 때 봉 길이/2를 빼서 봉 번호로 바꿈
+//  그래서 1분봉에서 그린 점은 15분봉에서 그 분이 속한 15분 캔들 안에, 4시간봉에서 그린 채널은 1시간봉에서도 같은 시각·가격을 지나감
+const tfHalf = () => TFS[P.tf].ms / 2;
+const t2l = t => t2l0(t - tfHalf());
+const l2t = l => { const t = l2t0(l); return t == null ? null : t + tfHalf(); };
+function t2l0(t) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return null;
   if (t <= B[0].t) return (t - B[0].t) / tf;
   const n = B.length - 1; if (t >= B[n].t) return n + (t - B[n].t) / tf;
   let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (B[m].t <= t) lo = m; else hi = m; }
   return lo + (t - B[lo].t) / (B[hi].t - B[lo].t); }
-function l2t(l) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return null; const n = B.length - 1;
+function l2t0(l) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return null; const n = B.length - 1;
   if (l <= 0) return B[0].t + l * tf; if (l >= n) return B[n].t + (l - n) * tf;
   const i = Math.floor(l); return B[i].t + (l - i) * (B[i + 1].t - B[i].t); }
 const t2x = t => { const l = t2l(t); return l == null ? null : chart.timeScale().logicalToCoordinate(l); };
@@ -1760,7 +1773,7 @@ function toPt(x, y, raw) {
   if (!raw && DR.magnet && B[i]) { const b = B[i]; let best = null, bd = 1e9;
     for (const v of [b.o, b.h, b.l, b.c]) { const yy = p2y(v); if (yy == null) continue; const dd = Math.abs(yy - y); if (dd < bd) { bd = dd; best = v; } }
     if (best != null && (DR.magnet === 2 || bd < 14)) p = best; }
-  return { t:l2t(l), p }; }
+  return { t:l2t(l), p, c:1 }; }
 
 // ---------- 그리기 도우미: 그리면서 클릭 판정용 모양도 기록 ----------
 const LDASH = { solid:[], dashed:[7, 5], dotted:[2, 4] };
@@ -1822,7 +1835,7 @@ const sgn = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
 function barsBetween(t1, t2) { const a = t2l(t1), b = t2l(t2); return a == null || b == null ? 0 : Math.round(b - a); }
 function spanTxt(ms) { ms = Math.abs(ms); const m = Math.round(ms / 60000); if (m < 60) return m + "분"; const h = Math.floor(m / 60), mm = m % 60;
   if (h < 48) return h + "시간" + (mm ? " " + mm + "분" : ""); const d = Math.floor(h / 24), hh = h % 24; return d + "일" + (hh ? " " + hh + "시간" : ""); }
-function barsIn(t1, t2) { const a = Math.min(t1, t2), b = Math.max(t1, t2); return G.bars.filter(x => x.t >= a && x.t <= b); }
+function barsIn(t1, t2) { const a = Math.min(t1, t2), b = Math.max(t1, t2), tf = TFS[P.tf].ms; return G.bars.filter(x => x.t <= b && x.t + tf > a); }   // 봉이 차지하는 시간이 구간과 겹치면
 // 거래량 프로파일 (가격 칸 rows개, 봉 거래량을 고가~저가에 고르게 나눔), 70% 가치 영역
 function volProf(bars, rows) {
   if (!bars.length) return null; const lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h)); if (!(hi > lo)) return null;
@@ -1912,7 +1925,7 @@ const TOOLS = {
     const ang = Math.atan2(a.y - b.y, b.x - a.x); h.circ(a, 40, null, null, 1, "solid", Math.min(0, -ang), Math.max(0, -ang)); h.text((ang * 180 / Math.PI).toFixed(1) + "°", a.x + 46, a.y - 10, { fs:11 }); } },
   hline:{ g:"line", nm:"수평선", n:1, draw(h, d, P) { h.hline(P[0].y); h.text(fmtPd(d.pts[0].p), h.W - 2, P[0].y, { al:"right", bg:d.o.c, fg:"#fff", fs:11 }); if (d.o.text) h.text(d.o.text, 8, P[0].y - 9, { fg:d.o.c }); } },
   hray:{ g:"line", nm:"수평 광선", n:1, draw(h, d, P) { h.hline(P[0].y, P[0].x); h.text(fmtPd(d.pts[0].p), h.W - 2, P[0].y, { al:"right", bg:d.o.c, fg:"#fff", fs:11 }); } },
-  vline:{ g:"line", nm:"수직선", n:1, draw(h, d, P) { h.vline(P[0].x); h.text(hm(d.pts[0].t), P[0].x, h.H - 4, { al:"center", bl:"bottom", bg:d.o.c, fg:"#fff", fs:11 }); } },
+  vline:{ g:"line", nm:"수직선", n:1, draw(h, d, P) { h.vline(P[0].x); h.text(hm(d.pts[0].t - tfHalf()), P[0].x, h.H - 4, { al:"center", bl:"bottom", bg:d.o.c, fg:"#fff", fs:11 }); } },
   crossln:{ g:"line", nm:"십자선", n:1, draw(h, d, P) { h.vline(P[0].x); h.hline(P[0].y); h.text(fmtPd(d.pts[0].p), h.W - 2, P[0].y, { al:"right", bg:d.o.c, fg:"#fff", fs:11 }); } },
   pchan:{ g:"line", sub:"채널", nm:"평행 채널", n:3, draw(h, d, P) { const [a, b, c] = P, off = c.y - yOn(a, b, c.x), a2 = { x:a.x, y:a.y + off }, b2 = { x:b.x, y:b.y + off };
     h.poly([a, b, b2, a2], true, h.fill(null, 0.12), null); h.line(a, b, d.o.extL, d.o.extR); h.line(a2, b2, d.o.extL, d.o.extR); h.line(mid(a, a2), mid(b, b2), d.o.extL, d.o.extR, null, 1, "dashed"); } },
@@ -1993,8 +2006,8 @@ const TOOLS = {
   sine:{ g:"pat", sub:"사이클", nm:"사인 라인", n:2, draw(h, d, P) { const [a, b] = P, hw = b.x - a.x; if (Math.abs(hw) < 2) return; const mY = (a.y + b.y) / 2, amp = (a.y - b.y) / 2, pts = [];
     for (let x = -10; x <= h.W + 10; x += 2) pts.push({ x, y:mY + amp * Math.cos(Math.PI * (x - a.x) / hw) }); h.poly(pts, false, null); } },
   // ---------------- 예측·측정 ----------------
-  long:{ g:"fc", nm:"롱 포지션", n:1, make(p) { const r = rk(p), e = { t:p.t, p:p.p }, end = l2t(t2l(p.t) + 25); return [e, { t:end, p:p.p + 2 * r }, { t:end, p:p.p - r }]; }, post:syncPos, draw(h, d, P) { posTool(h, d, P, 1); } },
-  short:{ g:"fc", nm:"숏 포지션", n:1, make(p) { const r = rk(p), e = { t:p.t, p:p.p }, end = l2t(t2l(p.t) + 25); return [e, { t:end, p:p.p - 2 * r }, { t:end, p:p.p + r }]; }, post:syncPos, draw(h, d, P) { posTool(h, d, P, -1); } },
+  long:{ g:"fc", nm:"롱 포지션", n:1, make(p) { const r = rk(p), e = { t:p.t, p:p.p, c:1 }, end = l2t(t2l(p.t) + 25); return [e, { t:end, p:p.p + 2 * r, c:1 }, { t:end, p:p.p - r, c:1 }]; }, post:syncPos, draw(h, d, P) { posTool(h, d, P, 1); } },
+  short:{ g:"fc", nm:"숏 포지션", n:1, make(p) { const r = rk(p), e = { t:p.t, p:p.p, c:1 }, end = l2t(t2l(p.t) + 25); return [e, { t:end, p:p.p - 2 * r, c:1 }, { t:end, p:p.p + r, c:1 }]; }, post:syncPos, draw(h, d, P) { posTool(h, d, P, -1); } },
   forecast:{ g:"fc", nm:"예측", n:2, draw(h, d, P) { const [a, b] = d.pts, up = b.p >= a.p, cc = up ? "#089981" : "#F23645"; h.seg(P[0], P[1], cc, 2); h.head(P[0], P[1], 12, cc); dot(h, P[0], cc);
     h.text(fmtPd(b.p) + " (" + sgn(pct(a.p, b.p)) + ")\n" + barsBetween(a.t, b.t) + "봉 · " + spanTxt(b.t - a.t), P[1].x + 6, P[1].y, { bg:cc, fg:"#fff", fs:11 }); } },
   barspat:{ g:"fc", nm:"봉 패턴", n:3, draw(h, d, P) { const src = barsIn(d.pts[0].t, d.pts[1].t); h.rect(P[0], { x:P[1].x, y:P[1].y }, null, "#787B86", 1, "dotted");
@@ -2170,7 +2183,7 @@ WRAP.addEventListener("pointerdown", e => {
   else if (DR.mode === "measure") { consume = true;
     if (DR.tmp && DR.tmp._fixed) { DR.tmp = null; if (!DR.stay) setMode("cursor"); }
     else if (DR.tmp) DR.tmp._fixed = true;
-    else if (pt) { DR.tmp = [pt, { t:pt.t, p:pt.p }]; DR.tmp._down = { x:q.x, y:q.y }; } }
+    else if (pt) { DR.tmp = [pt, { t:pt.t, p:pt.p, c:1 }]; DR.tmp._down = { x:q.x, y:q.y }; } }
   else if (DR.mode === "eraser") { consume = true; const h = hitTest(q.x, q.y); if (h) { snapshot(); DR.list = DR.list.filter(x => x !== h.d); if (DR.sel === h.d) DR.sel = null; saveDrawings(); propBar(); } }
   else if (isTool(DR.mode)) { consume = true; const T = TOOLS[DR.mode];
     if (DR.creating) { if (T.n === "multi") addCreatePt(pt, raw); else addCreatePt(pt, raw); }
@@ -2190,7 +2203,7 @@ window.addEventListener("pointermove", e => {
   if (drag) { const d = drag.d, T = TOOLS[d.type];
     if (drag.hi >= 0) { if (T.screen) d.pts[drag.hi] = { fx:q.x / q.W, fy:q.y / q.H }; else if (pt) d.pts[drag.hi] = T.n === "free" ? rawPt : pt; }
     else if (rawPt && drag.start) { const dt = rawPt.t - drag.start.t, dp = rawPt.p - drag.start.p, dfx = q.x / q.W - drag.raw0.fx, dfy = q.y / q.H - drag.raw0.fy;
-      d.pts = drag.orig.map(p => p.fx != null ? { fx:p.fx + dfx, fy:p.fy + dfy } : { t:p.t + dt, p:p.p + dp }); }
+      d.pts = drag.orig.map(p => p.fx != null ? { fx:p.fx + dfx, fy:p.fy + dfy } : { t:p.t + dt, p:p.p + dp, c:1 }); }
     if (T.post) T.post(d); drawReq(); return; }
   if (DR.creating) { const c = DR.creating; if (c.n === "free") { if (rawPt) c.pts.push(rawPt); } else c.cur = c.screen ? { fx:q.x / q.W, fy:q.y / q.H } : pt; drawReq(); }
   if (DR.tmp && !DR.tmp._fixed && pt) { DR.tmp[1] = pt; drawReq(); }
@@ -2261,7 +2274,7 @@ function propBar(focusText) {
     else if (a === "set") openDset(d); else if (a === "lv") openDset(d, "lv");
     else if (a === "lock") { d.lock = !d.lock; saveDrawings(); propBar(); drawReq(); }
     else if (a === "clone") { snapshot(); const c = JSON.parse(JSON.stringify({ type:d.type, pts:d.pts, o:d.o })); c.id = Date.now().toString(36); const tf = TFS[P.tf].ms;
-      c.pts = c.pts.map(p => p.fx != null ? { fx:p.fx + 0.02, fy:p.fy + 0.02 } : { t:p.t + 5 * tf, p:p.p }); DR.list.push(c); DR.sel = c; saveDrawings(); propBar(); drawReq(); } });
+      c.pts = c.pts.map(p => p.fx != null ? { fx:p.fx + 0.02, fy:p.fy + 0.02 } : { t:p.t + 5 * tf, p:p.p, c:1 }); DR.list.push(c); DR.sel = c; saveDrawings(); propBar(); drawReq(); } });
   if (focusText && $("pText")) $("pText").focus();
 }
 
