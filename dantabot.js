@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-17 19:59";
+const VERSION = "2026-12-17 20:18";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -948,7 +948,7 @@ function gWsOpen() {
       if (i !== INST || gCoins().includes(INST)) gFast(i); } };
   ws.onclose = () => { if (W2.ws === ws) { W2.ws = null; W2.ok = false; W2.subs = new Set(); W2.tries++; if (gWsWant().size) setTimeout(gWsSync, Math.min(30e3, 2e3 * W2.tries)); } };
   ws.onerror = () => { try { ws.close(); } catch (e) {} }; }
-setInterval(() => { const W2 = GWS; if (W2.ws && W2.ok) { try { W2.ws.send("ping"); } catch (e) {} if (Date.now() - W2.last > 60e3) { try { W2.ws.close(); } catch (e) {} } } }, 20e3);   // 30초 조용하면 끊기므로
+setInterval(() => { const W2 = GWS; if (W2.ws && W2.ok) { try { W2.ws.send("ping"); } catch (e) {} if (Date.now() - W2.last > 60e3) { try { W2.ws.close(); } catch (e) {} } } }, 20e3).unref();   // 30초 조용하면 끊기므로 · unref: 'dantabot version' 같은 짧은 명령이 안 끝나는 일 없게
 const gWsFresh = i => GWS.ok && Date.now() - (GWS.at[i] || 0) < 10e3;
 const gBtc24 = () => { const p = GWS.px[INST], o = GWS.o24[INST]; return gWsFresh(INST) && o > 0 ? p / o - 1 : null; };
 // 진입·관리는 한 번에 하나씩 (실시간 확인이 여러 코인에서 동시에 와도 동시 개수·같은 코인 중복이 안 꼬이게)
