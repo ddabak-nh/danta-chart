@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-17 20:18";
+const VERSION = "2026-12-17 22:04";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1107,21 +1107,22 @@ async function tick(force) {
 //  OKX '종료된 포지션' 기록을 30초마다 보고 새로 정리된 포지션을 텔레그램으로 · 부분 정리는 이번에 정리된 만큼만
 //  봇 자동매매 포지션은 자동매매 끝남 메시지(💰/🩸)에서 따로 알려서 여기선 건너뜀
 const phVal = h => ({ u:+h.uTime, pnl:+h.realizedPnl || 0, sz:+h.closeTotalPos || 0, fee:+h.fee || 0, gp:+h.pnl || 0, fund:(+h.fundingFee || 0) + (+h.liqPenalty || 0) });
-const phKey = h => h.posId || (h.instId + ":" + h.cTime);
+const phKey = h => (h.posId || h.instId) + ":" + (h.cTime || "");      // posId는 같은 코인·방향이면 계속 같아서, 포지션을 연 시각(cTime)까지 붙여야 하나하나 구분돼요
 function phRec(h) { (S.phPos = S.phPos || {})[phKey(h)] = phVal(h); }
 const pNum = x => String(+(+x).toPrecision(6));
 const sg2 = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
 async function closeWatch() {
   if (!C.key || !C.tg || !C.tg.chat) return; let rows; try { rows = await priv("GET", "/api/v5/account/positions-history?instType=SWAP&limit=20"); } catch (e) { return; }
-  const R = S.phPos = S.phPos || {}, first = !S.phInit; S.phInit = 1;
+  let first = false; if (!S.phStart) { S.phStart = Date.now(); S.phPos = {}; first = true; }      // 이 기능을 켠 뒤 정리된 것만 알림 (그 전 기록은 조용히 표시만)
+  const R = S.phPos = S.phPos || {}; let sent = 0;
   for (const h of rows.slice().reverse()) { const k = phKey(h), pv = R[k], v = phVal(h); if (pv && pv.u === v.u) continue;
     const auto = (S.gpos && S.gpos[h.instId]) || (S.pos && h.instId === INST && v.u >= S.pos.at - 60e3);
     if (auto) continue;                                                    // 자동매매 쪽이 끝남 메시지에서 알림
-    R[k] = v; if (first || Date.now() - v.u > 2 * 864e5) continue;       // 처음 켤 때 있던 기록은 그냥 표시만
+    R[k] = v; if (first || v.u < S.phStart || Date.now() - v.u > 2 * 864e5 || sent >= 5) continue;   // 켜기 전 기록·오래된 기록은 표시만 · 한 번에 최대 5개
     const d = { pnl:v.pnl - (pv ? pv.pnl : 0), sz:v.sz - (pv ? pv.sz : 0), fee:v.fee - (pv ? pv.fee : 0), gp:v.gp - (pv ? pv.gp : 0), fund:v.fund - (pv ? pv.fund : 0) };
     if (!(d.sz > 0) && Math.abs(d.pnl) < 1e-9) continue;
     let mg = 0; try { const ii = await gInfo(h.instId); mg = +h.openAvgPx * (d.sz > 0 ? d.sz : v.sz) * ii.ct / Math.max(1, +h.lever || 1); } catch (e) {}
-    const lg = h.direction === "long", liq = h.type === "3" || h.type === "4", part = h.type === "1" || h.type === "4";
+    const lg = h.direction === "long", liq = h.type === "3" || h.type === "4", part = h.type === "1" || h.type === "4"; sent++;
     await tg((liq ? "⚠️ [강제청산]" : d.pnl >= 0 ? "💵 [정리 손익]" : "💸 [정리 손익]") + " " + h.instId.replace("-USDT-SWAP", "") + " " + (lg ? "롱" : "숏") + " " + (h.lever || "") + "x " + (h.mgnMode === "cross" ? "교차" : "격리") +
       " · " + (part ? "부분 " : pv ? "남은 " : "전량 ") + pNum(d.sz > 0 ? d.sz : v.sz) + "계약" +
       "\n진입 " + pNum(h.openAvgPx) + " → 정리 " + pNum(h.closeAvgPx) +
