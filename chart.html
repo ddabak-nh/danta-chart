@@ -386,7 +386,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-17 17:24", BUILD_NOTE = "\uc800\uc7a5\ub41c \ud0a4\uac00 \uc608\uc804 \ud615\uc2dd\uc774\uba74 \uc774\uc720\uc640 '\uc9c0\uc6b0\uace0 \ub2e4\uc2dc \uc5f0\uacb0' \ubc84\ud2bc \u00b7 \ud83d\udcc5 \uc218\uc775\ub960 \ub2ec\ub825 \u00b7 \uc624\ub298 \uc2e4\ud604 \uc190\uc775 %";
+const BUILD = "2026-12-17 17:34", BUILD_NOTE = "\uc548\uc804\uc7a5\uce58\ub85c \uba48\ucd94\uba74 2\uc2dc\uac04 \ub4a4 \uc790\ub3d9 \uc7ac\uc2dc\uc791 (\ub610 \uba48\ucd94\uba74 3\u00b74\uc2dc\uac04\u2026) \u00b7 \ud154\ub808\uadf8\ub7a8 \uc790\ub3d9\ub9e4\ub9e4 \uc9c4\uc785\u00b7\uc775\uc808\u00b7\uc190\uc808 \ud45c\uc2dc \u00b7 \uc608\uc804 \ud615\uc2dd \ud0a4 \uc9c0\uc6b0\uae30 \ubc84\ud2bc \u00b7 \ud83d\udcc5 \uc218\uc775\ub960 \ub2ec\ub825";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -4536,19 +4536,25 @@ const XST = { patx:{ nm:"패트릭 (BNF 조건 없이)", kind:"패트릭", desc:
 const stNm = st => (AU_ST[st] || XST[st] || { nm:st }).nm;
 const XTFS = [["5m", "5분"], ["15m", "15분"], ["1H", "1시간"], ["4H", "4시간"]];
 // ---------- 🛑 안전장치 카드 ----------
-const GUARDDEF0 = { on:true, n:3, scope:"all", lossOn:true, loss:15 };
+const GUARDDEF0 = { on:true, n:3, scope:"all", lossOn:true, loss:15, re:true, reH:2, reStep:1 };
 const STKO = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파비오", gap:"이격" };
 function srvGuardCard(d) {
   if (!d.guard) return "";                                               // 서버 봇이 예전 버전
   const G = d.guard, D = d.guardDef || GUARDDEF0, g = d.gst || {}, trip = d.mode === "off" && g.tripped, n2 = x => (+x).toLocaleString("en-US", { maximumFractionDigits:2 });
   let h = '<div class="aucard gdc' + (trip ? " trip" : "") + '"><b>🛑 안전장치 (자동 멈춤)</b>';
   if (trip) h += '<div class="gdtrip">🛑 ' + hm(g.tripped.at) + " 자동매매를 멈췄어요 — " + esc(g.tripped.why) +
-    "<br><small>열린 포지션의 손절·익절은 서버가 계속 관리해요. 다시 켜려면 위에서 모드(자동 주문·확인 후 진입)를 고르세요 — 연속 손절·손실은 처음부터 다시 세요.</small></div>";
+    ((g.re || {}).all && g.re.all.at ? '<br>⏰ <b>' + hm(g.re.all.at) + "</b>에 자동으로 다시 켜요 (" + g.re.all.cnt + "번째 멈춤 · " + g.re.all.h + '시간 쉼) <button class="lnk" data-grc="1">계속 꺼 두기</button>' : "") +
+    "<br><small>열린 포지션의 손절·익절은 서버가 계속 관리해요. 지금 바로 켜려면 위에서 모드(자동 주문·확인 후 진입)를 고르세요 — 연속 손절·손실은 처음부터 다시 세요.</small></div>";
+  Object.entries(g.re || {}).filter(([k, r]) => k !== "all" && r.at).forEach(([k, r]) => { h += '<div class="gdtrip">⏰ ' + esc(STKO[k] || k) + " — 연속 손절로 꺼짐 · <b>" + hm(r.at) + "</b>에 다시 켜요 (" + r.cnt + "번째) <small>체크를 바꾸면 예약 취소</small></div>"; });
   h += '<div class="xgrid"><label class="cb"><input type="checkbox" data-gd="on"' + (G.on ? " checked" : "") + '> 연속 손절</label><label><input type="number" min="1" max="20" step="1" data-gd="n" value="' + G.n + '" style="width:44px"> 번이면</label>' + rsBtn("gd:n", +G.n !== +D.n, D.n + "번") +
     '<label><select data-gd="scope"><option value="all"' + (G.scope !== "st" ? " selected" : "") + '>전체 자동매매 멈춤</option><option value="st"' + (G.scope === "st" ? " selected" : "") + ">그 전략만 끄기</option></select></label>" +
     rsBtn("gd:scope", G.scope !== D.scope, "전체 멈춤") + rsBtn("gd:on", !!G.on !== !!D.on, "켬") + "</div>" +
     '<div class="xgrid"><label class="cb"><input type="checkbox" data-gd="lossOn"' + (G.lossOn ? " checked" : "") + '> 기준 잔고에서</label><label><input type="number" min="1" max="90" step="1" data-gd="loss" value="' + G.loss + '" style="width:44px"> % 잃으면 전체 멈춤</label>' +
-    rsBtn("gd:loss", +G.loss !== +D.loss, D.loss + "%") + rsBtn("gd:lossOn", !!G.lossOn !== !!D.lossOn, "켬") + "</div>";
+    rsBtn("gd:loss", +G.loss !== +D.loss, D.loss + "%") + rsBtn("gd:lossOn", !!G.lossOn !== !!D.lossOn, "켬") + "</div>" +
+    (G.reH != null ? '<div class="xgrid"><label class="cb"><input type="checkbox" data-gd="re"' + (G.re ? " checked" : "") + '> 멈추면 자동으로 다시 켜기</label>' +
+      '<label>처음 <input type="number" min="0.5" max="48" step="0.5" data-gd="reH" value="' + G.reH + '" style="width:48px"> 시간 뒤' + rsBtn("gd:reH", +G.reH !== +D.reH, D.reH + "시간") + "</label>" +
+      '<label>또 멈출 때마다 +<input type="number" min="0" max="24" step="0.5" data-gd="reStep" value="' + G.reStep + '" style="width:44px"> 시간' + rsBtn("gd:reStep", +G.reStep !== +D.reStep, "+" + D.reStep + "시간") + "</label>" + rsBtn("gd:re", !!G.re !== !!D.re, "켬") + "</div>" +
+      '<div class="note" style="margin:0">예: ' + G.reH + "시간 → " + (+G.reH + +G.reStep) + "시간 → " + (+G.reH + 2 * G.reStep) + "시간 … · 마지막 멈춤 뒤 24시간 동안 안 멈추면 다시 " + G.reH + "시간부터 · 다시 켤 때 기준 잔고는 그때 잔고로 새로 잡아요</div>" : "");
   const L = ["지금 연속 손절 <b>" + (g.streak || 0) + "번</b>" + (G.scope === "st" ? Object.entries(g.sst || {}).filter(x => x[1] > 0).map(([k, v]) => " · " + (STKO[k] || k) + " " + v + "번").join("") : "")];
   if (g.base > 0) L.push("기준 " + n2(g.base + (g.tin || 0)) + " USDT (" + hm(g.baseAt) + ") → 지금 " + (g.eq ? n2(g.eq) : "-") + " USDT" + (g.dd != null ? ' <b class="' + (g.dd >= 0 ? "up" : "dn") + '">' + (g.dd >= 0 ? "+" : "") + (+g.dd).toFixed(1) + "%</b>" : ""));
   else L.push("기준 잔고는 자동 주문·확인 후 진입을 켤 때 그 순간 잔고로 잡아요");
@@ -4742,6 +4748,7 @@ function srvRender() {
   el.querySelectorAll("[data-flt]").forEach(x => x.onchange = () => { const k = x.dataset.flt, v = x.type === "checkbox" ? x.checked : x.value; srvCfg({ flt:{ [k]:v } }, "신호 강도 필터를 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-gd]").forEach(x => x.onchange = () => { const k = x.dataset.gd, v = x.type === "checkbox" ? x.checked : k === "scope" ? x.value : +x.value; srvCfg({ guard:{ [k]:v } }, "안전장치를 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-grb]").forEach(b => b.onclick = () => srvCfg({ guardRebase:true }, "기준 잔고를 지금 잔고로 다시 잡았어요 (서버)"));
+  el.querySelectorAll("[data-grc]").forEach(b => b.onclick = () => srvCfg({ guardResumeCancel:true }, "자동 재시작 예약을 지웠어요 — 직접 켤 때까지 꺼져 있어요"));
   el.querySelectorAll("[data-dly]").forEach(x => x.onchange = () => { const st = x.dataset.dly, v = Math.max(0, Math.min(50, Math.round(+x.value || 0))); srvCfg({ dly:{ [st]:v } }, stNm(st) + ": 신호 뒤 " + v + "봉 기다렸다 진입 (서버)"); });
   el.querySelectorAll("[data-xo]").forEach(x => x.onchange = () => { const [st, k] = x.dataset.xo.split(":"), v = k === "dly" ? Math.max(0, Math.min(50, Math.round(+x.value || 0))) : x.type === "checkbox" ? x.checked : x.value; srvCfg({ xo:{ [st]:{ [k]:v } } }, XST[st].nm + " 설정을 바꿨어요 (서버)"); });
   el.querySelectorAll("[data-xl]").forEach(x => x.onchange = () => { const st = x.dataset.xl, v = Math.max(1, Math.min(20, Math.round(+x.value || 3))); srvCfg({ lev:{ [st]:v } }, XST[st].nm + " " + v + "배로 바꿨어요 (서버)"); });

@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-17 17:24";
+const VERSION = "2026-12-17 17:34";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -525,7 +525,7 @@ const XTF = { "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 }, XLTF = { "5m
 const XODEF = { patx:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false }, fab:{ tf:"15m", dly:7, tp:"sig", rvi:"off", adx:false } };   // rvi: 4H RVI 방향 필터 (off·sig·zero) · adx: 1H ADX 20 넘을 때만
 const clampD = v => Math.max(0, Math.min(50, Math.round(+v || 0)));
 // 🛑 안전장치: 연속 손절 n번(전체 또는 그 전략만) · 기준 잔고에서 loss% 잃으면 자동매매 멈춤
-const GUARDDEF = { on:true, n:3, scope:"all", lossOn:true, loss:15 };
+const GUARDDEF = { on:true, n:3, scope:"all", lossOn:true, loss:15, re:true, reH:2, reStep:1 };   // re: 멈춘 뒤 자동 재시작 · 처음 reH시간, 또 멈출 때마다 +reStep시간
 const LEVT = {   // 백테스트 [앞 구간 %, 뒤 구간 %, 가장 나쁜 달 %, 등급] — 잔고 전부 증거금, 수수료·펀딩비 포함
   bnf:{ 1:[12, 9, -4, "ok"], 2:[24, 17, -8, "ok"], 3:[36, 26, -13, "추천"], 5:[60, 44, -21, "추천"], 7:[84, 51, -30, "주의"], 10:[103, 58, -50, "위험"], 15:[90, 66, -74, "위험"], 20:[49, 118, -38, "위험"] },
   pat:{ 1:[7, 6, -3, "ok"], 2:[15, 12, -6, "ok"], 3:[22, 18, -9, "추천"], 5:[36, 31, -14, "추천"], 7:[51, 43, -20, "주의"], 10:[72, 62, -29, "위험"], 15:[109, 92, -43, "위험"], 20:[145, 123, -57, "위험"] } };
@@ -779,17 +779,32 @@ async function enter(s, how) {           // how === "go": 확인 후 진입에�
 
 // ---------- 🛑 안전장치 ----------
 function guardReset() { S.guard = Object.assign(S.guard || {}, { streak:0, sst:{}, base:null, baseAt:0, tin:0, tinAt:0, tripped:null }); saveSt(); }   // 모드를 다시 켜면 처음부터
+// ⏰ 멈춘 뒤 자동 재시작: 처음 2시간 → 또 멈추면 3시간 → 4시간 … (설정: reH · reStep)
+//  마지막으로 멈춘 뒤 24시간 안에 또 멈추면 한 시간씩 늘고, 24시간 넘게 안 멈추면 다시 처음부터 · 직접 모드를 바꾸면 예약 취소
+const MODEKO = { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" };
+function guardResumeSet(key) { const G2 = C.guard || GUARDDEF, g = S.guard = S.guard || {}; if (!G2.re) return "\n다시 켜려면 차트 🤖 칸에서 모드를 고르거나 텔레그램 /자동 · /확인";
+  const R = g.re = g.re || {}, pv = R[key], now = Date.now(), cnt = pv && now - (pv.trip || 0) < 864e5 ? (pv.cnt || 0) + 1 : 1;
+  const h = Math.max(0.5, +G2.reH || 2) + (cnt - 1) * Math.max(0, +G2.reStep || 0), at = now + h * 36e5; R[key] = { at, cnt, trip:now, h }; saveSt();
+  return "\n⏰ " + h + "시간 뒤 " + kst(at) + "에 자동으로 다시 켜요 (" + cnt + "번째 멈춤 · 또 멈추면 " + (h + Math.max(0, +G2.reStep || 0)) + "시간)\n그 전에 켜려면 차트 🤖 칸에서 모드를 고르거나 /자동 · /확인, 계속 꺼 두려면 /끔"; }
+function guardResumeCancel() { const g = S.guard; if (g && g.re) { delete g.re; saveSt(); } }      // 직접 모드를 바꾸면 예약·횟수 지움
+async function guardResumeTick() { const g = S.guard || {}, R = g.re || {}, G2 = C.guard || GUARDDEF, step = Math.max(0, +G2.reStep || 0);
+  for (const [k, r] of Object.entries(R)) { if (!r.at || Date.now() < r.at) continue; r.at = 0; saveSt();
+    if (k === "all") { if (C.mode !== "off") continue; const m = (g.tripped && g.tripped.prev) || "live"; if (m !== "alert" && !C.key) continue;
+      C.mode = LASTMODE = m; S.since = Date.now(); markOld(); guardReset(); saveCfg();
+      await note("▶️ 자동매매를 다시 켰어요 (" + r.h + "시간 쉬고) · 모드 " + (MODEKO[m] || m) + "\n연속 손절·기준 잔고는 지금부터 다시 세요 · 24시간 안에 또 멈추면 " + (r.h + step) + "시간 뒤에 켜요"); }
+    else { if (C.on[k]) continue; C.on[k] = true; g.sst = g.sst || {}; g.sst[k] = 0; S.xsince = Object.assign(S.xsince || {}, { [k]:Date.now() }); saveCfg(); saveSt();
+      await note("▶️ " + (NM[k] || "이격 역추세") + " 전략을 다시 켰어요 (" + r.h + "시간 쉬고) · 24시간 안에 또 멈추면 " + (r.h + step) + "시간 뒤에 켜요"); } } }
 async function guardTrip(why) {
   if (C.mode === "off") return; const g = S.guard = S.guard || {}; g.tripped = { at:Date.now(), why, prev:C.mode };
   C.mode = LASTMODE = "off"; saveCfg(); saveSt();
-  await note("🛑 자동매매를 멈췄어요 — " + why + "\n새 진입은 안 하고, 이미 열린 포지션의 손절·익절은 계속 관리해요.\n다시 켜려면 차트 🤖 칸에서 모드를 고르거나 텔레그램 /자동 · /확인 (기록은 처음부터 다시 세요)", 1); }
+  await note("🛑 자동매매를 멈췄어요 — " + why + "\n새 진입은 안 하고, 이미 열린 포지션의 손절·익절은 계속 관리해요." + guardResumeSet("all"), 1); }
 async function guardRes(st, pnl) {                    // 자동 포지션이 끝날 때마다: 손실이면 연속 손절 +1, 이익이면 0
   if (pnl == null || !isFinite(pnl)) return; const g = S.guard = S.guard || {}; g.sst = g.sst || {}; const loss = pnl < 0;
   g.streak = loss ? (g.streak || 0) + 1 : 0; g.sst[st] = loss ? (g.sst[st] || 0) + 1 : 0;
   g.last = [{ at:Date.now(), st, pnl:+pnl.toFixed(4) }].concat(g.last || []).slice(0, 20); saveSt();
   const G2 = C.guard || GUARDDEF; if (!G2.on || !loss) return;
   if (G2.scope === "st") { if (g.sst[st] >= G2.n) { g.sst[st] = 0; C.on[st] = false; saveCfg(); saveSt();
-      await note("🛑 " + (NM[st] || "이격 역추세") + " — 연속 손절 " + G2.n + "번이라 이 전략만 껐어요 (다른 전략은 그대로) · 다시 켜려면 차트 🤖 칸에서 체크", 1); } }
+      await note("🛑 " + (NM[st] || "이격 역추세") + " — 연속 손절 " + G2.n + "번이라 이 전략만 껐어요 (다른 전략은 그대로)" + guardResumeSet(st), 1); } }
   else if (g.streak >= G2.n) await guardTrip("연속 손절 " + g.streak + "번 (마지막: " + (SHORT[st] || "이격") + " " + pnl.toFixed(2) + " USDT)"); }
 async function guardCheck() {                         // 기준 잔고(자동매매를 켠 때) 대비 Trading 총자산이 loss% 줄면 멈춤 — 옮긴 돈(입금·출금)은 기준에 더하고 뺌
   const G2 = C.guard || GUARDDEF; if (!G2.lossOn || !C.key || (C.mode !== "live" && C.mode !== "confirm")) return;
@@ -1033,13 +1048,14 @@ async function tick(force) {
   try {
     C = loadCfg();
     if (LASTMODE !== null && C.mode !== LASTMODE) {                       // dantabot mode … 로 바뀜 → 그 전에 지난 신호는 건너뜀
-      if (C.mode !== "off") { S.since = Date.now(); markOld(); guardReset(); }
+      if (C.mode !== "off") { S.since = Date.now(); markOld(); guardReset(); } guardResumeCancel();
       await note("모드 바뀜: " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode] || C.mode)); }
     LASTMODE = C.mode;
     await tgPoll();
     if (C.mode !== "off" || force) await loadBars(force);
     try { if (W.b4.length) W.osc = await oscBtc(); } catch (e) {}
     try { await pendExpire(); } catch (e) {}
+    try { await guardResumeTick(); } catch (e) {}
     try { await guardCheck(); } catch (e) {}
     if (S.pos && C.key) await watch();
     if (C.mode !== "off") {
@@ -1067,7 +1083,8 @@ async function statusText() {
   if (C.key) { try { await syncTime(); L.push("Trading 가용: " + (await avail()).toFixed(2) + " USDT"); } catch (e) { L.push("잔고 확인 실패 — " + e.message); } }
   { const G2 = C.guard || GUARDDEF, g = S.guard || {};
     L.push("🛑 안전장치: 연속 손절 " + (G2.on ? G2.n + "번(지금 " + (g.streak || 0) + "번) → " + (G2.scope === "st" ? "그 전략만 끔" : "전체 멈춤") : "끔") + " · 손실 " + (G2.lossOn ? G2.loss + "%" + (g.dd != null ? "(지금 " + g.dd.toFixed(1) + "%)" : "") + " → 멈춤" : "끔"));
-    if (g.tripped && C.mode === "off") L.push("   멈춤: " + kst(g.tripped.at) + " " + g.tripped.why); }
+    if (g.tripped && C.mode === "off") L.push("   멈춤: " + kst(g.tripped.at) + " " + g.tripped.why);
+    Object.entries(g.re || {}).filter(([k, r]) => r.at).forEach(([k, r]) => L.push("   ⏰ " + (k === "all" ? "자동매매" : NM[k] || "이격") + " 자동 재시작 " + kst(r.at) + " (" + r.cnt + "번째 멈춤)")); }
   if (S.pos) { const A = S.pos; L.push("자동 포지션: " + (SHORT[A.st] || A.st) + " " + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 " + A.lev + "배 · 손절 " + px1(A.sl) + " · 익절 " + (A.noTp ? "직접 정리" : A.tp ? px1(A.tp) : "거는 중") + " · " + kst(A.at) + " 진입"); }
   else L.push("자동 포지션: 없음");
   if (!W.b4.length) { try { await loadBars(true); } catch (e) {} }
@@ -1104,10 +1121,10 @@ async function tgPoll() { if (!C.tg.token || !C.tg.chat || TGB) return; TGB = tr
     saveSt(); } catch (e) {} finally { TGB = false; } }
 async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(status|상태|s)$/.test(c)) return tg(await statusText());
-  if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요"); }
-  if (/^\/?(alert|알림)$/.test(c)) { C.mode = LASTMODE = "alert"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 알림만 켰어요"); }
-  if (/^\/?(confirm|확인)$/.test(c)) { if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot web"); C.mode = LASTMODE = "confirm"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 '확인 후 진입'을 켰어요 — 신호가 오면 [✅ 진입] [⏭ 패스] 버튼이 와요"); }
-  if (/^\/?(live|자동|on)$/.test(c)) { if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot setup"); C.mode = LASTMODE = "live"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 자동 주문을 켰어요 · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래")); }
+  if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; guardResumeCancel(); saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요 (자동 재시작 예약도 지움)"); }
+  if (/^\/?(alert|알림)$/.test(c)) { guardResumeCancel(); C.mode = LASTMODE = "alert"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 알림만 켰어요"); }
+  if (/^\/?(confirm|확인)$/.test(c)) { guardResumeCancel(); if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot web"); C.mode = LASTMODE = "confirm"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 '확인 후 진입'을 켰어요 — 신호가 오면 [✅ 진입] [⏭ 패스] 버튼이 와요"); }
+  if (/^\/?(live|자동|on)$/.test(c)) { guardResumeCancel(); if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot setup"); C.mode = LASTMODE = "live"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 자동 주문을 켰어요 · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래")); }
   let m;
   if ((m = /^\/?(승인|approve)\s+(\d{6})$/.exec(c))) { const n = approve(m[2]); return n ? note("✅ 기기 '" + n + "' 연결 승인했어요 (차트에서 곧 연결돼요)") : tg("그 코드의 연결 요청이 없거나 5분이 지났어요"); }
   if (/^\/?(이격|gap)$/.test(c)) return tg(gStatusLines().join("\n") + "\n" + (S.gsig || []).slice(0, 5).map(x => "  " + kst(x.at) + " " + x.tf + " " + x.inst + " " + x.gap + "% " + (x.act || "")).join("\n"));
@@ -1268,7 +1285,7 @@ function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
   const b = bnfDir(Date.now());
   return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR, guard:C.guard, guardDef:GUARDDEF,
-    gst:(g => ({ streak:g.streak || 0, sst:g.sst || {}, base:g.base || null, baseAt:g.baseAt || 0, tin:g.tin || 0, eq:g.eq || null, eqAt:g.eqAt || 0, dd:g.dd == null ? null : g.dd, tripped:g.tripped || null, last:(g.last || []).slice(0, 6) }))(S.guard || {}),
+    gst:(g => ({ streak:g.streak || 0, sst:g.sst || {}, base:g.base || null, baseAt:g.baseAt || 0, tin:g.tin || 0, eq:g.eq || null, eqAt:g.eqAt || 0, dd:g.dd == null ? null : g.dd, tripped:g.tripped || null, re:g.re || {}, last:(g.last || []).slice(0, 6) }))(S.guard || {}),
     xsig:{ patx:W.xsig.patx.slice(0, 5).map(sl), fab:W.xsig.fab.slice(0, 5).map(sl) }, xat:W.xat || 0, xprefs:UPF.at > 0, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
     pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
@@ -1313,10 +1330,10 @@ function startApi() {
         return send(200, { items:cur, now:Date.now() }); }
       if (p === "/api/cfg" && req.method === "POST") { const ch = [];
         if (d.gp && typeof d.gp === "object") { const bad = gpCheck(d.gp); if (bad.length) return send(400, { error:"이격 설정을 저장하지 않았어요 — 범위를 벗어난 값: " + bad.join(", ") }); }
-        if (["off", "alert", "confirm", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; if (d.mode !== "off") { S.since = Date.now(); markOld(); guardReset(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[d.mode]); }
+        if (["off", "alert", "confirm", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; guardResumeCancel(); if (d.mode !== "off") { S.since = Date.now(); markOld(); guardReset(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[d.mode]); }
         const xs = st => { S.xsince = S.xsince || {}; S.xsince[st] = Date.now(); saveSt(); };          // 켜거나 조건 바꾸기 전 신호로는 안 들어감
         for (const st of ["bnf", "pat", "patx", "fab"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }
-          if (d.on && typeof d.on[st] === "boolean" && d.on[st] !== !!C.on[st]) { C.on[st] = d.on[st]; if (d.on[st]) { xs(st); if (S.guard && S.guard.sst) S.guard.sst[st] = 0; } ch.push(NM[st] + (d.on[st] ? " 켬" : " 끔")); } }
+          if (d.on && typeof d.on[st] === "boolean" && d.on[st] !== !!C.on[st]) { C.on[st] = d.on[st]; if (S.guard && S.guard.re) delete S.guard.re[st]; if (d.on[st]) { xs(st); if (S.guard && S.guard.sst) S.guard.sst[st] = 0; } ch.push(NM[st] + (d.on[st] ? " 켬" : " 끔")); } }
         if (d.dly && typeof d.dly === "object") for (const st of ["bnf", "pat"]) { if (d.dly[st] == null || !(+d.dly[st] >= 0 && +d.dly[st] <= 50)) continue; const v = clampD(d.dly[st]);
           if (v !== clampD(C.dly[st])) { C.dly[st] = v; W.re = true; xs(st); ch.push(NM[st] + " 신호 뒤 " + v + "봉 기다림"); } }
         if (d.xo && typeof d.xo === "object") for (const st of ["patx", "fab"]) { const x = d.xo[st], o = C.xo[st]; if (!x || typeof x !== "object") continue; const bf = JSON.stringify(o);
@@ -1327,9 +1344,12 @@ function startApi() {
         if (d.guard && typeof d.guard === "object") { const G2 = C.guard, x = d.guard, bf = JSON.stringify(G2);          // 🛑 안전장치 설정
           if (typeof x.on === "boolean") G2.on = x.on; if (x.n != null && +x.n >= 1 && +x.n <= 20) G2.n = Math.round(+x.n); if (["all", "st"].includes(x.scope)) G2.scope = x.scope;
           if (typeof x.lossOn === "boolean") G2.lossOn = x.lossOn; if (x.loss != null && +x.loss >= 1 && +x.loss <= 90) G2.loss = +x.loss;
-          if (JSON.stringify(G2) !== bf) ch.push("안전장치 (연속 손절 " + (G2.on ? G2.n + "번 → " + (G2.scope === "st" ? "그 전략만 끔" : "전체 멈춤") : "끔") + " · 손실 " + (G2.lossOn ? G2.loss + "% → 멈춤" : "끔") + ")"); }
+          if (typeof x.re === "boolean") G2.re = x.re; if (x.reH != null && +x.reH >= 0.5 && +x.reH <= 48) G2.reH = +x.reH; if (x.reStep != null && +x.reStep >= 0 && +x.reStep <= 24) G2.reStep = +x.reStep;
+          if (G2.re === false) guardResumeCancel();
+          if (JSON.stringify(G2) !== bf) ch.push((G2.re ? "자동 재시작 " + G2.reH + "시간 +" + G2.reStep + "시간씩 · " : "자동 재시작 끔 · ") + "안전장치 (연속 손절 " + (G2.on ? G2.n + "번 → " + (G2.scope === "st" ? "그 전략만 끔" : "전체 멈춤") : "끔") + " · 손실 " + (G2.lossOn ? G2.loss + "% → 멈춤" : "끔") + ")"); }
+        if (d.guardResumeCancel) { guardResumeCancel(); ch.push("자동 재시작 예약 취소 (계속 꺼 둠)"); }
         if (d.guardRebase) { S.guard = Object.assign(S.guard || {}, { base:null, baseAt:0, tin:0, tinAt:0 }); saveSt(); ch.push("안전장치 기준 잔고를 지금으로 다시 잡음"); }
-        if (d.on && typeof d.on.gap === "boolean" && d.on.gap !== !!C.on.gap) { C.on.gap = d.on.gap; if (d.on.gap && S.guard && S.guard.sst) S.guard.sst.gap = 0; ch.push("이격 전략 " + (d.on.gap ? "켬" : "끔")); }
+        if (d.on && typeof d.on.gap === "boolean" && d.on.gap !== !!C.on.gap) { C.on.gap = d.on.gap; if (S.guard && S.guard.re) delete S.guard.re.gap; if (d.on.gap && S.guard && S.guard.sst) S.guard.sst.gap = 0; ch.push("이격 전략 " + (d.on.gap ? "켬" : "끔")); }
         if (d.flt && typeof d.flt === "object") { const F = C.flt, bf = JSON.stringify(F);
           for (const k of ["bnfCci", "patAdx", "rviAlert"]) if (typeof d.flt[k] === "boolean") F[k] = d.flt[k];
           if (["sig", "zero", "off"].includes(d.flt.patRvi)) F.patRvi = d.flt.patRvi;
@@ -1385,4 +1405,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { guardRes, guardCheck, guardTrip, guardReset, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
