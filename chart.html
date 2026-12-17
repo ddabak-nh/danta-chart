@@ -225,6 +225,14 @@
   .fhd { display:flex; align-items:baseline; gap:8px; cursor:pointer; user-select:none; margin:8px 0 4px; flex:1; min-width:0; } .fhd b { white-space:nowrap; } .fhd:hover b { color:#2962FF; } .fsm { font-size:12px; color:#6a6d78; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #oBal .orow .fhd { margin:0; }
   .trs { margin:6px 0; } #oTrD summary { cursor:pointer; font-size:12.5px; color:#2962FF; margin:2px 0; }
+  .pview { margin:6px 0 2px !important; } .pview button { flex:1; font-weight:600; }
+  .pcalH { display:flex; align-items:center; justify-content:space-between; margin:8px 0 2px; } .pcalH b { font-size:16px; } .pcalH button { padding:2px 12px; font-size:16px; } .pcalH button:disabled { opacity:.3; }
+  .pcalS { font-size:12px; color:#6a6d78; margin:2px 0 7px; text-align:center; }
+  .pcalG { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px; } .pcalG .wd { text-align:center; font-size:11px; color:#9598a1; padding:1px 0 2px; } .pcalG .wd.su { color:#F23645; } .pcalG .wd.sa { color:#2962FF; }
+  .pcd { min-height:50px; border-radius:6px; background:#f4f5f8; padding:3px 4px; display:flex; flex-direction:column; align-items:flex-end; font-variant-numeric:tabular-nums; cursor:pointer; border:1px solid transparent; overflow:hidden; }
+  .pcd .dd { align-self:flex-start; font-size:10.5px; color:#6a6d78; line-height:1.2; } .pcd b { font-size:11.5px; margin-top:auto; line-height:1.2; white-space:nowrap; } .pcd small { font-size:10px; line-height:1.2; color:#434651; white-space:nowrap; }
+  .pcd.emp { background:none; cursor:default; } .pcd.today { border-color:#2962FF; } .pcd.sel { box-shadow:inset 0 0 0 2px #131722; } .pcd.fut { opacity:.45; }
+  .pcdD { margin:9px 0 4px; font-size:12.5px; line-height:1.5; padding:6px 8px; background:#f8f9fd; border-radius:8px; }
   @media (max-width:900px) { #pnlBox { top:auto; bottom:0; left:0; right:0; transform:none; width:100%; border-radius:14px 14px 0 0; max-height:88dvh; padding-bottom:env(safe-area-inset-bottom); } }
   #oModal { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:60; display:none; align-items:center; justify-content:center; }
   .mbox { background:#fff; border-radius:12px; padding:14px 16px; width:min(430px, 92vw); max-height:86vh; overflow:auto; }
@@ -378,7 +386,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-17 00:43", BUILD_NOTE = "\uac00\uaca9 \uc606\uc5d0 \ub4f1\ub77d\ub960 (24\uc2dc\uac04 \uc804 \u00b7 \ud55c\uad6d 09\uc2dc \u00b7 \uc911\uad6d 0\uc2dc \uae30\uc900, \ub20c\ub7ec\uc11c \ubc14\uafc8) \u00b7 \uadf8\ub9bc\uc774 \ubd09\uc744 \ubc14\uafd4\ub3c4 \uac19\uc740 \uc790\ub9ac\uc5d0 \u00b7 \ube60\ub978 \uc8fc\ubb38 OPEN/CLOSE";
+const BUILD = "2026-12-17 16:29", BUILD_NOTE = "\ud83d\udcc5 \uc218\uc775\ub960 \ub2ec\ub825 (\ub0a0\ub9c8\ub2e4 \uc218\uc218\ub8cc\u00b7\ud380\ub529\ube44 \ube80 \uc21c\uc218\uc775\uacfc \uadf8\ub0a0 \uc2dc\uc791 \uc794\uace0 \ub300\ube44 %) \u00b7 \uc624\ub298 \uc2e4\ud604 \uc190\uc775 % \u00b7 \uac00\uaca9 \uc606 \ub4f1\ub77d\ub960";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -2928,12 +2936,16 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
   const BB = $("oBalBox"); if (BB) BB.style.display = "";
   if (typeof pnlKick === "function") pnlKick();
   const td = typeof pnlToday === "function" ? pnlToday() : null;
-  const fb = OXF().bal, tdTxt = td ? '<b class="' + (td.net >= 0 ? "up" : "dn") + '">' + (td.net >= 0 ? "+" : "") + f2(td.net) + "</b>" : "";
+  // 오늘 실현 손익 % = 오늘 실현 ÷ 하루 시작 때 총 증거금 (지금 총액 − 미실현 손익 − 오늘 실현 손익 · 오늘 넣고 뺀 돈은 반영 안 됨)
+  const tot = OX.bal ? +(OX.bal.usdt || OX.bal.eq) || 0 : 0, base0 = td ? tot - (+OX.bal.upl || 0) - td.net : 0, tdPct = td && base0 > 0 ? td.net / base0 * 100 : null;
+  const pctS = tdPct == null ? "" : (tdPct >= 0 ? "+" : "") + tdPct.toFixed(2) + "%";
+  const fb = OXF().bal, tdTxt = td ? '<b class="' + (td.net >= 0 ? "up" : "dn") + '">' + (td.net >= 0 ? "+" : "") + f2(td.net) + (pctS ? " (" + pctS + ")" : "") + "</b>" : "";
   $("oTr").style.display = fb ? "none" : "";
   $("oBal").innerHTML = '<div class="orow">' + foldH("bal", "계정", OX.bal ? "가용 " + f2(OX.bal.avail) + " USDT" + (td ? " · 오늘 " + tdTxt : "") : "") + '<button id="oRef" class="lnk">새로고침</button></div>' + (fb ? "" : '<div class="note" style="margin:0 0 6px;color:inherit">' +
     (OX.bal ? "거래(Trading) 가용 <b>" + f2(OX.bal.avail) + " USDT</b> · 총 " + f2(OX.bal.usdt || OX.bal.eq) + " — 주문은 이 가용 잔고를 전부 써요" +
       (OX.fund != null ? '<br><span style="opacity:.75">자금(Funding) <b>' + f2(OX.fund) + " USDT</b> — 보관용, 주문엔 안 써요</span>" : "") : "불러오는 중…") + "</div>" +
-    '<div class="orow"><span>오늘 실현 손익 ' + (td ? '<b class="' + (td.net >= 0 ? "up" : "dn") + '">' + (td.net >= 0 ? "+" : "") + f2(td.net) + " USDT</b> (" + td.rs.length + "건)" : "…") +
+    '<div class="orow"><span>오늘 실현 손익 ' + (td ? '<b class="' + (td.net >= 0 ? "up" : "dn") + '">' + (td.net >= 0 ? "+" : "") + f2(td.net) + " USDT</b> (" + td.rs.length + "건)" +
+      (pctS ? '<br><span title="하루 시작 때 총 증거금 ≈ 지금 총 ' + f2(tot) + " − 미실현 " + f2(+OX.bal.upl || 0) + " − 오늘 실현 " + f2(td.net) + " = " + f2(base0) + ' USDT 기준 (오늘 입출금은 반영 안 됨)">총 증거금 대비 <b class="' + (td.net >= 0 ? "up" : "dn") + '">' + pctS + '</b> <small style="opacity:.7">(시작 ' + f2(base0) + " USDT 기준)</small></span>" : "") : "…") +
     '</span><button id="oPnlB">📈 손익 보기</button></div>');
   const pb = $("oPnlB"); if (pb) pb.onclick = () => pnlOpen();
   let h = '<div class="ofs">';
@@ -4105,7 +4117,7 @@ function mLayout() {
 //  부분 청산한 포지션은 마지막으로 바뀐 시각(uTime)의 날짜로 셈
 // ====================================================================
 const PNL = { rows:[], at:0, busy:false, err:"", tried:false, hover:null, pts:[] };
-const PNLS = Object.assign({ per:"7d", sym:"all" }, (() => { try { return JSON.parse(localStorage.getItem("okxchart_pnl") || "{}"); } catch (e) { return {}; } })());
+const PNLS = Object.assign({ per:"7d", sym:"all", view:"sum" }, (() => { try { return JSON.parse(localStorage.getItem("okxchart_pnl") || "{}"); } catch (e) { return {}; } })());
 const pnlSave = () => { try { localStorage.setItem("okxchart_pnl", JSON.stringify(PNLS)); } catch (e) {} };
 const pf2 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:2, maximumFractionDigits:2 });
 const psg = x => (x > 0 ? "+" : x < 0 ? "−" : "") + pf2(Math.abs(x));
@@ -4144,6 +4156,11 @@ function pnlRender() {
   const ago = PNL.at ? Math.round((Date.now() - PNL.at) / 1000) : null;
   let h = '<div class="dsh"><b>📈 손익 (PnL)</b><button id="pnlR" class="lnk">' + (PNL.busy ? "불러오는 중…" : "새로고침") + '</button><button id="pnlX">✕</button></div><div class="pnlb">';
   if (!OX.keys) { B.innerHTML = h + '<div class="note">OKX 키를 연결하면 손익을 볼 수 있어요.</div></div>'; $("pnlX").onclick = pnlClose; return; }
+  h += '<div class="seg pview">' + [["sum", "📊 요약"], ["cal", "📅 수익률 달력"]].map(([k, n]) => '<button data-pv="' + k + '" class="' + ((PNLS.view === "cal") === (k === "cal") ? "on" : "") + '">' + n + "</button>").join("") + "</div>";
+  if (PNLS.view === "cal") { const sym0 = PNLS.sym === "all" ? "all" : P.sym;
+    h += '<div class="seg sm">' + [["all", "전체 코인"], [P.sym, P.sym]].map(([k, n]) => '<button data-ps="' + k + '" class="' + ((k === "all") === (PNLS.sym === "all") ? "on" : "") + '">' + n + "</button>").join("") + "</div>";
+    if (PNL.err) h += '<div class="bad">' + esc(PNL.err) + "</div>";
+    B.innerHTML = h + pcalHtml(sym0) + "</div>"; pnlBind(B); pcalBind(B); if (!PCAL.trAt) pcalTransfers(); return; }
   h += '<div class="seg sm">' + [["today", "오늘"], ["7d", "7일"], ["30d", "30일"], ["90d", "90일"]].map(([k, n]) => '<button data-pp="' + k + '" class="' + (PNLS.per === k ? "on" : "") + '">' + n + "</button>").join("") + "</div>" +
     '<div class="seg sm">' + [["all", "전체 코인"], [P.sym, P.sym]].map(([k, n]) => '<button data-ps="' + k + '" class="' + ((k === "all") === (PNLS.sym === "all") ? "on" : "") + '">' + n + "</button>").join("") + "</div>";
   if (PNL.err) h += '<div class="bad">' + esc(PNL.err) + "</div>";
@@ -4151,6 +4168,9 @@ function pnlRender() {
   const upl = OX.pos.filter(p => sym === "all" || p.instId === sym + "-USDT-SWAP").reduce((a, p) => a + (+p.upl || 0), 0);
   const n = S.rs.length, wr = n ? S.win / n * 100 : 0, pf = S.sl < 0 ? S.sw / -S.sl : null;
   h += '<div class="pnlhero"><span>실현 손익 · ' + ({ today:"오늘", "7d":"최근 7일", "30d":"최근 30일", "90d":"최근 90일" }[PNLS.per]) + (sym === "all" ? "" : " · " + sym) + '</span><b class="' + pcl(S.net) + '">' + psg(S.net) + ' <small>USDT</small></b>' +
+    (() => { if (sym !== "all" || !OX.bal) return "";                      // 기간 시작 때 총 증거금 대비 % (지금 총액 − 미실현 − 기간 실현 · 입출금은 반영 안 됨)
+      const tot = +(OX.bal.usdt || OX.bal.eq) || 0, b0 = tot - (+OX.bal.upl || 0) - S.net; if (!(b0 > 0)) return "";
+      const v = S.net / b0 * 100; return '<span title="기간 시작 때 총 증거금 ≈ ' + b0.toFixed(2) + ' USDT 기준 (그 사이 입출금은 반영 안 됨)">총 증거금 대비 <b class="' + pcl(S.net) + '">' + (v >= 0 ? "+" : "") + v.toFixed(2) + "%</b></span>"; })() +
     '<span>미실현 (지금 포지션) <b class="' + pcl(upl) + '">' + psg(upl) + "</b></span></div>";
   const tile = (k, v, c) => '<div class="pt"><span>' + k + "</span><b" + (c ? ' class="' + c + '"' : "") + ">" + v + "</b></div>";
   h += '<div class="pgrid">' + tile("거래", n + "건 (" + S.win + "승 " + S.loss + "패)") + tile("승률", n ? wr.toFixed(0) + "%" : "–") +
@@ -4171,11 +4191,70 @@ function pnlRender() {
         '<b class="' + pcl(v) + '">' + psg(v) + "</b></div>"; }).join("") + "</div>" + (n > 100 ? '<div class="note">최근 100건만 보여요</div>' : "")
       : '<div class="note">' + (PNL.busy && !PNL.at ? "불러오는 중…" : "이 기간에 종료된 포지션이 없어요") + "</div>");
   h += '<div class="note">OKX \'종료된 포지션\' 기록 기준 (최근 3개월까지). 실현 손익 = 가격 손익 + 수수료 + 펀딩비. 부분 청산은 마지막 청산 시각 날짜로 셈.' + (ago != null ? " · " + (ago < 60 ? ago + "초" : Math.round(ago / 60) + "분") + " 전 기준" : "") + "</div></div>";
-  B.innerHTML = h;
-  $("pnlX").onclick = pnlClose; $("pnlR").onclick = () => pnlLoad(true);
+  B.innerHTML = h; pnlBind(B);
   B.querySelectorAll("[data-pp]").forEach(b => b.onclick = () => { PNLS.per = b.dataset.pp; pnlSave(); pnlRender(); });
-  B.querySelectorAll("[data-ps]").forEach(b => b.onclick = () => { PNLS.sym = b.dataset.ps === "all" ? "all" : "cur"; pnlSave(); pnlRender(); });
   pnlChart(S, from); }
+function pnlBind(B) { $("pnlX").onclick = pnlClose; $("pnlR").onclick = () => { pnlLoad(true); if (PNLS.view === "cal") pcalTransfers(true); };
+  B.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => { PNLS.view = b.dataset.pv; pnlSave(); pnlRender(); });
+  B.querySelectorAll("[data-ps]").forEach(b => b.onclick = () => { PNLS.sym = b.dataset.ps === "all" ? "all" : "cur"; pnlSave(); pnlRender(); }); }
+
+// ====================================================================
+// 📅 수익률 달력 — 날마다 순수익(수수료·펀딩비 뺀 실현 손익)과 그날 시작 때 총 증거금 대비 %
+//  그날 시작 잔고 ≈ 지금 총 증거금(미실현 뺀 현금) − 그 뒤 실현 손익 − 그 뒤 자금↔거래 이동(입출금)
+//  입출금 기록 = OKX 계정 기록(bills-archive, 이동만) · 서버 봇이 아직 이 기능을 허용 안 하면 입출금 없이 계산
+// ====================================================================
+const PCAL = { ym:null, sel:null, tr:null, trAt:0, trErr:"", busy:false };
+async function pcalTransfers(force) { if (!OX.keys || PCAL.busy || (!force && PCAL.trAt && Date.now() - PCAL.trAt < 300000)) return; PCAL.busy = true;
+  try { let out = [], after = "";
+    for (let i = 0; i < 5; i++) { const d = await priv("GET", "/api/v5/account/bills-archive?type=1&ccy=USDT&limit=100" + (after ? "&after=" + after : ""));
+      out = out.concat(d); if (d.length < 100) break; after = d[d.length - 1].billId; }
+    PCAL.tr = out.map(b => ({ t:+b.ts, v:+b.balChg || 0 })).filter(x => x.t > 0 && x.v); PCAL.trErr = ""; }
+  catch (e) { PCAL.tr = null; PCAL.trErr = /허용하지 않은/.test(e.message) ? "srv" : e.message; }
+  finally { PCAL.busy = false; PCAL.trAt = Date.now(); }
+  pnlRender(); }
+function pcalBase(t) { if (!OX.bal) return null; let s = (+(OX.bal.usdt || OX.bal.eq) || 0) - (+OX.bal.upl || 0);
+  PNL.rows.forEach(r => { if (+r.uTime >= t) s -= +r.realizedPnl || 0; }); (PCAL.tr || []).forEach(x => { if (x.t >= t) s -= x.v; }); return s; }
+const pcalDay = (y, m, d) => +new Date(y, m, d);
+function pcalHtml(sym) {
+  const now = new Date(); if (!PCAL.ym) PCAL.ym = { y:now.getFullYear(), m:now.getMonth() };
+  const { y, m } = PCAL.ym, first = new Date(y, m, 1), nd = new Date(y, m + 1, 0).getDate(), t0 = +first, t1 = pcalDay(y, m + 1, 1);
+  const minYm = (() => { const d = new Date(Date.now() - 92 * 864e5); return d.getFullYear() * 12 + d.getMonth(); })(), curYm = now.getFullYear() * 12 + now.getMonth(), ym = y * 12 + m;
+  const rs = PNL.rows.filter(r => +r.uTime >= t0 && +r.uTime < t1 && (sym === "all" || r.instId === sym + "-USDT-SWAP"));
+  const days = {}; rs.forEach(r => { const d = new Date(+r.uTime).getDate(), g = days[d] || (days[d] = { n:0, v:0, w:0, l:0 }), v = +r.realizedPnl || 0; g.n++; g.v += v; if (v > 0) g.w++; else if (v < 0) g.l++; });
+  Object.keys(days).forEach(d => { const b = pcalBase(pcalDay(y, m, +d)); days[d].pct = b > 0 ? days[d].v / b * 100 : null; });
+  const mx = Math.max(0.0001, ...Object.values(days).map(g => Math.abs(g.pct != null ? g.pct : 0)));
+  const mNet = rs.reduce((a, r) => a + (+r.realizedPnl || 0), 0), mb = pcalBase(t0), mPct = mb > 0 && rs.length ? mNet / mb * 100 : null;
+  const wd = Object.values(days).filter(g => g.v > 0).length, ld = Object.values(days).filter(g => g.v < 0).length;
+  const pS = v => v == null ? "" : (v >= 0 ? "+" : "") + (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2)) + "%";
+  const vS = v => (v > 0 ? "+" : v < 0 ? "−" : "") + (Math.abs(v) >= 100 ? Math.abs(v).toFixed(1) : Math.abs(v).toFixed(2));
+  let h = '<div class="pcalH"><button data-pcm="-1"' + (ym <= minYm ? " disabled" : "") + '>‹</button><b>' + y + "년 " + (m + 1) + '월</b><button data-pcm="1"' + (ym >= curYm ? " disabled" : "") + ">›</button></div>" +
+    '<div class="pcalS">이번 달 순수익 <b class="' + pcl(mNet) + '">' + psg(mNet) + " USDT</b>" + (mPct != null ? ' <b class="' + pcl(mNet) + '">(' + pS(mPct) + ")</b>" : "") +
+    " · 이익 " + wd + "일 · 손실 " + ld + "일" + (PNL.busy && !PNL.at ? " · 불러오는 중…" : "") + "</div>";
+  h += '<div class="pcalG">' + ["일", "월", "화", "수", "목", "금", "토"].map((w, i) => '<div class="wd' + (i === 0 ? " su" : i === 6 ? " sa" : "") + '">' + w + "</div>").join("");
+  for (let i = 0; i < first.getDay(); i++) h += '<div class="pcd emp"></div>';
+  const today = now.getFullYear() === y && now.getMonth() === m ? now.getDate() : 0;
+  if (PCAL.sel && (PCAL.sel.y !== y || PCAL.sel.m !== m)) PCAL.sel = null; if (!PCAL.sel && today) PCAL.sel = { y, m, d:today };
+  for (let d = 1; d <= nd; d++) { const g = days[d], fut = today && d > today, a = g && g.pct != null ? 0.1 + 0.4 * Math.min(1, Math.abs(g.pct) / mx) : g ? 0.18 : 0;
+    const bg = g && g.v ? (g.v > 0 ? "rgba(8,153,129," : "rgba(242,54,69,") + a.toFixed(2) + ")" : "";
+    h += '<div class="pcd' + (d === today ? " today" : "") + (PCAL.sel && PCAL.sel.d === d ? " sel" : "") + (fut ? " fut" : "") + '" data-pcd="' + d + '"' + (bg ? ' style="background:' + bg + '"' : "") + ">" +
+      '<span class="dd">' + d + "</span>" + (g ? '<b class="' + pcl(g.v) + '">' + vS(g.v) + "</b><small>" + pS(g.pct) + "</small>" : "") + "</div>"; }
+  h += "</div>";
+  // 고른 날 자세히
+  const sd = PCAL.sel && PCAL.sel.d, sr = sd ? rs.filter(r => new Date(+r.uTime).getDate() === sd).sort((a, b) => +b.uTime - +a.uTime) : [];
+  if (sd) { const g = days[sd], b0 = pcalBase(pcalDay(y, m, sd)), gross = sr.reduce((a, r) => a + (+r.pnl || 0), 0), fee = sr.reduce((a, r) => a + (+r.fee || 0), 0), fund = sr.reduce((a, r) => a + (+r.fundingFee || 0) + (+r.liqPenalty || 0), 0);
+    h += '<div class="pcdD"><b>' + (m + 1) + "/" + sd + " (" + "일월화수목금토"[new Date(y, m, sd).getDay()] + ")</b> " + (g ? '순수익 <b class="' + pcl(g.v) + '">' + psg(g.v) + " USDT" + (g.pct != null ? " (" + pS(g.pct) + ")" : "") + "</b> · " + g.n + "건 " + g.w + "승 " + g.l + "패" +
+      '<br><span class="note" style="margin:0">가격 손익 ' + psg(gross) + " · 수수료 " + psg(fee) + " · 펀딩비 " + psg(fund) + (b0 > 0 ? " · 그날 시작 잔고 ≈ " + pf2(b0) + " USDT" : "") + "</span>" : '<span class="note" style="margin:0">종료된 포지션 없음</span>') + "</div>";
+    if (sr.length) h += '<div class="plist">' + sr.map(r => { const d = new Date(+r.uTime), v = +r.realizedPnl || 0, lg = r.direction === "long";
+      return '<div class="pr"><div><span class="note" style="margin:0">' + z2(d.getHours()) + ":" + z2(d.getMinutes()) + '</span> <b class="' + (lg ? "up" : "dn") + '">' + esc(String(r.instId).replace("-USDT-SWAP", "")) + " " + (lg ? "롱" : "숏") + " " + esc(r.lever || "") + "x</b>" +
+        '<br><span class="note" style="margin:0">가격 손익 ' + psg(+r.pnl || 0) + " · 수수료 " + psg(+r.fee || 0) + ((+r.fundingFee) ? " · 펀딩 " + psg(+r.fundingFee) : "") + '</span></div><b class="' + pcl(v) + '">' + psg(v) + "</b></div>"; }).join("") + "</div>"; }
+  h += '<div class="note">순수익 = 가격 손익 + 수수료 + 펀딩비 (수수료·펀딩비를 뺀, 실제로 남은 돈). % = 그날 시작 때 총 증거금 대비 — 지금 잔고에서 그 뒤의 손익' +
+    (PCAL.tr ? "·입출금(자금↔거래 이동)" : "") + "을 거꾸로 빼서 추정해요." +
+    (PCAL.trErr === "srv" ? ' <b>입출금은 아직 반영 안 돼요 — 서버 봇을 업데이트하면 반영돼요.</b>' : PCAL.trErr ? " (입출금 기록을 못 불러왔어요: " + esc(PCAL.trErr) + ")" : "") +
+    " OKX 기록은 최근 3개월까지예요.</div>";
+  return h; }
+function pcalBind(B) {
+  B.querySelectorAll("[data-pcm]").forEach(b => b.onclick = () => { const d = new Date(PCAL.ym.y, PCAL.ym.m + +b.dataset.pcm, 1); PCAL.ym = { y:d.getFullYear(), m:d.getMonth() }; PCAL.sel = null; pnlRender(); });
+  B.querySelectorAll("[data-pcd]").forEach(c => c.onclick = () => { PCAL.sel = { y:PCAL.ym.y, m:PCAL.ym.m, d:+c.dataset.pcd }; pnlRender(); }); }
 
 // 누적 실현 손익 선 (청산될 때마다 계단식으로) · 0 위는 초록, 아래는 빨강 바탕 · 손가락/마우스로 짚으면 그 건 내용
 function pnlChart(S, from) {
