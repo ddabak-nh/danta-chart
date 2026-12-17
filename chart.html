@@ -386,7 +386,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-17 16:29", BUILD_NOTE = "\ud83d\udcc5 \uc218\uc775\ub960 \ub2ec\ub825 (\ub0a0\ub9c8\ub2e4 \uc218\uc218\ub8cc\u00b7\ud380\ub529\ube44 \ube80 \uc21c\uc218\uc775\uacfc \uadf8\ub0a0 \uc2dc\uc791 \uc794\uace0 \ub300\ube44 %) \u00b7 \uc624\ub298 \uc2e4\ud604 \uc190\uc775 % \u00b7 \uac00\uaca9 \uc606 \ub4f1\ub77d\ub960";
+const BUILD = "2026-12-17 17:24", BUILD_NOTE = "\uc800\uc7a5\ub41c \ud0a4\uac00 \uc608\uc804 \ud615\uc2dd\uc774\uba74 \uc774\uc720\uc640 '\uc9c0\uc6b0\uace0 \ub2e4\uc2dc \uc5f0\uacb0' \ubc84\ud2bc \u00b7 \ud83d\udcc5 \uc218\uc775\ub960 \ub2ec\ub825 \u00b7 \uc624\ub298 \uc2e4\ud604 \uc190\uc775 %";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -2620,7 +2620,19 @@ const storedSrv = () => { try { return (JSON.parse(localStorage.getItem("okxchar
 async function unlockKeys(pin) { const st = JSON.parse(localStorage.getItem("okxchart_keys") || "null"); if (!st) throw new Error("저장된 키가 없어요");
   const k = await pinKey(pin, unb64(st.s)); let pt;
   try { pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(st.i) }, k, unb64(st.c)); } catch (e) { throw new Error("PIN이 맞지 않아요"); }
-  return { keys:JSON.parse(new TextDecoder().decode(pt)), demo:st.demo, k }; }
+  return { keys:keysFix(JSON.parse(new TextDecoder().decode(pt))), demo:st.demo, k }; }
+// 예전 차트가 다른 이름으로 저장했을 수 있어서 맞춰 봄 → 그래도 서버 연결(srv·t)도, 직접 키(k·s·p)도 아니면 '예전 형식' 오류
+function keysFix(o) { if (!o || typeof o !== "object") return o; const pick = (...ns) => { for (const n of ns) if (o[n]) return o[n]; return ""; };
+  const srv = pick("srv", "server", "url", "bot"), t = pick("t", "token", "tok");
+  if (srv && t) return Object.assign({}, o, { srv, t });
+  const k = pick("k", "key", "apiKey", "apikey"), sc = pick("s", "secret", "secretKey", "sec"), pp = pick("p", "pass", "passphrase", "pp");
+  if (k && sc && pp) return Object.assign({}, o, { k, s:sc, p:pp });
+  const e = new Error("OLDKEYS"); e.fields = Object.keys(o).filter(n => o[n]); throw e; }
+// 저장된 키를 못 읽을 때: 이유와 함께 바로 지우는 버튼
+function keyBadUi(e) { const el = $("oMsg"); if (!el) return;
+  el.className = "bad"; el.innerHTML = "저장된 키가 <b>예전 형식</b>이라 읽을 수 없어요 (PIN은 맞아요" + (e.fields && e.fields.length ? " · 들어 있는 항목: " + esc(e.fields.join(", ")) : " · 비어 있음") + ").<br>지우고 서버 봇으로 다시 연결해 주세요 — 서버 봇을 쓰면 OKX 키는 서버에 있어서, 이 기기에 저장된 건 지워도 괜찮아요." +
+    '<br><button id="oKeyWipe" class="dang" style="margin-top:6px">🗑 저장된 키 지우고 다시 연결</button>';
+  $("oKeyWipe").onclick = () => { localStorage.removeItem("okxchart_keys"); secForget(); OXS.conn = "srv"; oxSave(); oxRender(); oxMsg("저장된 키를 지웠어요 — 아래에서 서버 봇으로 연결해 주세요"); }; }
 // ---------- PIN 기억 (앱을 다시 열 때 PIN 안 묻기) ----------
 //  PIN으로 만든 복호화 열쇠(밖으로 꺼낼 수 없는 CryptoKey)만 이 기기 IndexedDB에 둠 · PIN 자체는 저장 안 함
 //  기억 기간은 '마지막으로 쓴 뒤' 기준 · 연결 끊기·키 지우기를 누르면 바로 잊음
@@ -2635,6 +2647,7 @@ async function pinAuto() { if (EMB) return;          // 분할 화면 작은 차
   if (r.until && Date.now() > r.until) { secForget(); return; }
   let got; try { const st = JSON.parse(localStorage.getItem("okxchart_keys")); const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(st.i) }, r.k, unb64(st.c));
     got = { keys:JSON.parse(new TextDecoder().decode(pt)), demo:st.demo }; } catch (e) { secForget(); return; }      // 키를 새로 저장했으면 예전 열쇠는 버림
+  try { got.keys = keysFix(got.keys); } catch (e) { secForget(); return keyBadUi(e); }
   try { oxMsg("PIN 기억 중이라 자동으로 연결하는 중…"); await oxConnect(got.keys, got.demo); oxMsg("자동으로 연결됐어요 (" + (got.demo ? "모의투자" : "실거래") + " · PIN 기억 중)");
     if (r.dur > 0) secOp("readwrite", st => st.put(Object.assign({}, r, { until:Date.now() + r.dur }), "pin")); }
   catch (e) { oxMsg("자동 연결 실패 — " + e.message + " (VPN·IP 확인 후 PIN으로 다시 열어 주세요)", 1); } }
@@ -2914,7 +2927,10 @@ function oxRender() {
   const pi = $("oPin"); if (pi) pi.onkeydown = e => { if (e.key === "Enter") $("oUnlock").click(); };
   const pm = $("oPinMem"); if (pm) pm.onchange = () => { OXS.pinMem = pm.value; oxSave(); };
   on("oForget", () => { if ($("oForget").dataset.sure) { localStorage.removeItem("okxchart_keys"); secForget(); oxRender(); oxMsg("저장된 키를 지웠어요."); } else { $("oForget").dataset.sure = 1; $("oForget").textContent = "한 번 더 누르면 지워져요"; } });
-  on("oUnlock", async () => { try { oxMsg("잠금 해제 중…"); const r = await unlockKeys($("oPin").value); await oxConnect(r.keys, r.demo); await pinRemember(r.k); oxMsg("연결됐어요 (" + (r.demo ? "모의투자" : "실거래") + ")" + (pinMemDur() ? " · PIN " + PINMEM[OXS.pinMem || "12h"][0] + " 기억" : "")); } catch (e) { oxMsg(e.message, 1); } });
+  on("oUnlock", async () => { try { oxMsg("잠금 해제 중…"); const pin = $("oPin").value, r = await unlockKeys(pin); await oxConnect(r.keys, r.demo);
+      const st = JSON.parse(localStorage.getItem("okxchart_keys") || "{}"); let k2 = r.k; if (r.keys.srv && !st.srv) k2 = await storeKeys({ srv:r.keys.srv, t:r.keys.t, name:r.keys.name }, r.demo, pin);   // 예전 형식이면 지금 형식으로 다시 저장
+      await pinRemember(k2); oxMsg("연결됐어요 (" + (r.demo ? "모의투자" : "실거래") + ")" + (pinMemDur() ? " · PIN " + PINMEM[OXS.pinMem || "12h"][0] + " 기억" : "")); }
+    catch (e) { if (e.message === "OLDKEYS") keyBadUi(e); else oxMsg(e.message, 1); } });
   C.querySelectorAll("[data-conn]").forEach(b => b.onclick = () => { OXS.conn = b.dataset.conn; oxSave(); oxMsg(""); oxRender(); });
   on("oPair", () => srvPair());
   on("oToSrv", () => { secForget(); OX.newConn = true; OXS.conn = "srv"; oxSave(); oxLock(); oxMsg("서버 봇 연결 화면이에요 — 기기 이름·PIN 넣고 '서버에 연결 요청'을 누른 뒤 텔레그램에서 /승인 코드를 보내 주세요"); });
