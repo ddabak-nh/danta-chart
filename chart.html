@@ -20,6 +20,8 @@
   #px { font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
   #chg { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; margin-left:-8px; cursor:pointer; white-space:nowrap; } #chg.up { color:#089981; } #chg.dn { color:#F23645; }
   #chg small { font-size:10px; font-weight:400; color:#9598a1; margin-left:2px; } #chg:empty { display:none; }
+  #fund { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:pointer; color:#434651; background:#f4f5f8; border-radius:6px; padding:2px 7px; margin-left:-4px; } #fund:empty { display:none; }
+  #fund small { font-weight:400; color:#787b86; } #fund .fl { margin-right:4px; font-size:11px; } #fund .fc { margin-left:5px; font-size:11px; } #fund .fm { margin-left:5px; font-weight:700; font-size:11px; } #fund.hi { color:#d9480f; background:#fff4e6; }
   #st { color:#6a6d78; }
   #conn { margin-left:auto; color:#6a6d78; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#bbb; margin-right:5px; vertical-align:0; }
@@ -256,7 +258,7 @@
   @media (max-width:900px) {
     header { gap:6px 8px; padding:5px 8px; padding-top:max(5px, env(safe-area-inset-top)); }
     header h1, #st:empty, #cnt { display:none; }
-    #px { font-size:15px; } #chg { font-size:12px; margin-left:-3px; } #chg small { display:none; } header select, header button { padding:4px 6px; font-size:14px; } header .lbl { display:none; } #adxPill { display:none !important; } header #dirPill .adxm { display:inline; } #connTxt { font-weight:400; }
+    #px { font-size:15px; } #chg { font-size:12px; margin-left:-3px; } #chg small { display:none; } #fund { font-size:11px; padding:1px 5px; margin-left:-2px; } #fund .fl { display:none; } #fund .fc, #fund .fm { font-size:10px; margin-left:3px; } header select, header button { padding:4px 6px; font-size:14px; } header .lbl { display:none; } #adxPill { display:none !important; } header #dirPill .adxm { display:inline; } #connTxt { font-weight:400; }
     #conn { font-size:12px; } #st { order:10; width:100%; font-size:12px; }
     .mob { display:inline-block; }
     main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
@@ -351,7 +353,7 @@
 <header>
   <h1>단타 차트</h1>
   <select id="sym"></select><select id="tf"></select>
-  <span id="px">–</span><span id="chg"></span>
+  <span id="px">–</span><span id="chg"></span><span id="fund"></span>
   <span id="st"></span>
   <button id="snd">🔕<span class="lbl"> 소리 켜기</span></button>
   <button id="ordBtn">💱<span class="lbl"> 주문</span></button><span id="autoPill" style="display:none" onclick="openOrd()" title="자동 주문 상태 — 누르면 주문 창"></span><span id="dirPill" style="display:none"></span><span id="adxPill" style="display:none"></span>
@@ -400,7 +402,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 18:18", BUILD_NOTE = "PC: \ud83d\udcca \uc9c0\ud45c \ucc3d\uc744 \uba38\ub9ac(\u283f)\ub85c \ub04c\uc5b4\uc11c \uc62e\uae30\uace0 \ubaa8\uc11c\ub9ac\ub85c \ud06c\uae30 \uc870\uc808 \u00b7 \uc62e\uae34 \ucc3d\uc740 \ucc28\ud2b8\ub97c \ub20c\ub7ec\ub3c4 \uc548 \ub2eb\ud798";
+const BUILD = "2026-12-18 18:36", BUILD_NOTE = "\uc704\uc5d0 \ud380\ub529\ube44 + \ub2e4\uc74c \uc815\uc0b0\uae4c\uc9c0 \ub0a8\uc740 \uc2dc\uac04 \u00b7 \ud3ec\uc9c0\uc158 \uc788\uc73c\uba74 \uc815\uc0b0 \ub54c \ub300\ub7b5 \uc5bc\ub9c8\uc778\uc9c0 \u00b7 \ub204\ub974\uba74 \uc790\uc138\ud788";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -1592,6 +1594,33 @@ function chgRender(last) { const el = $("chg"); if (!el) return; const B = G.bar
 $("chg").onclick = () => { const ks = Object.keys(CHGB), i = ks.indexOf(P.chgBase in CHGB ? P.chgBase : "24h"); P.chgBase = ks[(i + 1) % ks.length]; save(); chgRender(); buildForm();
   toast("등락률 기준: <b>" + CHGB[P.chgBase][2].replace(" 가격", "") + "</b>", "", null, 2500); };
 setInterval(() => { if (!document.hidden) chgPoll(); }, 30000);
+// ---------- 펀딩비 (지금 코인) + 다음 정산까지 남은 시간 ----------
+//  +면 롱이 숏에게 내고 −면 숏이 롱에게 내요 · 1분마다 새로 받고, 남은 시간은 1초마다 · 내 포지션이 있으면 정산 때 대략 얼마인지
+const FUND = { sym:"", d:null, at:0, busy:false };
+async function fundPoll(force) { const s = P.sym; if (FUND.busy || (!force && FUND.sym === s && Date.now() - FUND.at < 60000)) return; FUND.busy = true;
+  try { const d = (await okx("/api/v5/public/funding-rate?instId=" + s + "-USDT-SWAP"))[0]; if (d && s === P.sym) { FUND.sym = s; FUND.d = d; FUND.at = Date.now(); fundRender(); } }
+  catch (e) {} finally { FUND.busy = false; } }
+const fundLeft = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, x = Math.floor(ms / 1000) % 60; return h + ":" + z2(m) + ":" + z2(x); };
+function fundMine() {                                                  // 내 포지션(지금 코인)이 정산 때 받거나 내는 돈 ≈ 명목 × 펀딩비 (+면 롱이 냄)
+  if (typeof OX === "undefined" || !OX.keys || !FUND.d) return null; const id = P.sym + "-USDT-SWAP", ii = OX.inst[id], r = +FUND.d.fundingRate, lp = G.bars && G.bars.length ? G.bars[G.bars.length - 1].c : 0;
+  const ps = OX.pos.filter(p => p.instId === id); if (!ps.length || !ii || !(lp > 0)) return null;
+  return ps.reduce((a, p) => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0); return a + (lg ? -1 : 1) * Math.abs(+p.pos) * ii.ct * lp * r; }, 0); }
+function fundRender() { const el = $("fund"); if (!el) return;
+  if (FUND.sym !== P.sym || !FUND.d) { el.textContent = ""; fundPoll(); return; }
+  const d = FUND.d, r = +d.fundingRate * 100, t = +d.fundingTime, left = t - Date.now(), iv = +d.fundingTime - +d.prevFundingTime, ivh = iv > 0 ? Math.round(iv / 3600000) : 8;
+  if (left < -3000 && Date.now() - FUND.at > 10000) fundPoll(true);                                       // 정산 지나면 다음 회차로 새로 받기
+  const mine = fundMine(), sg = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(4);
+  el.className = Math.abs(r) >= 0.03 ? "hi" : "";
+  el.innerHTML = '<small class="fl">펀딩</small>' + sg(r) + '%<small class="fc">' + (left > 0 ? fundLeft(left) : "정산 중") + "</small>" +
+    (mine != null && Math.abs(mine) >= 0.005 ? '<small class="fm ' + (mine >= 0 ? "up" : "dn") + '">' + (mine >= 0 ? "+" : "−") + Math.abs(mine).toFixed(2) + "</small>" : "");
+  const at = new Date(t);
+  el.title = "펀딩비 " + sg(r) + "% (" + ivh + "시간마다) · 다음 정산 " + z2(at.getHours()) + ":" + z2(at.getMinutes()) + " (" + (left > 0 ? fundLeft(left) + " 남음" : "정산 중") + ")\n" +
+    (r >= 0 ? "+면 롱이 숏에게 내요" : "−면 숏이 롱에게 내요") + " · 정산 순간에 포지션이 있어야 주고받아요" +
+    (mine != null ? "\n내 " + P.sym + " 포지션: 정산 때 약 " + (mine >= 0 ? "+" : "−") + Math.abs(mine).toFixed(2) + " USDT " + (mine >= 0 ? "받음" : "냄") : "") +
+    (d.settFundingRate !== "" && d.settFundingRate != null ? "\n지난 회차 " + sg(+d.settFundingRate * 100) + "%" : ""); }
+$("fund").onclick = () => { if (FUND.d) toast(esc($("fund").title).replace(/\n/g, "<br>"), "", null, 7000); };
+setInterval(() => { if (!document.hidden) fundRender(); }, 1000);
+setInterval(() => { if (!document.hidden) fundPoll(); }, 60000);
 // 캔들 한 개: 종가가 이격 기준을 넘었으면 색을 바꿈 (BNF 조건과 같은 종가 기준)
 function cdl(b, e, nd) { const d = { time:toT(b.t), open:b.o, high:b.h, low:b.l, close:b.c };
   if (P.devCandle && e > 0 && !(typeof DR !== "undefined" && DR.hideInd)) { const x = (b.c / e - 1) * 100;
