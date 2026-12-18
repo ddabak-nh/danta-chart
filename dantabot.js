@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-18 12:25";
+const VERSION = "2026-12-18 13:26";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1345,7 +1345,7 @@ async function websetup() {
 //  허용한 OKX 기능만 통과 (출금 없음), 차트에서 낸 주문은 텔레그램으로 알림
 const API_PORT = +process.env.API_PORT || 8787;
 const ALLOW = { GET:["/api/v5/account/config", "/api/v5/account/balance", "/api/v5/account/positions", "/api/v5/account/positions-history", "/api/v5/account/max-size", "/api/v5/account/max-withdrawal",
-    "/api/v5/asset/balances", "/api/v5/trade/fills", "/api/v5/trade/orders-algo-pending", "/api/v5/trade/orders-pending",
+    "/api/v5/asset/balances", "/api/v5/trade/fills", "/api/v5/trade/fills-history", "/api/v5/trade/orders-algo-pending", "/api/v5/trade/orders-pending",
     "/api/v5/account/bills", "/api/v5/account/bills-archive"],                // 읽기 전용: 수익률 달력에서 자금↔거래 이동(입출금) 반영용
   POST:["/api/v5/account/set-leverage", "/api/v5/asset/transfer", "/api/v5/trade/amend-algos", "/api/v5/trade/amend-order", "/api/v5/trade/cancel-algos", "/api/v5/trade/cancel-order",
     "/api/v5/trade/close-position", "/api/v5/trade/order", "/api/v5/trade/order-algo"] };
