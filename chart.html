@@ -319,6 +319,7 @@
   .qtab button { border:0; border-radius:0; padding:6px 0 5px; font-size:14px; font-weight:800; letter-spacing:.5px; background:#f4f5f8; color:#6a6d78; display:flex; flex-direction:column; align-items:center; line-height:1.15; }
   .qtab button small { font-size:10.5px; font-weight:500; letter-spacing:0; } .qtab button + button { border-left:1px solid #d1d4dc; }
   .qtab button.on[data-qtab=open] { background:#2962FF; color:#fff; } .qtab button.on[data-qtab=close] { background:#434651; color:#fff; }
+  .qtab button.on[data-otab=open] { background:#2962FF; color:#fff; } .qtab button.on[data-otab=close] { background:#434651; color:#fff; } .otab { margin:2px 0 8px; } #oBox.tC .osO, #oBox:not(.tC) .osC { display:none !important; } #oCl .qb { padding:10px 4px; font-size:15px; } #oCl .qpct input { width:110px; } #oCl .up { color:#089981; } #oCl .dn { color:#F23645; } #oCl .qb.none { opacity:.4; } #oCl .qb.bad { opacity:.55; } #oCl .qb.bad small { font-weight:700; }
   .psym { color:inherit; text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer; } .psym:hover { text-decoration-style:solid; } .psym.cur { text-decoration:none; cursor:default; }
   #ncBox { display:none; }
   body.nochart main > #wrap, body.nochart main > #mc { position:fixed !important; left:-10000px !important; top:0 !important; width:900px !important; height:600px !important; visibility:hidden !important; margin:0 !important; }
@@ -390,7 +391,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 13:27", BUILD_NOTE = "\ucd5c\uadfc \uccb4\uacb0: \uc21c\uc190\uc775(\uc218\uc218\ub8cc \ud3ec\ud568)\u00b7\uc8fc\ubb38\ubcc4\ub85c \ubb36\uc74c\u00b7\ub354 \ubcf4\uae30 \u00b7 \ucd5c\uadfc \uccb4\uacb0\u00b7\uc8fc\ubb38 \uce78\uc744 \ud3ec\uc9c0\uc158 \ubc14\ub85c \uc544\ub798\ub85c \u00b7 \uc774\uaca9 \uc5ed\ucd94\uc138\ub97c \uc804\ub7b5 \ub9e8 \uc704\ub85c";
+const BUILD = "2026-12-18 13:50", BUILD_NOTE = "\ud83d\udcb1 \uc8fc\ubb38 \uce78\ub3c4 OPEN(\uc9c4\uc785) / CLOSE(\uc815\ub9ac) \ud0ed\uc73c\ub85c \ub098\ub214 \u2014 CLOSE\ub294 \u26a1 \ube60\ub978 \uc8fc\ubb38\uacfc \uac19\uc740 \uc124\uc815";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3239,8 +3240,9 @@ function oxRenderForm() {
   const F = $("oForm"); if (!OX.keys) { F.innerHTML = '<div class="note">키를 연결하면 여기서 주문할 수 있어요. 오른쪽 신호의 "주문 채우기"나 롱·숏 포지션 그림의 "이 값으로 주문"으로 값을 미리 채울 수 있어요.</div>'; return; }
   const lk = !!slLk() && !OX.slTmp, lkd = lk ? " disabled" : ""; if (lk) lockApply();
   const v = (k) => esc(OXS[k] == null ? "" : OXS[k]);
-  F.innerHTML = '<div class="ofs"><div class="orow"><b>주문 · ' + P.sym + '-USDT 무기한</b><span id="oPx"></span></div>' +
-    '<div class="seg"><button data-side="long" class="' + (OXS.side === "long" ? "on up" : "") + '">롱 (매수)</button><button data-side="short" class="' + (OXS.side === "short" ? "on dn" : "") + '">숏 (매도)</button></div>' +
+  F.innerHTML = '<div class="ofs' + (oTab() === "close" ? " tC" : "") + '" id="oBox"><div class="orow"><b>주문 · ' + P.sym + '-USDT 무기한</b><span id="oPx"></span></div>' +
+    '<div class="qtab otab"><button data-otab="open"' + (oTab() === "open" ? ' class="on"' : "") + '>OPEN<small>진입</small></button><button data-otab="close"' + (oTab() === "close" ? ' class="on"' : "") + ">CLOSE<small>정리</small></button></div>" +
+    '<div class="osO"><div class="seg"><button data-side="long" class="' + (OXS.side === "long" ? "on up" : "") + '">롱 (매수)</button><button data-side="short" class="' + (OXS.side === "short" ? "on dn" : "") + '">숏 (매도)</button></div>' +
     '<div class="seg"><button data-ot="market" class="' + (OXS.ordType === "market" ? "on" : "") + '">시장가</button><button data-ot="limit" class="' + (OXS.ordType === "limit" ? "on" : "") + '">지정가</button>' +
     '<button data-mg="cross" class="' + (OXS.mgn === "cross" ? "on" : "") + '">교차</button><button data-mg="isolated" class="' + (OXS.mgn === "isolated" ? "on" : "") + '">격리</button></div>' +
     (OXS.ordType === "limit" ? '<label>지정가 <span><input id="oPxIn" inputmode="decimal" value="' + v("px") + '"><button id="oNow" class="lnk">현재가</button></span></label>' : "") +
@@ -3253,7 +3255,8 @@ function oxRenderForm() {
     '<div class="orow slkr">' + (lk ? '<span class="note" style="margin:0">🔒 저장됨 · ' + esc(lockDesc(OXS.slLock)) + '</span><button id="oSlEdit">✏️ 수정</button>'
       : OX.slTmp && OXS.slLock ? '<span class="note" style="margin:0">이번 주문만 신호 값 사용</span><button id="oSlBack">🔒 저장값으로</button>'
       : '<span class="note" style="margin:0">' + (OXS.slLock ? "수정 중 — 저장하면 다시 잠겨요" : "저장하면 다시 열거나 주문한 뒤에도 그대로예요") + '</span><button id="oSlSave" class="pri">💾 저장</button>') + "</div>" +
-    '<div id="oSum" class="note"></div><button id="oGo" class="go ' + (OXS.side === "long" ? "up" : "dn") + '">' + (OXS.side === "long" ? "롱" : "숏") + " 주문 확인…</button>" +
+    '<div id="oSum" class="note"></div><button id="oGo" class="go ' + (OXS.side === "long" ? "up" : "dn") + '">' + (OXS.side === "long" ? "롱" : "숏") + " 오픈 확인…</button></div>" +
+    '<div class="osC" id="oCl"></div>' +
     '<details><summary>안전 한도 · 표시</summary><label>최대 레버리지 <input id="oMaxLev" inputmode="numeric" value="' + OXS.maxLev + '"></label>' +
 
     '<label class="cb"><input type="checkbox" id="oLinesCb"' + (OXS.showLines ? " checked" : "") + "> 차트에 내 포지션·주문 선 표시</label></details></div>";
@@ -3279,14 +3282,47 @@ function oxRenderForm() {
     r.oninput = () => apply(tToPc(+r.value, pcMax(q)));
     r.parentElement.querySelectorAll("[data-pv]").forEach(el => el.onclick = () => apply(+el.dataset.pv));
     if (slLk() && !OX.slTmp) { lockApply(); inp.value = OXS[q]; r.value = pcToT(pcOf(q), pcMax(q)); pcPaint(q); oxSummary(); } })).catch(() => {});
-  $("oGo").onclick = oxReview; oxSummary(); requestAnimationFrame(() => levtFit(F)); }
+  F.querySelectorAll("[data-otab]").forEach(b => b.onclick = () => { OXS.oTab = b.dataset.otab; oxSave(); $("oBox").classList.toggle("tC", oTab() === "close"); F.querySelectorAll("[data-otab]").forEach(x => x.classList.toggle("on", x.dataset.otab === oTab())); ocRender(); });
+  $("oGo").onclick = oxReview; ocRender(); oxSummary(); requestAnimationFrame(() => levtFit(F)); }
+// ---------- 💱 주문 칸 CLOSE 탭: ⚡ 빠른 주문의 CLOSE와 같은 설정(청산 비율·방식·정리 가격)을 같이 씀 ----------
+const oTab = () => OXS.oTab === "close" ? "close" : "open";
+const OCR = { btn:dir => document.querySelector('#oForm [data-oc="' + dir + '"]'), pxT:"ocPxTxt", tx:"ocTxt", inp:"ocPx", none:true };
+function ocUi() { if ($("oCl") && oTab() === "close") qkCloseUi(OCR); }
+function ocSync() { const a = document.activeElement; if (!$("oCl") || (a && a.id === "ocPx")) return; ocRender(); }
+function ocRender() { const C = $("oCl"); if (!C) return; qkPxFresh(); const pc = +OXS.qPct || 100;
+  C.innerHTML = '<div class="qpct"><span>청산 비율</span>' + [25, 50, 75, 100].map(x => '<button data-op="' + x + '" class="' + (pc === x ? "on" : "") + '">' + (x === 100 ? "전량" : x + "%") + "</button>").join("") + "</div>" +
+    '<div class="qpct qcm"><span>청산 방식</span><button data-ocm="m" class="' + (OXS.qCloseLmt ? "" : "on") + '">시장가</button><button data-ocm="l" class="' + (OXS.qCloseLmt ? "on" : "") + '">지정가</button></div>' +
+    (OXS.qCloseLmt ? '<div class="qcm2 qpct"><span>정리 가격</span><input id="ocPx" inputmode="decimal" value="' + esc(OXS.qClosePx || "") + '" placeholder="가격"><button id="ocNow" title="현재가로">현재가</button></div>' : "") +
+    '<div class="qinfo" id="ocPxTxt"></div>' +
+    '<div class="qgrid"><button class="qb cl" data-oc="long">롱 정리<small>' + qkPctTxt() + '</small></button><button class="qb cl" data-oc="short">숏 정리<small>' + qkPctTxt() + "</small></button></div>" +
+    '<div class="qinfo" id="ocTxt" style="margin-top:5px"></div>' +
+    '<div class="note" style="margin:4px 0 0">⚡ 빠른 주문의 CLOSE와 같은 설정이에요 · 전량 시장가 정리는 걸려 있던 익절·손절도 같이 취소돼요</div>';
+  const re = () => { oxSave(); ocRender(); if (typeof qkRender === "function" && $("qk") && $("qk").classList.contains("open")) qkRender(); };
+  C.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { OXS.qPct = +b.dataset.op; re(); });
+  C.querySelectorAll("[data-ocm]").forEach(b => b.onclick = () => { OXS.qCloseLmt = b.dataset.ocm === "l"; if (OXS.qCloseLmt && !(+OXS.qClosePx > 0)) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; } re(); });
+  const ip = $("ocPx"); if (ip) ip.oninput = () => { OXS.qClosePx = ip.value.trim(); OXS.qCloseSym = P.sym; oxSave(); qkCloseUi(OCR); C.querySelectorAll("[data-oc] small").forEach(s => { if (!qkCloseBad(s.parentElement.dataset.oc)) s.textContent = qkPctTxt(); }); if (typeof qkUpdate === "function") qkUpdate(); };
+  const nw = $("ocNow"); if (nw) nw.onclick = () => { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; re(); };
+  C.querySelectorAll("[data-oc]").forEach(b => b.onclick = () => ocAsk(b.dataset.oc));
+  qkCloseUi(OCR); }
+function ocAsk(dir) {                    // 확인 창 → ⚡ 빠른 주문과 같은 정리 (지정가가 현재가 반대편이면 시장가로, 너무 멀면 막음)
+  const ps = qkPos(dir), nm = dir === "long" ? "롱" : "숏", pct = +OXS.qPct || 100, lmt = !!OXS.qCloseLmt, cp = +OXS.qClosePx, lp = lastPx(), bad = qkCloseBad(dir), ii = OX.inst[qkInst()];
+  if (!ps.length) return oxMsg(P.sym + " " + nm + " 포지션이 없어요", 1);
+  if (lmt && !(cp > 0)) return oxMsg("정리 가격을 넣어 주세요", 1);
+  if (bad === "far") return oxMsg("정리 가격 " + fmtP(cp) + "이 현재가 " + fmtP(lp) + "와 " + Math.abs((cp / lp - 1) * 100).toFixed(1) + "% 떨어져 있어요 — 가격 오타인지 확인해 주세요", 1);
+  const mk = !lmt || bad === "side", rows = ps.map(p => { const tot = Math.abs(+p.pos), sz = ii ? Math.max(Math.min(tot, ii.min), Math.floor(tot * pct / 100 / ii.lot + 1e-9) * ii.lot) : tot * pct / 100, r = closePnl(p, mk ? lp : cp, sz, mk, FEE_T);
+    return [nm + " " + (p.mgnMode === "cross" ? "교차" : "격리") + " " + tot + "계약", +sz.toFixed(6) + "계약 정리" + (r ? ' → <b class="' + (r.net >= 0 ? "up" : "dn") + '">' + (r.net >= 0 ? "+" : "") + r.net.toFixed(2) + " USDT</b> (수수료 뺀 예상)" : "")]; });
+  oxConfirm((OX.demo ? "모의투자 " : "⚠ 실거래 ") + P.sym + " " + nm + " " + (pct >= 100 ? "전량" : pct + "%") + " 정리",
+    "<table>" + rows.map(([a, b]) => "<tr><td>" + esc(a) + "</td><td>" + b + "</td></tr>").join("") +
+      "<tr><td>방식</td><td>" + (!lmt ? "시장가 (지금 ≈ " + fmtP(lp) + ")" : bad === "side" ? "시장가 — 지정가 " + fmtP(cp) + "가 현재가 " + fmtP(lp) + "보다 " + (dir === "long" ? "낮아서" : "높아서") + " 바로 정리" : "지정가 " + fmtP(cp) + " (대기 주문으로 걸려요)") + "</td></tr></table>" +
+      (mk && pct >= 100 ? '<div class="note">걸려 있던 익절·손절도 같이 취소돼요</div>' : ""),
+    nm + " 정리하기", () => qkClose(dir, oxMsg)); }
 async function oxSummary() { const el = $("oSum"); if (!el) return; if (slLk() && !OX.slTmp) { lockApply(); ["oSl", "oTp"].forEach((id, i) => { const x = $(id); if (x && document.activeElement !== x) x.value = OXS[i ? "tp" : "sl"]; }); }
   const r = await oxCalc(); $("oPx") && ($("oPx").textContent = "현재가 " + fmtTick(lastPx(), r.ii.tick));
   // 손절·익절 칸 아래: 가격으로 몇 %, 증거금으로 몇 %, 대략 몇 USDT
   const hint = (id, p, isSl) => { const h = $(id); if (!h) return; if (!(p > 0) || !(r.px > 0)) { h.textContent = ""; return; }
     const pp = (p - r.px) / r.px * 100, mgp = pp * r.lev * (r.lg ? 1 : -1), usd = isSl ? -(Math.abs(p - r.px) * r.qty + r.fee) : Math.abs(p - r.px) * r.qty - r.fee;
     h.innerHTML = "가격 " + (pp >= 0 ? "+" : "") + pp.toFixed(2) + '% → 증거금 <b class="' + (mgp >= 0 ? "up" : "dn") + '">' + (mgp >= 0 ? "+" : "") + mgp.toFixed(0) + "%</b> · 약 " + (usd >= 0 ? "+" : "") + usd.toFixed(2) + " USDT (수수료 포함)"; };
-  hint("oSlH", r.sl, true); hint("oTpH", r.tp, false); levPaint();
+  hint("oSlH", r.sl, true); hint("oTpH", r.tp, false); levPaint(); ocUi();
   ["sl", "tp"].forEach(q => { const rg = $("oR_" + q); if (rg && document.activeElement !== rg) { rg.value = pcToT(pcOf(q), pcMax(q)); pcPaint(q); } });
   const mt = $("oMgT"), lt = levShiftTxt(r.lev); if (mt) mt.innerHTML = OX.bal ? mgTxt() + " <b>" + r.mg.toFixed(2) + " USDT</b> × " + r.lev + "배" + (lt ? '<br><span class="note" style="margin:0">배율 바꾸면 ' + esc(lt) + "</span>" : "") : "잔고 불러오는 중…";
   el.innerHTML = "수량 <b>" + r.sz + "계약</b> = " + +r.qty.toFixed(6) + " " + P.sym + " (명목 " + r.notional.toFixed(1) + " USDT)" +
@@ -3891,16 +3927,16 @@ function qkRender() {
   $("qkLevR").oninput = () => setLev(levSteps()[+$("qkLevR").value]);
   W.querySelectorAll("[data-q]").forEach(b => b.onclick = () => qkPress(b));
   W.querySelectorAll("[data-qtab]").forEach(b => b.onclick = () => qkTabSet(b.dataset.qtab)); $("qk").classList.toggle("tC", qkTab() === "close"); W.querySelectorAll("[data-qtab]").forEach(b => b.classList.toggle("on", b.dataset.qtab === qkTab()));
-  W.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => { OXS.qPct = +b.dataset.qp; oxSave(); qkRender(); });
+  W.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => { OXS.qPct = +b.dataset.qp; oxSave(); qkRender(); ocSync(); });
   const entSet = v => { OXS.qEnt = Math.max(1, Math.min(100, Math.round(+v || 100))); oxSave(); qkRender(); };
   W.querySelectorAll("[data-qe]").forEach(b => b.onclick = () => entSet(+b.dataset.qe));
   $("qkEnt").onchange = () => entSet($("qkEnt").value); if ($("qkEntR")) $("qkEntR").onclick = () => entSet(100);
-  W.querySelectorAll("[data-qcm]").forEach(b => b.onclick = () => { OXS.qCloseLmt = b.dataset.qcm === "l"; if (OXS.qCloseLmt && !(+OXS.qClosePx > 0)) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; } oxSave(); qkRender(); });
+  W.querySelectorAll("[data-qcm]").forEach(b => b.onclick = () => { OXS.qCloseLmt = b.dataset.qcm === "l"; if (OXS.qCloseLmt && !(+OXS.qClosePx > 0)) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; } oxSave(); qkRender(); ocSync(); });
   W.querySelectorAll("[data-qom]").forEach(b => b.onclick = () => { OXS.qOpenLmt = b.dataset.qom === "l"; if (OXS.qOpenLmt && !(+OXS.qOpenPx > 0)) { OXS.qOpenPx = qkNowPx(); OXS.qOpenSym = P.sym; } oxSave(); qkDisarm(); qkRender(); });
   const opx = $("qkOpx"); if (opx) opx.oninput = () => { OXS.qOpenPx = opx.value.trim(); OXS.qOpenSym = P.sym; oxSave(); qkDisarm(); qkUpdate(); };
   const onw = $("qkOnow"); if (onw) onw.onclick = () => { OXS.qOpenPx = qkNowPx(); OXS.qOpenSym = P.sym; oxSave(); qkDisarm(); qkRender(); };
-  const cpx = $("qkCpx"); if (cpx) cpx.oninput = () => { OXS.qClosePx = cpx.value.trim(); OXS.qCloseSym = P.sym; oxSave(); qkDisarm(); qkUpdate(); };
-  const cnw = $("qkCnow"); if (cnw) cnw.onclick = () => { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; oxSave(); qkRender(); };
+  const cpx = $("qkCpx"); if (cpx) cpx.oninput = () => { OXS.qClosePx = cpx.value.trim(); OXS.qCloseSym = P.sym; oxSave(); qkDisarm(); qkUpdate(); ocSync(); };
+  const cnw = $("qkCnow"); if (cnw) cnw.onclick = () => { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; oxSave(); qkRender(); ocSync(); };
   $("qkCo").onchange = () => coSet($("qkCo").checked); $("qkPnl").onclick = () => pnlOpen();
   W.querySelectorAll("input[name=qkB]").forEach(r => r.onchange = () => { OXS.qBasis = r.value; oxSave(); qkRender(); });
   W.querySelectorAll("[data-qv]").forEach(el => el.oninput = () => { OXS[el.dataset.qv] = el.value.trim(); oxSave(); qkUpdate(); });
@@ -3995,24 +4031,26 @@ async function qkOpen(lg) {
   else qkMsg((lg ? "롱 오픈 " : "숏 오픈 ") + sz + "계약 " + (lmt ? "지정가 " + f(px) + " 걸었어요 — " + (inst ? "지금 가격을 넘어서 바로 체결될 수 있어요" : "대기 주문에 있고, 가격 숫자를 끌어서 옮길 수 있어요") : "시장가 주문 보냄 — 체결 확인 중…") + (st.sl ? " · 손절 " + f(st.sl) : "") + (st.tp ? " · 익절 " + f(st.tp) : "") + " (" + (d[0] && d[0].ordId) + ")" + (!lsm && qkPos(lg ? "short" : "long").length ? " · 단방향 모드라 반대 포지션이 먼저 줄어요" : ""));
   oxAfter(); }
 // 정리 쪽 글자: 버튼(포지션 없음 · 막힘), 정리 가격 안내, 정리하면 예상 손익
-function qkCloseUi() { const lp = lastPx(), pct = (+OXS.qPct || 100) / 100, ii = OX.inst[qkInst()];
-  [["closeL", "long"], ["closeS", "short"]].forEach(([q, dir]) => { const b = document.querySelector('#qk [data-q="' + q + '"]'); if (!b || QW.arm === b) return; const sm = b.querySelector("small"), has = qkPos(dir).length, bad = qkCloseBad(dir);
+//  R = 어느 화면인지 (빠른 주문 창 / 💱 주문 칸의 CLOSE 탭): 버튼 찾기 · 안내 글자 칸 id · 가격 입력 칸 id
+const QKR = { btn:dir => document.querySelector('#qk [data-q="' + (dir === "long" ? "closeL" : "closeS") + '"]'), pxT:"qkCpxTxt", tx:"qkClTxt", inp:"qkCpx" };
+function qkCloseUi(R) { R = R || QKR; const lp = lastPx(), pct = (+OXS.qPct || 100) / 100, ii = OX.inst[qkInst()];
+  ["long", "short"].forEach(dir => { const b = R.btn(dir); if (!b || QW.arm === b) return; const sm = b.querySelector("small"), has = qkPos(dir).length, bad = qkCloseBad(dir);
     b.classList.toggle("none", !has); b.classList.toggle("bad", !!(has && bad));
     b.classList.toggle("bad", !!(has && bad === "far"));
     if (sm) sm.textContent = !has ? "포지션 없음" : bad === "far" ? "⚠ 현재가와 너무 멀어요 — 오타?" : bad ? "현재가보다 " + (dir === "long" ? "낮아서" : "높아서") + " → " + ((+OXS.qPct || 100) >= 100 ? "전량" : OXS.qPct + "%") + " 시장가" : qkPctTxt(); });
-  const ct = $("qkCpxTxt"); if (ct) { const cp = +OXS.qClosePx;
+  const ct = $(R.pxT); if (ct) { const cp = +OXS.qClosePx;
     ct.innerHTML = !OXS.qCloseLmt ? "" : !(cp > 0) ? '<b class="dn">정리 가격을 넣어 주세요</b>' : !(lp > 0) ? "" : qkFar(cp) ? '<b class="dn">현재가보다 ' + (cp >= lp ? "+" : "") + ((cp / lp - 1) * 100).toFixed(1) + "% — 너무 멀어요, 가격 오타인지 확인하세요</b>" :
       "현재가보다 " + (cp >= lp ? "+" : "") + ((cp / lp - 1) * 100).toFixed(2) + "% · " + (qkCloseBad("long") ? '<span class="dn">숏</span> 정리는 내려오면 체결 · <b>롱 정리는 현재가보다 낮아서 시장가로 바로 정리</b>' :
       qkCloseBad("short") ? '<span class="up">롱</span> 정리는 올라오면 체결 · <b>숏 정리는 현재가보다 높아서 시장가로 바로 정리</b>' : "지금 가격 근처 — 바로 체결될 수 있어요"); }
-  if (ct && OXS.qCloseLmt && !(+OXS.qClosePx > 0) && lp > 0 && document.activeElement !== $("qkCpx")) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; oxSave(); if ($("qkCpx")) $("qkCpx").value = OXS.qClosePx; }
-  const cl = $("qkClTxt"); if (cl) { const ps = OX.pos.filter(p => p.instId === qkInst()), cp = OXS.qCloseLmt ? +OXS.qClosePx : lp;
-    cl.innerHTML = !ps.length ? "" : ps.map(p => { const lg = isLongPos(p), tot = Math.abs(+p.pos), sz = ii ? Math.max(Math.min(tot, ii.min), Math.floor(tot * pct / ii.lot + 1e-9) * ii.lot) : tot * pct;
+  if (ct && OXS.qCloseLmt && !(+OXS.qClosePx > 0) && lp > 0 && document.activeElement !== $(R.inp)) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; oxSave(); if ($(R.inp)) $(R.inp).value = OXS.qClosePx; }
+  const cl = $(R.tx); if (cl) { const ps = OX.pos.filter(p => p.instId === qkInst()), cp = OXS.qCloseLmt ? +OXS.qClosePx : lp;
+    cl.innerHTML = !ps.length ? (R.none ? '<span class="note" style="margin:0">' + P.sym + " 포지션 없음</span>" : "") : ps.map(p => { const lg = isLongPos(p), tot = Math.abs(+p.pos), sz = ii ? Math.max(Math.min(tot, ii.min), Math.floor(tot * pct / ii.lot + 1e-9) * ii.lot) : tot * pct;
       const cb = OXS.qCloseLmt ? qkCloseBad(lg ? "long" : "short") : "", r = cb === "far" ? null : cb === "side" ? closePnl(p, lp, sz, true, FEE_T) : cp > 0 ? closePnl(p, cp, sz, !OXS.qCloseLmt, FEE_T) : null;
       return '<span class="' + (lg ? "up" : "dn") + '">' + (lg ? "롱" : "숏") + "</span> " + +sz.toFixed(6) + "계약 정리" + (OXS.qCloseLmt && cb !== "side" ? " @ " + fmtP(cp) : " (지금 시장가)") +
         (r ? ' → <b class="' + (r.net >= 0 ? "up" : "dn") + '">' + (r.net >= 0 ? "+" : "") + r.net.toFixed(2) + " USDT</b>" : ""); }).join("<br>") + (ps.length ? '<br><span style="opacity:.8">왕복 수수료 뺀 예상</span>' : ""); } }
 function qkPctTxt() { const p = +OXS.qPct || 100, a = p >= 100 ? "전량" : p + "%"; return OXS.qCloseLmt ? a + " 지정가 " + (+OXS.qClosePx > 0 ? fmtP(+OXS.qClosePx) : "–") : a + " 시장가"; }
 // 청산 비율만큼 시장가로 (같은 방향 포지션이 교차·격리 둘이면 둘 다 같은 비율로)
-async function qkClose(dir) {
+async function qkClose(dir, say) { const qkMsg = say || window.qkMsg;            // say = 💱 주문 칸에서 부르면 oxMsg
   const ps = qkPos(dir), pct = +OXS.qPct || 100, nm = dir === "long" ? "롱" : "숏"; if (!ps.length) return qkMsg(P.sym + " " + nm + " 포지션이 없어요", 1);
   if (OXS.qCloseLmt) {                                                 // 지정가로 정리
     const px = +OXS.qClosePx; if (!(px > 0)) return qkMsg("정리 가격을 넣어 주세요 (청산 방식 → 지정가 아래 칸)", 1);
