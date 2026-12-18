@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-17 22:04";
+const VERSION = "2026-12-18 12:07";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -539,7 +539,8 @@ const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximum
 const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
 const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true, anyTrend:false },
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
-       "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
+       "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } },
+  cx:{} };      // cx: 코인별 이격% { ETH:{ "1m":1.5, "15m":5 } } — 없으면 봉별 X
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false, patx:false, fab:false }, lev:{ bnf:3, pat:3, patx:3, fab:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF, dly:DLYDEF, xo:XODEF, guard:GUARDDEF };
 // 이격 설정 허용 범위 — 벗어나면 저장하지 않고 이유를 알려 줌 (예전엔 말없이 무시해서 저장해도 예전 값으로 돌아갔음)
@@ -549,9 +550,15 @@ function gpCheck(g) { const bad = [], chk = (v, k, nm) => { if (v == null || v =
   chk(g.lev, "lev", "배율"); chk(g.size, "size", "거래당 증거금%"); chk(g.maxPos, "maxPos", "동시 최대");
   for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const nm = GTFKO[k];
     chk(t.X, "X", nm + " 이격%"); chk(t.add, "add", nm + " 2차 +%"); chk(t.tp, "tp", nm + " 익절%"); chk(t.slv, "slv", nm + " 손절 값"); }
+  if (g.cx && typeof g.cx === "object") for (const [c, m] of Object.entries(g.cx)) if (m && typeof m === "object") for (const [k, v] of Object.entries(m)) if (GTF[k]) chk(v, "X", c + " " + GTFKO[k] + " 이격%");
   return bad; }
+function cxClean(x) { const o = {}; if (!x || typeof x !== "object") return o;      // 코인별 이격%: 이름·봉·범위가 맞는 것만
+  for (const [c0, m] of Object.entries(x)) { const c = String(c0).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); if (!c || !m || typeof m !== "object") continue;
+    for (const [k, v] of Object.entries(m)) { const n = +v; if (GTF[k] && v !== "" && v != null && n >= GPR.X[0] && n <= GPR.X[1]) (o[c] = o[c] || {})[k] = n; } }
+  return o; }
+const gCf = (inst, tf) => { const cf = C.gp.tf[tf], o = ((C.gp.cx || {})[gSym(inst)] || {})[tf]; return o > 0 ? Object.assign({}, cf, { X:+o, cx:true }) : cf; };   // 그 코인에 따로 정한 이격%가 있으면 그걸로
 function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
-  for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); return o; }
+  for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); o.cx = cxClean(g.cx); return o; }
 let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp), flt:Object.assign({}, FDEF, c.flt), dly:Object.assign({}, DLYDEF, c.dly), guard:Object.assign({}, GUARDDEF, c.guard),
     xo:{ patx:Object.assign({}, XODEF.patx, (c.xo || {}).patx), fab:Object.assign({}, XODEF.fab, (c.xo || {}).fab) } }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
@@ -973,7 +980,7 @@ async function gTick() {
 async function gCheck(inst, p0, btc24) {                                     // 한 코인: 켠 봉마다 지금 가격의 이격 확인 → 기준 넘으면 신호
   if (!C.on.gap || C.mode === "off" || !(p0 > 0)) return;
   const tfs = Object.keys(GTF).filter(k => C.gp.tf[k] && C.gp.tf[k].on);
-      for (const tf of tfs) { const cf = C.gp.tf[tf], X = cf.X / 100, k = inst + "|" + tf;
+      for (const tf of tfs) { const cf = gCf(inst, tf), X = cf.X / 100, k = inst + "|" + tf;
         let g; try { g = await gBars(inst, tf); } catch (e) { continue; }
         if (GARM[k] === undefined) GARM[k] = true;
         if (g.rearmT !== g.lastT) { g.rearmT = g.lastT; if (Math.abs(g.gap) < X / 2) GARM[k] = true; }      // 마감 이격이 기준의 절반 안으로 돌아오면 다시 준비
@@ -1072,6 +1079,7 @@ async function gSync(G, inst, ii) {        // OKX에 실제로 걸려 있는 익
 function gStatusLines() {
   const L = [], on = Object.keys(GTF).filter(k => C.gp.tf[k].on);
   L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개 · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-") : "꺼짐"));
+  if (C.on.gap && Object.keys(C.gp.cx || {}).length) L.push("  코인별 이격: " + Object.entries(C.gp.cx).map(([c, m]) => c + " " + Object.entries(m).map(([k, v]) => k + " " + v + "%").join("/")).join(", "));
   for (const G of Object.values(S.gpos || {})) L.push("  " + G.tf + " " + gSym(G.inst) + " " + (G.side === "short" ? "숏" : "롱") + " " + (G.ph === 2 ? "2차까지 " : "1차 ") + "· 손절 " + G.sl + (G.tpPx ? " · 익절 " + G.tpPx : "") + " · " + kst(G.at));
   return L; }
 
@@ -1423,7 +1431,8 @@ function startApi() {
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, GPR.X[0], GPR.X[1]) != null) q.X = +t.X; if (num(t.add, GPR.add[0], GPR.add[1]) != null) q.add = +t.add; if (num(t.tp, GPR.tp[0], GPR.tp[1]) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, GPR.slv[0], GPR.slv[1]) != null) q.slv = +t.slv; }
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개 · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3" + (o.flt.anyTrend ? " · 추세 방향 상관없이" : "") + ")"); }
+          if (g.cx && typeof g.cx === "object") o.cx = cxClean(g.cx);
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별 이격 " + Object.entries(o.cx).map(([c, m]) => c + " " + Object.entries(m).map(([k, v]) => k + " " + v + "%").join("/")).join(", ") + ")" : "") + " · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3" + (o.flt.anyTrend ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
@@ -1467,4 +1476,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
