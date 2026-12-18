@@ -125,7 +125,7 @@
   .qrad { display:flex !important; justify-content:flex-start !important; font-weight:600; margin-top:0 !important; cursor:pointer; } #qkSlTxt { margin-top:5px; } #qkSlTxt a { color:#2962FF; }
   #qkBody { padding:7px 9px 9px; } .qrow { display:flex; justify-content:space-between; align-items:center; } .qrow b { font-size:15px; font-variant-numeric:tabular-nums; }
   .qlev { display:flex; align-items:center; gap:4px; margin-top:6px; } .qlev button[data-qm] { width:auto; padding:3px 6px; font-size:12px; } .qlev span { flex:1; color:#6a6d78; } .qlev button { width:30px; padding:3px 0; font-size:15px; } .qlev input { width:48px; text-align:center; } .qlev b { font-weight:400; }
-  #qkLevR { width:100%; margin:6px 0 2px; accent-color:#2962FF; } #qkLevR.over { accent-color:#F23645; }
+  #qkLevR { width:100%; margin:6px 0 2px; accent-color:#2962FF; } .qlr { position:relative; } #qkLevR.over { accent-color:#F23645; }
   .qinfo { color:#6a6d78; font-size:11.5px; line-height:1.4; } .qinfo a { color:#2962FF; }
   .qgrid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:7px; }
   .qb { padding:8px 4px; font-weight:700; font-size:14px; border:0; border-radius:8px; color:#fff; display:flex; flex-direction:column; align-items:center; line-height:1.2; }
@@ -201,7 +201,12 @@
   .levr input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#2962FF; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); cursor:pointer; }
   .levr input[type=range]::-moz-range-thumb { width:16px; height:16px; border-radius:50%; background:#2962FF; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); cursor:pointer; }
   .levr input.over::-webkit-slider-thumb { background:#F23645; } .levr input.over::-moz-range-thumb { background:#F23645; }
-  .levt { position:relative; height:14px; font-size:11px; color:#6a6d78; margin:0 9px; } .levt span { position:absolute; transform:translateX(-50%); cursor:pointer; padding:0 3px; } .levt span:hover { color:#2962FF; }
+  .levhit { position:absolute; left:0; right:0; top:-6px; height:32px; z-index:2; touch-action:pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer; } .qlr .levhit { top:-8px; height:34px; }
+  .levbub { position:absolute; top:-26px; transform:translateX(-50%); background:#131722; color:#fff; font-size:12px; font-weight:700; padding:2px 7px; border-radius:6px; pointer-events:none; opacity:0; transition:opacity .12s; white-space:nowrap; z-index:3; } .grab > .levbub { opacity:1; }
+  .levhint { position:absolute; left:50%; top:-24px; transform:translateX(-50%); background:rgba(19,23,34,.85); color:#fff; font-size:11.5px; padding:2px 8px; border-radius:6px; pointer-events:none; opacity:0; transition:opacity .15s; white-space:nowrap; z-index:3; } .levhint.on { opacity:1; }
+  .grab > input[type=range]::-webkit-slider-thumb { transform:scale(1.3); box-shadow:0 0 0 7px rgba(41,98,255,.22), 0 1px 4px rgba(0,0,0,.35); } .hold > input[type=range]::-webkit-slider-thumb { box-shadow:0 0 0 4px rgba(41,98,255,.15), 0 1px 4px rgba(0,0,0,.35); transition:box-shadow .35s; }
+  .levt span { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .levt { position:relative; z-index:3; height:14px; font-size:11px; color:#6a6d78; margin:0 9px; } .levt span { position:absolute; transform:translateX(-50%); cursor:pointer; padding:0 3px; } .levt span:hover { color:#2962FF; }
   .pcr { padding-bottom:16px; } .pcr input[type=range] { margin:4px 0 3px !important; }
   .pcr.sl input[type=range]::-webkit-slider-thumb { background:#F23645; } .pcr.sl input[type=range]::-moz-range-thumb { background:#F23645; }
   .pcr.tp input[type=range]::-webkit-slider-thumb { background:#089981; } .pcr.tp input[type=range]::-moz-range-thumb { background:#089981; }
@@ -272,7 +277,7 @@
     #qk.open { left:0 !important; right:0; top:auto !important; bottom:0; width:auto !important; border-radius:14px 14px 0 0; max-height:62dvh; padding-bottom:env(safe-area-inset-bottom); box-shadow:0 -4px 18px rgba(0,0,0,.18); }
     #qkMore { display:inline-block; font-size:12px; padding:2px 8px; margin-left:auto; }
     #qk .qgrid { grid-template-columns:1fr 1fr; gap:6px; } #qk .qtab button { padding:7px 0 6px; } #qk .qb { padding:8px 2px; font-size:14px; } #qk .qb small { font-size:10.5px; }
-    #qk:not(.more) #qkLevR, #qk:not(.more) #qkInfo, #qk:not(.more) .qpct, #qk:not(.more) .qco, #qk:not(.more) #qkPnl { display:none; }
+    #qk:not(.more) .qlr, #qk:not(.more) #qkInfo, #qk:not(.more) .qpct, #qk:not(.more) .qco, #qk:not(.more) #qkPnl { display:none; }
     body.msplit #qk { display:none !important; } body.msplit #tb, body.qkdock #tb { display:none; }
     body.msplit aside { border-radius:0; box-shadow:0 -2px 10px rgba(0,0,0,.18); }
     #msplitH { position:relative; height:16px; flex:none; cursor:ns-resize; touch-action:none; background:#f0f3fa; border-bottom:1px solid #e0e3eb; }
@@ -391,7 +396,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 13:50", BUILD_NOTE = "\ud83d\udcb1 \uc8fc\ubb38 \uce78\ub3c4 OPEN(\uc9c4\uc785) / CLOSE(\uc815\ub9ac) \ud0ed\uc73c\ub85c \ub098\ub214 \u2014 CLOSE\ub294 \u26a1 \ube60\ub978 \uc8fc\ubb38\uacfc \uac19\uc740 \uc124\uc815";
+const BUILD = "2026-12-18 14:39", BUILD_NOTE = "\ubc30\uc728 \ub9c9\ub300: \ud734\ub300\ud3f0\uc740 \uafb9 \ub20c\ub7ec\uc57c \uc6c0\uc9c1\uc784 \u00b7 5\ubc30 \ub2e8\uc704\uc5d0\uc11c \uc0b4\uc9dd \uba48\ucd94\uba70 \uc9c4\ub3d9 \u00b7 1\ubc30 \ub2e8\uc704\ub85c \uace0\ub97c \uc218 \uc788\uc74c";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3230,12 +3235,56 @@ function pcPaint(q) { const r = $("oR_" + q); if (!r) return; const t = +r.value
 function levSteps() { const mx = OX.levMax || 100, s = []; for (let i = 1; i <= Math.min(10, mx); i++) s.push(i);
   for (const v of [12, 15, 20, 25, 30, 35, 40, 50, 60, 75, 100, 125]) if (v <= mx) s.push(v); if (s[s.length - 1] < mx) s.push(mx); return s; }
 function levIdx(v) { const s = levSteps(); let b = 0; s.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(s[b] - v)) b = i; }); return b; }
+// 배율 ↔ 막대 위치 (눈금 사이를 이어서: 1배 단위로 아무 배율이나, 예 37배)
+function levPos(v) { const s = levSteps(); v = +v || 1; if (v <= s[0]) return 0; for (let i = 1; i < s.length; i++) if (v <= s[i]) return i - 1 + (v - s[i - 1]) / (s[i] - s[i - 1]); return s.length - 1; }
+function levAt(t) { const s = levSteps(), n = s.length - 1; t = Math.max(0, Math.min(n, t)); const i = Math.floor(t); return i >= n ? s[n] : s[i] + (s[i + 1] - s[i]) * (t - i); }
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+const LVHOLD = 350;                                                   // 꾹 누르기 = 0.35초
+function levHint(box, txt) { let h = box.querySelector(".levhint"); if (!h) { h = document.createElement("div"); h.className = "levhint"; box.appendChild(h); }
+  h.textContent = txt; h.classList.add("on"); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove("on"), 1600); }
+// 배율 막대: 휴대폰은 꾹 눌러야(0.35초, 짧은 진동) 움직이고 손가락이 움직인 만큼만 따라감 (톡 건드려서 배율이 바뀌는 사고 막기)
+//  5배 단위(5·10·15·20…)에선 살짝 붙잡히며 진동 · 마우스는 누른 자리로 바로
+function levDrag(r, set) {
+  if (!r || r.dataset.ld) return; r.dataset.ld = "1"; r.step = "any"; r.tabIndex = -1;
+  const box = r.parentElement, hit = document.createElement("div"), bub = document.createElement("div");
+  hit.className = "levhit"; bub.className = "levbub"; box.appendChild(hit); box.appendChild(bub);
+  const n = () => levSteps().length - 1, mx = () => levSteps()[n()], TH = 12;
+  const tw = () => Math.max(1, r.getBoundingClientRect().width - 2 * TH), posOf = x => (x - r.getBoundingClientRect().left - TH) / tw() * n();
+  let st = null;
+  const show = v => { const b = r.getBoundingClientRect(), bb = box.getBoundingClientRect(); bub.textContent = v + "배"; bub.style.left = (b.left - bb.left + TH + levPos(v) / n() * tw()) + "px"; };
+  // 5배 단위 사이 간격(막대 위치): 높은 배율은 눈금이 촘촘해서 붙잡는 폭도 그만큼 좁게
+  const gap = m => Math.min(m + 5 <= mx() ? levPos(m + 5) - levPos(m) : 9, m - 5 >= 1 ? levPos(m) - levPos(m - 5) : 9);
+  const apply = t => { t = Math.max(0, Math.min(n(), t)); const v = levAt(t), m = Math.round(v / 5) * 5; let out = 0;
+    if (t >= n() - 0.02) out = mx(); else if (t <= 0.02) out = 1;                                                // 양 끝은 끝 값 그대로
+    if (!out && st.lock) { if (Math.abs(t - levPos(st.lock)) <= Math.min(0.5, gap(st.lock) * 0.6)) out = st.lock; else st.lock = 0; }   // 붙잡힌 5배 단위에서 벗어나려면 조금 더 밀어야
+    if (!out && m >= 5 && m <= mx() && Math.abs(t - levPos(m)) <= Math.min(0.28, gap(m) * 0.4)) out = m;
+    if (out && out % 5 === 0 && out !== st.lock) { st.lock = out; buzz(15); } else if (out % 5) st.lock = 0;
+    if (!out) out = Math.max(1, Math.min(mx(), Math.round(v)));
+    r.value = levPos(out); show(out); if (String(out) !== String(OXS.lev)) set(out); };
+  const arm = () => { if (!st || st.on) return; st.on = true; try { hit.setPointerCapture(st.id); } catch (e) {} box.classList.add("grab"); show(+OXS.lev || 1); if (!st.mouse) buzz(30); };
+  const end = () => { if (!st) return; clearTimeout(st.tm); if (!st.on && !st.moved && !st.mouse) levHint(box, "꾹 누른 채로 움직여요"); box.classList.remove("grab", "hold"); st = null; };
+  hit.addEventListener("pointerdown", e => { if (e.button > 0) return; end();
+    st = { id:e.pointerId, x0:e.clientX, y0:e.clientY, t0:levPos(+OXS.lev || 1), on:false, moved:false, lock:+OXS.lev % 5 ? 0 : +OXS.lev, mouse:e.pointerType === "mouse" };
+    if (st.mouse) { e.preventDefault(); arm(); apply(posOf(e.clientX)); return; }
+    box.classList.add("hold"); st.tm = setTimeout(arm, LVHOLD); });
+  hit.addEventListener("pointermove", e => { if (!st || e.pointerId !== st.id) return;
+    if (!st.on) { if (Math.hypot(e.clientX - st.x0, e.clientY - st.y0) > 10) { st.moved = true; end(); } return; }   // 꾹 누르기 전에 움직이면 = 화면 스크롤
+    e.preventDefault(); apply(st.mouse ? posOf(e.clientX) : st.t0 + (e.clientX - st.x0) / tw() * n()); });
+  hit.addEventListener("pointerup", end); hit.addEventListener("pointercancel", end); hit.addEventListener("lostpointercapture", end);
+  hit.addEventListener("contextmenu", e => e.preventDefault()); }
+// 눈금 숫자(1·5·10·20…): 마우스는 눌러서 바로, 휴대폰은 꾹 눌러야
+function holdTap(el, fn) {
+  let t = null, x0 = 0, y0 = 0;
+  el.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(() => { t = null; buzz(30); fn(); }, LVHOLD); });
+  el.addEventListener("pointermove", e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(t); t = null; } });
+  el.addEventListener("pointerup", e => { if (e.pointerType === "mouse") return fn(); if (t) { clearTimeout(t); t = null; const b = el.closest(".levr"); if (b) levHint(b, "꾹 누르면 " + el.textContent + "배로 바뀌어요"); } });
+  el.addEventListener("pointercancel", () => { clearTimeout(t); t = null; }); el.addEventListener("contextmenu", e => e.preventDefault()); }
 function levPaint() { const lr = $("oLevR"), t = $("oLevT"); if (!lr) return; const s = levSteps(), lv = +OXS.lev || 0, lim = OXS.maxLev, over = lv > lim;
   const pct = i => (i / (s.length - 1) * 100).toFixed(1), li = Math.min(s.length - 1, levIdx(lim) + (s[levIdx(lim)] < lim ? 1 : 0));
   lr.style.background = "linear-gradient(90deg, #d1e7dd 0%, #d1e7dd " + pct(li) + "%, #f8d7da " + pct(li) + "%, #f8d7da 100%)"; lr.classList.toggle("over", over);
   t.innerHTML = [1, 5, 10, 20, 50, 100, 125].filter(v => v <= s[s.length - 1]).map(v => '<span data-lv="' + v + '" style="left:' + pct(levIdx(v)) + '%">' + v + "</span>").join("") +
     '<em>' + (over ? '<b class="dn">내 한도 ' + lim + "배 넘음</b>" : "내 한도 " + lim + "배") + "</em>";
-  t.querySelectorAll("[data-lv]").forEach(el => el.onclick = () => { OXS.lev = el.dataset.lv; $("oLev").value = OXS.lev; lr.value = levIdx(+OXS.lev); levPaint(); oxSave(); oxSummary(); }); }
+  t.querySelectorAll("[data-lv]").forEach(el => holdTap(el, () => { OXS.lev = el.dataset.lv; $("oLev").value = OXS.lev; lr.value = levPos(+OXS.lev); levPaint(); oxSave(); oxSummary(); })); }
 function oxRenderForm() {
   const F = $("oForm"); if (!OX.keys) { F.innerHTML = '<div class="note">키를 연결하면 여기서 주문할 수 있어요. 오른쪽 신호의 "주문 채우기"나 롱·숏 포지션 그림의 "이 값으로 주문"으로 값을 미리 채울 수 있어요.</div>'; return; }
   const lk = !!slLk() && !OX.slTmp, lkd = lk ? " disabled" : ""; if (lk) lockApply();
@@ -3248,7 +3297,7 @@ function oxRenderForm() {
     (OXS.ordType === "limit" ? '<label>지정가 <span><input id="oPxIn" inputmode="decimal" value="' + v("px") + '"><button id="oNow" class="lnk">현재가</button></span></label>' : "") +
     '<div class="orow omg"><span>증거금</span><span id="oMgT"></span></div>' +
     '<label>레버리지 (배) <input id="oLev" inputmode="numeric" value="' + v("lev") + '"></label>' +
-    '<div class="levr"><input type="range" id="oLevR" min="0" max="' + (levSteps().length - 1) + '" step="1" value="' + levIdx(+OXS.lev) + '"><div class="levt" id="oLevT"></div></div>' +
+    '<div class="levr"><input type="range" id="oLevR" min="0" max="' + (levSteps().length - 1) + '" step="any" value="' + levPos(+OXS.lev) + '"><div class="levt" id="oLevT"></div></div>' +
     '<div class="orow"><span class="note" style="margin:0">손절·익절 % 기준</span><div class="seg sm"><button data-b="px" class="' + (OXS.slBasis !== "mg" ? "on" : "") + '"' + lkd + '>가격 %</button><button data-b="mg" class="' + (OXS.slBasis === "mg" ? "on" : "") + '"' + lkd + '>증거금 %</button></div></div>' +
     '<div class="' + (lk ? "slk on" : "slk") + '"><label>손절가 <span><input id="oSl" inputmode="decimal" value="' + v("sl") + '" placeholder="비우면 안 걸어요"' + lkd + '></span></label>' + pcRow("sl") + '<div class="ohint" id="oSlH"></div>' +
     '<label>익절가 <span><input id="oTp" inputmode="decimal" value="' + v("tp") + '" placeholder="비우면 안 걸어요"' + lkd + '></span></label>' + pcRow("tp") + '<div class="ohint" id="oTpH"></div></div>' +
@@ -3270,10 +3319,10 @@ function oxRenderForm() {
   const sb = $("oSlBack"); if (sb) sb.onclick = () => { OX.slTmp = false; OXS.slLock.on = true; oxSave(); oxRenderForm(); };
   // 레버리지 막대: 1~10배는 1씩, 그 위는 큰 걸음. 숫자 칸과 서로 맞춰 줌
   const lr = $("oLevR"), li = $("oLev");
-  lr.oninput = () => { OXS.lev = String(levSteps()[+lr.value]); li.value = OXS.lev; levPaint(); upd(); };
-  li.addEventListener("input", () => { lr.value = levIdx(+li.value); levPaint(); });
+  levDrag(lr, v => { OXS.lev = String(v); li.value = OXS.lev; levPaint(); upd(); if (typeof qkRender === "function" && $("qkLev")) { $("qkLev").value = v; if ($("qkLevR")) $("qkLevR").value = levPos(v); qkUpdate(); } });
+  li.addEventListener("input", () => { lr.value = levPos(+li.value); levPaint(); });
   F.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { OXS.slBasis = b.dataset.b; oxSave(); oxRenderForm(); });
-  instInfo(P.sym).then(ii => { if (ii.maxLev && ii.maxLev !== OX.levMax) { OX.levMax = ii.maxLev; lr.max = levSteps().length - 1; lr.value = levIdx(+OXS.lev); } levPaint(); }).catch(() => levPaint());
+  instInfo(P.sym).then(ii => { if (ii.maxLev && ii.maxLev !== OX.levMax) { OX.levMax = ii.maxLev; lr.max = levSteps().length - 1; lr.value = levPos(+OXS.lev); } levPaint(); }).catch(() => levPaint());
   const cb = $("oLinesCb"); if (cb) cb.onchange = () => { OXS.showLines = cb.checked; oxSave(); oxLines(); };
   const nw = $("oNow"); if (nw) nw.onclick = () => { OXS.px = fmtTick(lastPx(), OX.inst[P.sym + "-USDT-SWAP"].tick); oxRenderForm(); };
   // 손절·익절 막대: 끄는 동안 가격 칸·설명이 바로 따라 바뀜 (증거금 %면 배율로 나눠 가격 움직임으로)
@@ -3897,7 +3946,7 @@ function qkRender() {
     '<div class="qtab"><button data-qtab="open">OPEN<small>진입</small></button><button data-qtab="close">CLOSE<small>정리</small></button></div>' +
     '<div class="qsec qsO">' +
     '<div class="qlev"><span>배율</span><button data-qd="-1">−</button><input id="qkLev" inputmode="numeric" value="' + esc(OXS.lev) + '"><b>배</b><button data-qd="1">+</button></div>' +
-    '<input type="range" id="qkLevR" min="0" max="' + (levSteps().length - 1) + '" step="1" value="' + levIdx(+OXS.lev) + '">' +
+    '<div class="qlr"><input type="range" id="qkLevR" min="0" max="' + (levSteps().length - 1) + '" step="any" value="' + levPos(+OXS.lev) + '"></div>' +
     '<div class="qinfo" id="qkInfo"></div>' +
     (QW.cfg ? '<div class="qcfg"><b style="font-size:12.5px">손절·익절 자동 걸기</b><div class="qinfo">쓸 기준 하나를 고르세요. 두 기준 값은 따로 저장돼요. 비우면 안 걸어요.</div>' +
       ["px", "mg"].map(b => '<div class="qset' + ((OXS.qBasis === "mg" ? "mg" : "px") === b ? " on" : "") + '"><label class="qrad"><input type="radio" name="qkB" value="' + b + '"' + ((OXS.qBasis === "mg" ? "mg" : "px") === b ? " checked" : "") + "> " + (b === "px" ? "가격 기준" : "증거금 기준") + "</label>" +
@@ -3921,10 +3970,10 @@ function qkRender() {
     '<div class="qinfo" id="qkClTxt"></div></div>' +
     '<label class="qco"><input type="checkbox" id="qkCo"' + (OXS.clickOrd ? " checked" : "") + '> 📍 가격 눈금 옆 + 로 지정가 주문</label>' +
     '<div id="qkPosTxt" class="qpos"></div><div id="qkMsg"></div><button id="qkPnl" class="lnk" style="font-size:12px;margin-top:3px">📈 손익 보기</button>';
-  const setLev = v => { const mx = levSteps()[levSteps().length - 1]; v = Math.max(1, Math.min(mx, Math.round(v))); OXS.lev = String(v); oxSave(); $("qkLev").value = v; $("qkLevR").value = levIdx(v); qkUpdate(); if ($("oLev")) { $("oLev").value = v; levPaint(); oxSummary(); } };
+  const setLev = v => { const mx = levSteps()[levSteps().length - 1]; v = Math.max(1, Math.min(mx, Math.round(v))); OXS.lev = String(v); oxSave(); $("qkLev").value = v; $("qkLevR").value = levPos(v); qkUpdate(); if ($("oLev")) { $("oLev").value = v; levPaint(); oxSummary(); } };
   W.querySelectorAll("[data-qd]").forEach(b => b.onclick = () => { const s = levSteps(), i = levIdx(+OXS.lev) + +b.dataset.qd; setLev(s[Math.max(0, Math.min(s.length - 1, i))]); });
   $("qkLev").onchange = () => setLev(+$("qkLev").value || 1);
-  $("qkLevR").oninput = () => setLev(levSteps()[+$("qkLevR").value]);
+  levDrag($("qkLevR"), v => setLev(v));                                 // 꾹 눌러서 움직이기 · 5배 단위에서 진동
   W.querySelectorAll("[data-q]").forEach(b => b.onclick = () => qkPress(b));
   W.querySelectorAll("[data-qtab]").forEach(b => b.onclick = () => qkTabSet(b.dataset.qtab)); $("qk").classList.toggle("tC", qkTab() === "close"); W.querySelectorAll("[data-qtab]").forEach(b => b.classList.toggle("on", b.dataset.qtab === qkTab()));
   W.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => { OXS.qPct = +b.dataset.qp; oxSave(); qkRender(); ocSync(); });
