@@ -396,7 +396,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 14:39", BUILD_NOTE = "\ubc30\uc728 \ub9c9\ub300: \ud734\ub300\ud3f0\uc740 \uafb9 \ub20c\ub7ec\uc57c \uc6c0\uc9c1\uc784 \u00b7 5\ubc30 \ub2e8\uc704\uc5d0\uc11c \uc0b4\uc9dd \uba48\ucd94\uba70 \uc9c4\ub3d9 \u00b7 1\ubc30 \ub2e8\uc704\ub85c \uace0\ub97c \uc218 \uc788\uc74c";
+const BUILD = "2026-12-18 14:54", BUILD_NOTE = "\uc190\uc808\u00b7\uc775\uc808 \ub9c9\ub300\ub3c4 \uafb9 \ub20c\ub7ec\uc57c \uc6c0\uc9c1\uc784 \u00b7 \ub208\uae08(\u221210\u00b7\u221220\u00b7\u221230\u00b7\u221250% \ub4f1)\uc5d0\uc11c \uba48\ucd94\uba70 \uc9c4\ub3d9 \u00b7 \uc7a0\uaca8 \uc788\uc73c\uba74 \uc548\ub0b4";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3242,42 +3242,54 @@ const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch
 const LVHOLD = 350;                                                   // 꾹 누르기 = 0.35초
 function levHint(box, txt) { let h = box.querySelector(".levhint"); if (!h) { h = document.createElement("div"); h.className = "levhint"; box.appendChild(h); }
   h.textContent = txt; h.classList.add("on"); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove("on"), 1600); }
-// 배율 막대: 휴대폰은 꾹 눌러야(0.35초, 짧은 진동) 움직이고 손가락이 움직인 만큼만 따라감 (톡 건드려서 배율이 바뀌는 사고 막기)
-//  5배 단위(5·10·15·20…)에선 살짝 붙잡히며 진동 · 마우스는 누른 자리로 바로
-function levDrag(r, set) {
-  if (!r || r.dataset.ld) return; r.dataset.ld = "1"; r.step = "any"; r.tabIndex = -1;
+// 막대(배율·손절·익절) 공통: 휴대폰은 꾹 눌러야(0.35초, 짧은 진동) 움직이고 손가락이 움직인 만큼만 따라감 (톡 건드려서 값이 바뀌는 사고 막기)
+//  정해 둔 자리(배율 5배 단위 · 손절·익절 눈금)에선 살짝 붙잡히며 진동 · 마우스는 누른 자리로 바로
+//  o: pos(v)=막대 위치 0~1 · val(t)=위치→값 · det(v)={m, gap} 가까운 멈춤 자리 · isDet(v) · cur() · set(v) · label(v) · min() · max() · off()/offTxt = 잠김
+function holdSlider(r, o) {
+  if (!r || r.dataset.ld) return; r.dataset.ld = "1"; r.tabIndex = -1;
   const box = r.parentElement, hit = document.createElement("div"), bub = document.createElement("div");
   hit.className = "levhit"; bub.className = "levbub"; box.appendChild(hit); box.appendChild(bub);
-  const n = () => levSteps().length - 1, mx = () => levSteps()[n()], TH = 12;
-  const tw = () => Math.max(1, r.getBoundingClientRect().width - 2 * TH), posOf = x => (x - r.getBoundingClientRect().left - TH) / tw() * n();
+  const TH = 12, R = () => r.getBoundingClientRect(), tw = () => Math.max(1, R().width - 2 * TH), fr = x => (x - R().left - TH) / tw();
   let st = null;
-  const show = v => { const b = r.getBoundingClientRect(), bb = box.getBoundingClientRect(); bub.textContent = v + "배"; bub.style.left = (b.left - bb.left + TH + levPos(v) / n() * tw()) + "px"; };
-  // 5배 단위 사이 간격(막대 위치): 높은 배율은 눈금이 촘촘해서 붙잡는 폭도 그만큼 좁게
-  const gap = m => Math.min(m + 5 <= mx() ? levPos(m + 5) - levPos(m) : 9, m - 5 >= 1 ? levPos(m) - levPos(m - 5) : 9);
-  const apply = t => { t = Math.max(0, Math.min(n(), t)); const v = levAt(t), m = Math.round(v / 5) * 5; let out = 0;
-    if (t >= n() - 0.02) out = mx(); else if (t <= 0.02) out = 1;                                                // 양 끝은 끝 값 그대로
-    if (!out && st.lock) { if (Math.abs(t - levPos(st.lock)) <= Math.min(0.5, gap(st.lock) * 0.6)) out = st.lock; else st.lock = 0; }   // 붙잡힌 5배 단위에서 벗어나려면 조금 더 밀어야
-    if (!out && m >= 5 && m <= mx() && Math.abs(t - levPos(m)) <= Math.min(0.28, gap(m) * 0.4)) out = m;
-    if (out && out % 5 === 0 && out !== st.lock) { st.lock = out; buzz(15); } else if (out % 5) st.lock = 0;
-    if (!out) out = Math.max(1, Math.min(mx(), Math.round(v)));
-    r.value = levPos(out); show(out); if (String(out) !== String(OXS.lev)) set(out); };
-  const arm = () => { if (!st || st.on) return; st.on = true; try { hit.setPointerCapture(st.id); } catch (e) {} box.classList.add("grab"); show(+OXS.lev || 1); if (!st.mouse) buzz(30); };
+  const show = v => { bub.textContent = o.label(v); bub.style.left = (R().left - box.getBoundingClientRect().left + TH + o.pos(v) * tw()) + "px"; };
+  const apply = t => { t = Math.max(0, Math.min(1, t)); let out = null;
+    if (t >= 0.999) out = o.max(); else if (t <= 0.001) out = o.min();                                          // 양 끝은 끝 값 그대로
+    if (out == null && st.lock != null) { const d = o.det(st.lock); if (d && Math.abs(t - o.pos(st.lock)) <= Math.min(0.025, d.gap * 0.6)) out = st.lock; else st.lock = null; }   // 붙잡힌 자리에서 벗어나려면 조금 더 밀어야
+    if (out == null) { const d = o.det(o.val(t)); if (d && Math.abs(t - o.pos(d.m)) <= Math.min(0.014, d.gap * 0.4)) out = d.m; }               // 멈춤 자리 근처면 거기로 (촘촘한 곳은 폭도 좁게)
+    if (out == null) out = o.val(t);
+    if (o.isDet(out)) { if (out !== st.lock) { st.lock = out; buzz(15); } } else st.lock = null;
+    r.value = +r.min + o.pos(out) * (+r.max - +r.min); show(out); if (out !== st.last) { st.last = out; o.set(out); } };
+  const arm = () => { if (!st || st.on) return; st.on = true; try { hit.setPointerCapture(st.id); } catch (e) {} box.classList.add("grab"); show(o.cur()); if (!st.mouse) buzz(30); };
   const end = () => { if (!st) return; clearTimeout(st.tm); if (!st.on && !st.moved && !st.mouse) levHint(box, "꾹 누른 채로 움직여요"); box.classList.remove("grab", "hold"); st = null; };
   hit.addEventListener("pointerdown", e => { if (e.button > 0) return; end();
-    st = { id:e.pointerId, x0:e.clientX, y0:e.clientY, t0:levPos(+OXS.lev || 1), on:false, moved:false, lock:+OXS.lev % 5 ? 0 : +OXS.lev, mouse:e.pointerType === "mouse" };
-    if (st.mouse) { e.preventDefault(); arm(); apply(posOf(e.clientX)); return; }
+    if (o.off && o.off()) { levHint(box, o.offTxt || "지금은 못 바꿔요"); return; }
+    const c = o.cur(); st = { id:e.pointerId, x0:e.clientX, y0:e.clientY, t0:o.pos(c), on:false, moved:false, lock:o.isDet(c) ? c : null, last:c, mouse:e.pointerType === "mouse" };
+    if (st.mouse) { e.preventDefault(); arm(); apply(fr(e.clientX)); return; }
     box.classList.add("hold"); st.tm = setTimeout(arm, LVHOLD); });
   hit.addEventListener("pointermove", e => { if (!st || e.pointerId !== st.id) return;
     if (!st.on) { if (Math.hypot(e.clientX - st.x0, e.clientY - st.y0) > 10) { st.moved = true; end(); } return; }   // 꾹 누르기 전에 움직이면 = 화면 스크롤
-    e.preventDefault(); apply(st.mouse ? posOf(e.clientX) : st.t0 + (e.clientX - st.x0) / tw() * n()); });
+    e.preventDefault(); apply(st.mouse ? fr(e.clientX) : st.t0 + (e.clientX - st.x0) / tw()); });
   hit.addEventListener("pointerup", end); hit.addEventListener("pointercancel", end); hit.addEventListener("lostpointercapture", end);
   hit.addEventListener("contextmenu", e => e.preventDefault()); }
+// 배율: 1배 단위 · 5배 단위에서 멈춤
+function levDrag(r, set) { const n = () => levSteps().length - 1, mx = () => levSteps()[n()], P = v => levPos(v) / n();
+  r.step = "any";
+  holdSlider(r, { min:() => 1, max:mx, cur:() => +OXS.lev || 1, pos:P, val:t => Math.max(1, Math.min(mx(), Math.round(levAt(t * n())))),
+    det:v => { const m = Math.round(v / 5) * 5; if (m < 5 || m > mx()) return null; return { m, gap:Math.min(m + 5 <= mx() ? P(m + 5) - P(m) : 1, m - 5 >= 1 ? P(m) - P(m - 5) : 1) }; },
+    isDet:v => v % 5 === 0, label:v => v + "배", set }); }
+// 손절·익절 %: 눈금 값(예 −1% · −2% · −10%)에서 멈춤 · 왼쪽 끝 = 안 걸기
+function pcDrag(r, q, set) { const m = () => pcMax(q), P = v => pcToT(v, m()) / 1000, D = () => QK[OXS.slBasis === "mg" ? "mg" : "px"][q].filter(x => x < m()).concat([m()]);
+  holdSlider(r, { min:() => 0, max:m, pos:P, val:t => tToPc(t * 1000, m()), off:() => !!slLk() && !OX.slTmp, offTxt:"🔒 저장돼서 잠겨 있어요 — 아래 ✏️ 수정을 누르면 움직여요",
+    cur:() => { const c = pcOf(q), d = D().find(x => Math.abs(x - c) < x * 0.02); return d != null ? d : tToPc(pcToT(c, m()), m()); },
+    det:v => { const ds = D(); let i = 0; ds.forEach((x, j) => { if (Math.abs(P(x) - P(v)) < Math.abs(P(ds[i]) - P(v))) i = j; });
+      return { m:ds[i], gap:Math.min(P(ds[i]) - (i ? P(ds[i - 1]) : 0), i < ds.length - 1 ? P(ds[i + 1]) - P(ds[i]) : 1) }; },
+    isDet:v => D().includes(v), label:v => v > 0 ? (OXS.slBasis === "mg" ? "증거금 " : "가격 ") + (q === "sl" ? "−" : "+") + v + "%" : "없음", set }); }
 // 눈금 숫자(1·5·10·20…): 마우스는 눌러서 바로, 휴대폰은 꾹 눌러야
-function holdTap(el, fn) {
+function holdTap(el, fn, tip) {
   let t = null, x0 = 0, y0 = 0;
   el.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(() => { t = null; buzz(30); fn(); }, LVHOLD); });
   el.addEventListener("pointermove", e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(t); t = null; } });
-  el.addEventListener("pointerup", e => { if (e.pointerType === "mouse") return fn(); if (t) { clearTimeout(t); t = null; const b = el.closest(".levr"); if (b) levHint(b, "꾹 누르면 " + el.textContent + "배로 바뀌어요"); } });
+  el.addEventListener("pointerup", e => { if (e.pointerType === "mouse") return fn(); if (t) { clearTimeout(t); t = null; const b = el.closest(".levr"); if (b) levHint(b, tip || "꾹 누르면 " + el.textContent + "배로 바뀌어요"); } });
   el.addEventListener("pointercancel", () => { clearTimeout(t); t = null; }); el.addEventListener("contextmenu", e => e.preventDefault()); }
 function levPaint() { const lr = $("oLevR"), t = $("oLevT"); if (!lr) return; const s = levSteps(), lv = +OXS.lev || 0, lim = OXS.maxLev, over = lv > lim;
   const pct = i => (i / (s.length - 1) * 100).toFixed(1), li = Math.min(s.length - 1, levIdx(lim) + (s[levIdx(lim)] < lim ? 1 : 0));
@@ -3328,8 +3340,8 @@ function oxRenderForm() {
   // 손절·익절 막대: 끄는 동안 가격 칸·설명이 바로 따라 바뀜 (증거금 %면 배율로 나눠 가격 움직임으로)
   instInfo(P.sym).then(ii => ["sl", "tp"].forEach(q => { const r = $("oR_" + q), inp = $(q === "sl" ? "oSl" : "oTp"); if (!r) return; pcPaint(q);
     const apply = pc => { if (slLk() && !OX.slTmp) return; pcSet(q, pc, ii); OX.slMode[q] = "pc"; inp.value = OXS[q]; r.value = pcToT(pc, pcMax(q)); pcPaint(q); oxSave(); oxSummary(); };
-    r.oninput = () => apply(tToPc(+r.value, pcMax(q)));
-    r.parentElement.querySelectorAll("[data-pv]").forEach(el => el.onclick = () => apply(+el.dataset.pv));
+    pcDrag(r, q, pc => apply(pc));                                       // 꾹 눌러서 움직이기 · 눈금에서 진동
+    r.parentElement.querySelectorAll("[data-pv]").forEach(el => holdTap(el, () => { if (slLk() && !OX.slTmp) return levHint(r.parentElement, "🔒 저장돼서 잠겨 있어요 — 아래 ✏️ 수정을 누르면 움직여요"); apply(+el.dataset.pv); }, el.textContent === "없음" ? "꾹 누르면 안 걸기로 바뀌어요" : "꾹 누르면 " + el.textContent + "로 바뀌어요"));
     if (slLk() && !OX.slTmp) { lockApply(); inp.value = OXS[q]; r.value = pcToT(pcOf(q), pcMax(q)); pcPaint(q); oxSummary(); } })).catch(() => {});
   F.querySelectorAll("[data-otab]").forEach(b => b.onclick = () => { OXS.oTab = b.dataset.otab; oxSave(); $("oBox").classList.toggle("tC", oTab() === "close"); F.querySelectorAll("[data-otab]").forEach(x => x.classList.toggle("on", x.dataset.otab === oTab())); ocRender(); });
   $("oGo").onclick = oxReview; ocRender(); oxSummary(); requestAnimationFrame(() => levtFit(F)); }
