@@ -217,7 +217,7 @@
   .pri { background:#2962FF; color:#fff; border-color:#2962FF; } .dang { background:#F23645; color:#fff; border-color:#F23645; } .lnk { border:0; background:none; color:#2962FF; padding:2px; }
   #ordPanel .up, #oModal .up { color:#089981; } #ordPanel .dn, #oModal .dn { color:#F23645; } #ordPanel .seg button.on.up, #ordPanel .seg button.on.dn, #ordPanel .go, #ordPanel button.dang, #ordPanel button.pri { color:#fff; }
   .bad { color:#F23645; } #oMsg { margin:4px 0; font-size:12.5px; color:#2962FF; } #oMsg.bad { color:#F23645; } #oMsg:empty { display:none; }
-  .pos { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #f0f3fa; padding:6px 0; font-size:12.5px; } .pos > button { flex-shrink:0; white-space:nowrap; }
+  .pos { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #f0f3fa; padding:6px 0; font-size:12.5px; } .pos > button { flex-shrink:0; white-space:nowrap; } .pbt { display:flex; gap:4px; flex-shrink:0; } .pbt button { white-space:nowrap; } .oed .oer { display:flex; align-items:center; gap:6px; } .oed input { width:130px; font-size:15px; padding:4px 6px; } .oed .ohint { margin:3px 0 2px; font-size:12px; }
   #pnlBox { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:58; width:min(480px, 96vw); max-height:88dvh; background:#fff; border:1px solid #d1d4dc; border-radius:12px; box-shadow:0 10px 36px rgba(0,0,0,.28); display:none; flex-direction:column; font-size:13px; }
   #pnlBox.open { display:flex; } #pnlBox .dsh button { margin-left:6px; } #pnlX { padding:1px 8px; } .pnlb { overflow:auto; padding:2px 12px 12px; } .pnlb .seg { margin:4px 0; }
   #pnlBox .up { color:#089981; } #pnlBox .dn { color:#F23645; } #pnlBox .bad { color:#F23645; font-size:12px; margin:6px 0; }
@@ -396,7 +396,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 14:54", BUILD_NOTE = "\uc190\uc808\u00b7\uc775\uc808 \ub9c9\ub300\ub3c4 \uafb9 \ub20c\ub7ec\uc57c \uc6c0\uc9c1\uc784 \u00b7 \ub208\uae08(\u221210\u00b7\u221220\u00b7\u221230\u00b7\u221250% \ub4f1)\uc5d0\uc11c \uba48\ucd94\uba70 \uc9c4\ub3d9 \u00b7 \uc7a0\uaca8 \uc788\uc73c\uba74 \uc548\ub0b4";
+const BUILD = "2026-12-18 18:12", BUILD_NOTE = "\ub300\uae30 \uc8fc\ubb38 [\uc218\uc815]: \uc9c0\uc815\uac00 \uac00\uaca9\u00b7\uc218\ub7c9\u00b7\ubd99\uc740 \uc775\uc808\u00b7\uc190\uc808, \uc775\uc808\u00b7\uc190\uc808 \uac00\uaca9\u00b7\uc218\ub7c9\uc744 \ubc14\ub85c \ubc14\uafb8\uae30";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3050,7 +3050,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
     if (+a.slTriggerPx > 0) L.push('손절 <b class="dn">' + esc(a.slTriggerPx) + "</b>" + (p ? " → " + pnlB(closePnl(p, a.slTriggerPx, a.sz, a.slOrdPx === "-1" || !+a.slOrdPx)) : ""));
     return symA(a.instId) + (+a.sz > 0 ? " " + esc(a.sz) + "계약" : " 전량") + " · " + L.join(" · "); };
   const ords = OX.ords.map((o, i) => ({ k:"o", i, h:ordH(o) })).concat(OX.algos.map((a, i) => ({ k:"a", i, h:algoH(a) })));
-  h += foldH("ord", "대기 주문 (지정가·익절·손절)", ords.length + "건") + (fo.ord ? "" : ords.length ? ords.map(o => '<div class="pos"><div>' + o.h + '</div><button data-cancel="' + o.k + o.i + '">취소</button></div>').join("") +
+  h += foldH("ord", "대기 주문 (지정가·익절·손절)", ords.length + "건") + (fo.ord ? "" : ords.length ? ords.map(o => '<div class="pos"><div>' + o.h + '</div><div class="pbt"><button data-edit="' + o.k + o.i + '">수정</button><button data-cancel="' + o.k + o.i + '">취소</button></div></div>').join("") +
     '<div class="note" style="margin:0">체결되면 예상 손익 = 수수료(지정가 0.02% · 시장가 0.05%) 뺀 값 · 괄호는 그 수량 증거금 대비</div>' : '<div class="note">없음</div>');
   h += "</div>"; const hf = fillsHtml(fo);                             // 최근 체결은 포지션·대기 주문 바로 아래 (그다음 주문 칸)
   A.innerHTML = h; if (AF) AF.innerHTML = hf; else A.innerHTML += hf; fillsBind();
@@ -3067,6 +3067,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
     const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0), tot = Math.abs(+p.pos);
     oxConfirm((OX.demo ? "모의투자 " : "⚠ 실거래 ") + "포지션 " + pc + "% 시장가 청산", p.instId + " " + (lg ? "롱" : "숏") + " " + tot + "계약 (" + p.lever + "x " + (p.mgnMode === "cross" ? "교차" : "격리") + ") 중 <b>" + pc + "%</b>를 시장가로 팔아요." +
       "<br>남은 포지션과 걸려 있는 익절·손절은 그대로예요.", pc + "% 청산하기", async () => { const sz = await closePart(p, pc); oxMsg((lg ? "롱 " : "숏 ") + sz + "계약 (" + pc + "%) 시장가 청산을 보냈어요 — 체결 확인 중…"); oxAfter(); }); });
+  A.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => ordEdit(b.dataset.edit[0], +b.dataset.edit.slice(1)));
   A.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => { const k = b.dataset.cancel[0], i = +b.dataset.cancel.slice(1);
     try { if (k === "o") { const o = OX.ords[i]; await priv("POST", "/api/v5/trade/cancel-order", { instId:o.instId, ordId:o.ordId }); }
       else { const a = OX.algos[i]; await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:a.algoId, instId:a.instId }]); }
@@ -3615,6 +3616,71 @@ async function lineMoveOrd(m, px) {
   if (m.at.legacy) { body["new" + K + "TriggerPx"] = f(px); body["new" + K + "OrdPx"] = "-1"; }
   else { const x = { attachAlgoId:m.at.attachAlgoId }; x["new" + K + "TriggerPx"] = f(px); x["new" + K + "OrdPx"] = "-1"; x["new" + K + "TriggerPxType"] = "last"; body.attachAlgoOrds = [x]; }
   return send(body, "<b>지정가 " + nm + "</b> " + f(isTp ? m.at.tpTriggerPx : m.at.slTriggerPx) + " → " + f(px) + "로 바꿨어요"); }
+
+// ---------- 대기 주문 수정: 지정가 가격·수량(+붙은 익절·손절) · 익절·손절 가격·수량 ----------
+//  바로 닿는 값(롱 익절을 현재가 아래로 등)은 막고, 진입 지정가를 현재가 너머로 옮기면 '바로 체결' 경고 후 그대로 보냄
+async function ordEdit(k, i) {
+  const o = k === "o" ? OX.ords[i] : OX.algos[i]; if (!o) return;
+  let ii; try { ii = await instInfo(o.instId.split("-")[0]); } catch (e) { return oxMsg("코인 정보를 못 불러왔어요: " + e.message, 1); }
+  const sym = o.instId.replace("-USDT-SWAP", ""), f = x => fmtTick(roundTick(+x, ii.tick), ii.tick), M = $("oModal");
+  let last = sym === P.sym ? lastPx() : 0; if (!(last > 0)) { try { last = +((await okx("/api/v5/market/ticker?instId=" + o.instId))[0] || {}).last || 0; } catch (e) {} }
+  const it = k === "o" ? ordIntent(o) : null, lg = k === "o" ? it.long : o.side === "sell";            // 익절·손절 주문은 매도면 롱 포지션 정리
+  const at = k === "o" ? ((o.attachAlgoOrds && o.attachAlgoOrds.length) ? o.attachAlgoOrds[0] : (+o.tpTriggerPx > 0 || +o.slTriggerPx > 0) ? { legacy:true, tpTriggerPx:o.tpTriggerPx, slTriggerPx:o.slTriggerPx } : null) : null;
+  const src = k === "o" ? at || {} : o, F = [];
+  if (k === "o") F.push(["px", "지정가", f(o.px)], ["sz", "수량 (계약)", o.sz]);
+  if (+src.tpTriggerPx > 0) F.push(["tp", "익절", f(src.tpTriggerPx)]);
+  if (+src.slTriggerPx > 0) F.push(["sl", "손절", f(src.slTriggerPx)]);
+  if (k === "a" && +o.sz > 0 && o.closeFraction !== "1") F.push(["sz", "수량 (계약)", o.sz]);
+  const old = {}; F.forEach(([key, , v]) => old[key] = String(v));
+  M.innerHTML = '<div class="mbox oed"><h3>' + esc(sym + " " + (k === "o" ? it.txt + " 지정가 수정" : (lg ? "롱" : "숏") + " 익절·손절 수정")) + "</h3>" +
+    '<div class="note" style="margin:0 0 6px">현재가 ' + (last > 0 ? f(last) : "–") + (k === "a" && !(+o.sz > 0) || o.closeFraction === "1" ? " · 포지션 전량" : "") + "</div><table>" +
+    F.map(([key, lb, v]) => '<tr><td style="white-space:nowrap;padding-top:9px">' + lb + '</td><td><div class="oer"><input data-oe="' + key + '" inputmode="decimal" value="' + esc(v) + '">' +
+      (key === "px" && last > 0 ? '<button class="lnk" data-oenow>현재가</button>' : "") + '</div><div class="ohint" data-oeh="' + key + '"></div></td></tr>').join("") + "</table>" +
+    '<div class="bad" id="oeErr" style="display:none"></div><div class="note" id="oeWarn" style="margin:4px 0 0"></div>' +
+    '<div class="mbtn"><button id="mNo">닫기</button><button id="mOk" class="' + (OX.demo ? "pri" : "dang") + '">바꾸기</button></div></div>';
+  M.style.display = "flex";
+  const V = key => { const el = M.querySelector('[data-oe="' + key + '"]'); return el ? el.value.trim().replace(/,/g, "") : null; };
+  const H = (key, h) => { const el = M.querySelector('[data-oeh="' + key + '"]'); if (el) el.innerHTML = h || ""; };
+  const calc = () => { const E = [], W = []; let ch = false; const n = {};
+    F.forEach(([key, lb]) => { const v = V(key); if (v === "") { E.push(lb + " 칸이 비어 있어요" + (key === "tp" || key === "sl" ? " — 지우려면 이 주문을 취소하세요" : "")); return; }
+      if (!(+v > 0)) { E.push(lb + " 값이 이상해요"); return; } n[key] = key === "sz" ? +v : roundTick(+v, ii.tick); if (key === "sz" ? +v !== +old.sz : f(v) !== old[key]) ch = true; });
+    if (!ch) E.push("바뀐 값이 없어요");
+    const px = k === "o" ? (n.px || +o.px) : 0, sz = n.sz || +o.sz || 0;
+    if (n.sz != null) { if (n.sz < ii.min) E.push("수량은 최소 " + ii.min + "계약이에요"); else if (Math.abs(Math.round(n.sz / ii.lot) * ii.lot - n.sz) > 1e-9) E.push("수량은 " + ii.lot + "계약 단위예요"); }
+    if (k === "o") {                                                   // 지정가: 손익·평단 미리보기, 붙은 익절·손절은 새 지정가 기준
+      const o2 = Object.assign({}, o, { px:String(px), sz:String(sz) }), r = ordPnl(o2);
+      if (n.px) H("px", (r.close ? (r.r ? "체결되면 " + pnlB(r.r) : "") : r.same && r.avg ? "체결되면 평단 " + f(r.avg) : "체결되면 새 포지션") + (last > 0 ? ' · 현재가보다 ' + (px >= last ? "+" : "") + ((px / last - 1) * 100).toFixed(2) + "%" : ""));
+      if (last > 0 && px > 0 && Math.abs(px / last - 1) > 0.15) E.push("지정가가 현재가와 " + Math.abs((px / last - 1) * 100).toFixed(1) + "% 떨어져 있어요 — 오타인지 확인해 주세요");
+      else if (last > 0 && (it.buy ? px > last * 1.0005 : px < last * 0.9995)) W.push("⚠ 지정가가 현재가보다 " + (it.buy ? "높아서" : "낮아서") + " 바꾸자마자 <b>바로 체결</b>돼요");
+      ["tp", "sl"].forEach(q => { if (n[q] == null) return; const tp = q === "tp", v = n[q];
+        if (tp ? (lg ? v <= px : v >= px) : (lg ? v >= px : v <= px)) E.push((tp ? "익절" : "손절") + "은 지정가 " + f(px) + "보다 " + ((tp === lg) ? "위" : "아래") + "여야 해요");
+        H(q, "닿으면 " + pnlB(attPnl(o2, at, v, tp ? "atp" : "asl"))); }); }
+    else { const p = algoPos(o);                                       // 익절·손절: 지금 포지션 기준 손익, 현재가를 이미 넘은 값은 막음
+      ["tp", "sl"].forEach(q => { if (n[q] == null) return; const tp = q === "tp", v = n[q];
+        if (last > 0 && (tp ? (lg ? v <= last : v >= last) : (lg ? v >= last : v <= last))) E.push((tp ? "익절" : "손절") + " " + f(v) + "가 현재가 " + f(last) + "보다 " + (tp === lg ? "아래" : "위") + "예요 — 바로 닿는 값이라 못 걸어요 (지금 정리하려면 포지션의 시장가 버튼)");
+        H(q, p ? "닿으면 " + pnlB(closePnl(p, v, sz || Math.abs(+p.pos), true)) + (last > 0 ? " · 현재가에서 " + (v >= last ? "+" : "") + ((v / last - 1) * 100).toFixed(2) + "%" : "") : ""); });
+      if (n.sz != null && p && n.sz > Math.abs(+p.pos)) E.push("포지션(" + Math.abs(+p.pos) + "계약)보다 많아요"); }
+    const er = $("oeErr"), wr = $("oeWarn"); er.style.display = E.length && ch ? "" : "none"; er.innerHTML = E.map(esc).join("<br>"); wr.innerHTML = W.join("<br>");
+    $("mOk").disabled = !!E.length; $("mOk").textContent = W.length ? "바꾸고 바로 체결" : "바꾸기"; return { E, n }; };
+  M.querySelectorAll("[data-oe]").forEach(el => el.oninput = calc);
+  const nb = M.querySelector("[data-oenow]"); if (nb) nb.onclick = () => { M.querySelector('[data-oe="px"]').value = f(last); calc(); };
+  $("mNo").onclick = () => { M.style.display = "none"; };
+  $("mOk").onclick = async () => { const { E, n } = calc(); if (E.length) return; const b = $("mOk"); b.disabled = true; b.textContent = "보내는 중…";
+    try { const chg = key => n[key] != null && (key === "sz" ? n.sz !== +old.sz : f(n[key]) !== old[key]);
+      if (k === "o") { const body = { instId:o.instId, ordId:o.ordId };
+        if (chg("px")) body.newPx = f(n.px); if (chg("sz")) body.newSz = String(n.sz);
+        if (chg("tp") || chg("sl")) { if (at.legacy) { if (chg("tp")) { body.newTpTriggerPx = f(n.tp); body.newTpOrdPx = "-1"; } if (chg("sl")) { body.newSlTriggerPx = f(n.sl); body.newSlOrdPx = "-1"; } }
+          else { const x = { attachAlgoId:at.attachAlgoId }; if (chg("tp")) { x.newTpTriggerPx = f(n.tp); x.newTpOrdPx = "-1"; x.newTpTriggerPxType = "last"; } if (chg("sl")) { x.newSlTriggerPx = f(n.sl); x.newSlOrdPx = "-1"; x.newSlTriggerPxType = "last"; } body.attachAlgoOrds = [x]; } }
+        await priv("POST", "/api/v5/trade/amend-order", body); }
+      else { const body = { instId:o.instId, algoId:o.algoId };
+        if (chg("tp")) { body.newTpTriggerPx = f(n.tp); body.newTpOrdPx = "-1"; body.newTpTriggerPxType = "last"; }
+        if (chg("sl")) { body.newSlTriggerPx = f(n.sl); body.newSlOrdPx = "-1"; body.newSlTriggerPxType = "last"; }
+        if (chg("sz")) body.newSz = String(n.sz);
+        await priv("POST", "/api/v5/trade/amend-algos", body); }
+      M.style.display = "none"; const t = F.filter(([key]) => chg(key)).map(([key, lb]) => lb.replace(" (계약)", "") + " " + old[key] + " → " + (key === "sz" ? n.sz : f(n[key]))).join(" · ");
+      oxMsg(sym + " 대기 주문을 바꿨어요 — " + t); toast("<b>" + esc(sym) + " 대기 주문 수정</b><br>" + esc(t), "", null, 6000); oxAfter(); }
+    catch (e) { b.disabled = false; b.textContent = "바꾸기"; const er = $("oeErr"); er.style.display = ""; er.textContent = "OKX가 거절했어요: " + e.message; } };
+  calc(); const er0 = $("oeErr"); er0.style.display = "none"; }
 
 // ---------- 차트의 신호·흡수 태그를 눌러 주문 ----------
 // 태그를 누르면 그 지표의 손절·익절로 주문 값을 채우고 바로 확인창을 띄움 (확인창에서 한 번 더 눌러야 나감)
