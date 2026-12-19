@@ -317,7 +317,7 @@
   .gpf .gpd { box-shadow:0 0 0 2px #ea7a12; border-radius:4px; } .gpcx { margin-top:4px; } .gpcx th, .gpcx td { padding:2px 5px; white-space:nowrap; } .gpcx input::placeholder { color:#b2b5be; } .gpcxd { border:1px solid #e0e3eb; border-radius:7px; padding:3px 8px; margin-top:5px; } .gpcxd summary { cursor:pointer; padding:2px 0; } .gpcxd summary small { margin-left:6px; } .gpcx select { font-size:11.5px; width:68px; padding:2px 1px; } .gpcxd { overflow-x:auto; padding:3px 5px !important; } .gpcx th { font-size:11px; font-weight:600; } .gpcx th, .gpcx td { padding:2px 3px; } .gpdn { color:#ea7a12; font-weight:600; }
   .gpcg { grid-auto-flow:row dense; } .gci { display:flex; align-items:center; gap:3px; min-width:0; } .gci label { flex:1; min-width:0; }
   .gcxb { flex:none; border:1px solid #d1d4dc; background:#fff; color:#5d606b; border-radius:5px; font-size:11px; line-height:1.2; padding:1px 6px; cursor:pointer; white-space:nowrap; } .gcxb.gpdn { border-color:#ea7a12; color:#ea7a12; } .gcxb.op { background:#eef2ff; }
-  .gcxp { grid-column:1 / -1; border:1px solid #e0e3eb; border-radius:7px; padding:3px 5px; margin:1px 0 5px; background:#fafbfc; overflow-x:auto; } .gpcx select.gpe { color:#9598a1; } .gpcx select option { color:#131722; }
+  .grecr { justify-content:flex-start; gap:8px; flex-wrap:wrap; margin:4px 0 2px; } #gpRecAll { font-size:12.5px; padding:4px 9px; border-color:#2962FF; color:#2962FF; background:#f4f8ff; } .gpliq { display:block; color:#d9480f; font-size:12px; line-height:1.4; margin-top:3px; } .gpliq:empty { display:none; } .gpcx small.grec { font-size:10px; color:#787b86; white-space:nowrap; font-weight:400; } .gpcx small.grec span { cursor:help; } .gcxp { grid-column:1 / -1; border:1px solid #e0e3eb; border-radius:7px; padding:3px 5px; margin:1px 0 5px; background:#fafbfc; overflow-x:auto; } .gpcx select.gpe { color:#9598a1; } .gpcx select option { color:#131722; }
   .gpt label.cb { display:inline-flex; } .fmore { justify-content:flex-start; gap:14px; margin:4px 0 2px; } .gptf { display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; } .gptf label.cb { display:inline-flex; white-space:nowrap; } .gcxp .gpt { width:auto; } .gpt .gph { display:inline; } .gcxp .gpcx th, .gcxp .gpcx td { padding:1px 2px; } .gcxp .gpcx select { width:auto; max-width:80px; }
   @media (max-width:900px) { .gpf input[type=number], .gpt select, .gpf #gpCoins { font-size:16px; } .gpf input[type=number] { width:54px !important; } }
   .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
@@ -402,7 +402,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-18 18:36", BUILD_NOTE = "\uc704\uc5d0 \ud380\ub529\ube44 + \ub2e4\uc74c \uc815\uc0b0\uae4c\uc9c0 \ub0a8\uc740 \uc2dc\uac04 \u00b7 \ud3ec\uc9c0\uc158 \uc788\uc73c\uba74 \uc815\uc0b0 \ub54c \ub300\ub7b5 \uc5bc\ub9c8\uc778\uc9c0 \u00b7 \ub204\ub974\uba74 \uc790\uc138\ud788";
+const BUILD = "2026-12-19 13:37", BUILD_NOTE = "\uc774\uaca9 \uc5ed\ucd94\uc138: \ucf54\uc778\u00b7\ubd09\ubcc4 \ubc31\ud14c\uc2a4\ud2b8 \ucd94\ucc9c\uac12(\uc775\uc808 80%+) \ub123\uae30 \u00b7 \uc804\uccb4 \uae30\ubcf8\uac12\uc5d0\ub3c4 \ud3ec\ud568 \u00b7 \ubc30\uc728\uc774 \ub192\uc544 \uc190\uc808\ubcf4\ub2e4 \uac15\uc81c\uccad\uc0b0\uc774 \uba3c\uc800\uc778 \uce78 \uacbd\uace0";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -4883,7 +4883,18 @@ const GFLT = [["trend", "상승 추세(8일)일 때 숏 안 함", "백테스트�
 const GPDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true, anyTrend:false },
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 }, "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 },
        "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } } };
-const gpDef = d => JSON.parse(JSON.stringify((d && d.gpDef) || GPDEF));
+// 백테스트 추천값 (코인·봉마다 익절 확률 80% 이상 + 수수료 뺀 평균 손익 플러스인 진입·익절·손절, 5배 기준) — /*GREC*/ 자리를 빌드 때 채움
+//  [진입 X%, 익절%, 손절(평단 가격)%, 익절 확률, 월 거래 수, 거래당 증거금 손익%(5배), 앞 기간 익절, 뒤 기간 익절]
+const GREC = /*GREC*/{"ETH":{"1m":[1.8,0.7,1.2,0.89,26.0,1.5,0.92,0.83],"5m":[2.5,0.7,0.8,0.75,18.3,0.2,0.75,0.75],"15m":[2.5,2,4,0.75,12.6,0.5,0.76,0.75],"1H":[5,4,10,0.81,3.5,2.8,0.81,0.8],"4H":[5,3,10,0.89,3.7,3.6,0.9,0.87]},"SOL":{"1m":[0.9,0.7,2.2,0.9,128.8,1.0,0.89,0.94],"5m":[2.5,1.5,3.5,0.86,14.2,2.2,0.87,0.85],"15m":[3.5,3,8,0.82,5.7,2.3,0.83,0.81],"1H":[6,3,6,0.86,3.0,3.8,0.87,0.85],"4H":[6,3,8,0.85,3.8,2.2,0.86,0.82]},"XRP":{"1m":[1.1,0.7,2.2,0.94,69.4,1.3,0.95,0.9],"5m":[2,1,2.5,0.86,18.3,1.1,0.8,0.94],"15m":[4,2,4,0.82,3.7,1.8,0.87,0.8],"1H":[4,2,8,0.91,6.2,2.4,0.93,0.87],"4H":[4,4,8,0.83,4.9,4.8,0.83,0.83]},"DOGE":{"1m":[1.4,1.0,4,0.94,46.3,1.9,0.92,1.0],"5m":[1.0,0.5,1.8,0.88,108.6,0.1,0.88,0.88],"15m":[5,2,8,0.94,3.0,4.2,1.0,0.9],"1H":[4,1,4,0.92,8.6,1.2,0.92,0.93],"4H":[3,3,8,0.84,8.8,2.4,0.84,0.84]},"BNB":{"1m":[1.1,0.7,2.2,0.91,47.7,0.9,0.88,1.0],"5m":[2,1.5,5,0.83,12.2,0.3,0.83,0.83],"15m":[3.5,1.5,6,0.92,2.2,1.8,0.93,0.91],"1H":[5,1.5,6,0.94,1.5,2.9,0.89,1.0]},"LTC":{"1m":[1.4,1.5,3,0.86,31.8,3.1,0.81,1.0],"15m":[4,2,6,0.86,3.1,2.3,0.89,0.83],"1H":[5,1.5,3,0.86,2.9,2.0,0.88,0.84],"4H":[10,5,12,0.85,1.1,7.9,0.83,0.86]},"LINK":{"1m":[1.1,1.5,3,0.83,59.3,1.9,0.84,0.8],"5m":[2.5,1.5,5,0.85,13.2,0.8,0.81,0.9],"15m":[5,3,8,0.86,2.4,4.8,0.92,0.82],"1H":[3,3,10,0.84,10.7,2.1,0.83,0.85],"4H":[6,2,6,0.96,4.1,4.6,0.96,0.96]},"AAVE":{"1m":[1.8,0.5,1.6,0.95,27.5,0.8,0.92,1.0],"5m":[3,2,5,0.86,10.7,3.3,0.85,0.88],"15m":[3.5,1.5,4,0.82,10.6,0.7,0.82,0.83],"1H":[4,2,8,0.88,11.9,1.2,0.89,0.87],"4H":[12,4,12,0.94,1.5,10.3,1.0,0.88]},"SUI":{"1m":[1.1,1.5,4,0.87,56.4,2.2,0.87,0.89],"15m":[4,1.5,6,0.91,9.1,2.1,0.9,0.92],"1H":[4,1,3,0.89,12.6,0.9,0.91,0.85],"4H":[6,1.5,2,0.87,6.4,2.3,0.89,0.84]},"NEAR":{"1m":[1.4,1.5,4,0.81,78.1,0.8,0.82,0.8],"5m":[3,1.5,5,0.85,23.3,0.9,0.84,0.86],"15m":[2.5,1,3,0.87,50.0,0.7,0.88,0.86],"1H":[4,1.5,3,0.82,18.2,0.9,0.83,0.82],"4H":[12,2,8,0.92,2.1,3.5,0.9,0.93]},"UNI":{"1m":[1.8,1.5,2.2,0.83,26.0,3.3,0.83,0.83],"5m":[3,0.7,1.2,0.78,18.3,0.2,0.77,0.8],"15m":[2,1,3,0.84,54.9,0.2,0.85,0.84],"1H":[8,3,6,0.81,3.1,3.8,0.8,0.82],"4H":[4,3,8,0.83,10.3,1.8,0.83,0.83]},"HYPE":{"1m":[1.1,1.5,4,0.86,83.9,2.0,0.83,1.0],"5m":[2.5,2,5,0.85,19.8,2.2,0.88,0.8],"15m":[5,2,4,0.84,4.1,2.5,0.83,0.86],"1H":[7,3,10,0.86,3.0,2.7,0.87,0.85],"4H":[12,4,10,0.81,1.3,3.4,0.8,0.83]},"ZEC":{"1m":[1.8,1.0,1.6,0.84,96.9,1.6,0.85,0.8],"5m":[4,2,5,0.86,17.8,2.6,0.85,0.87],"15m":[4,1.5,4,0.83,21.7,0.8,0.85,0.8],"1H":[5,3,10,0.84,14.8,1.0,0.84,0.84],"4H":[8,3,8,0.83,6.0,1.8,0.83,0.83]},"PEPE":{"1m":[1.1,1.0,4,0.9,143.2,1.4,0.91,0.86],"5m":[2.5,1.5,3.5,0.83,45.2,1.4,0.8,0.89],"15m":[2,2,8,0.84,38.2,1.0,0.85,0.82],"1H":[3,3,10,0.83,18.0,2.4,0.84,0.82],"4H":[3,3,12,0.88,12.1,2.5,0.89,0.87]}}, GRECM = /*GRECM*/"백테스트: 15분·1시간·4시간 2025-12-11~2026-12-12 (1년) · 5분 최근 60일 · 1분 최근 21일 · 수수료 포함 · 필터(BTC 혼자 튐·천천히 벌어짐) 켬 · 2차는 공통 값 · 앞 2/3 기간과 뒤 1/3 기간 모두 익절 80% 이상(일부 75%) · 손절은 익절의 4배 이내 · 5배 기준";
+const grecFill = (cx, coins) => { let n = 0; coins.forEach(c => { const R = GREC[c]; if (!R) return; Object.keys(R).forEach(k => { const r = R[k], m = (cx[c] = cx[c] || {}), o = (m[k] = typeof m[k] === "object" ? m[k] : m[k] != null ? { X:+m[k] } : {});
+    o.X = r[0]; o.tp = r[1]; o.slm = "price"; o.slv = r[2]; n++; }); }); return n; };
+const gpDef = d => { const g = JSON.parse(JSON.stringify((d && d.gpDef) || GPDEF)); g.cx = {}; grecFill(g.cx, String(g.coins || "").split(" ")); return g; };   // 전체 기본값 = 코인별 추천값까지
+// 배율이 높으면 넓은 손절에 닿기 전에 강제청산 (격리 기준 대략 평단에서 100/배율 − 0.5 %)
+function gpLiqBad(g) { const lev = Math.max(1, +g.lev || 1), liq = 100 / lev - 0.5, out = [], sel = new Set(String(g.coins || "").split(" "));
+  GTFN.forEach(([k, nm]) => { const t = g.tf[k]; if (!t || !t.on) return;
+    sel.forEach(c => { const v = ((g.cx || {})[c] || {})[k], o = Object.assign({}, t, typeof v === "object" ? v : v != null ? { X:+v } : {});
+      const d = o.slm === "price" ? +o.slv : o.slm === "margin" ? +o.slv / lev : 0; if (d > 0 && d >= liq - 0.3) out.push(c + " " + nm + " 손절 " + +d.toFixed(2) + "%"); }); });
+  return { liq, out }; }
 function gpMark(d) {             // 기본값과 다른 칸: 주황 테두리 + 그 칸만 되돌리는 ↺ 버튼
   const F = $("gpForm"); if (!F) return; const D = gpDef(d), dsel = D.coins.split(" "); let n = 0;
   const mk = (el, diff) => { if (!el) return false; const t = el.type === "checkbox" ? (el.closest("label") || el) : el; t.classList.toggle("gpd", !!diff); return !!diff; };
@@ -4905,6 +4916,8 @@ function gpMark(d) {             // 기본값과 다른 칸: 주황 테두리 + 
     const PF = { X:"gpX_", add:"gpA_", tp:"gpT_", slv:"gpV_" };      // 흐린 숫자 = 지금 공통 값 칸
     F.querySelectorAll("[data-cx]").forEach(x => { const [, k, f] = x.dataset.cx.split("|"); if (PF[f]) { const s = q(PF[f] + k); if (s) x.placeholder = s.value; }
       else if (f === "slm") { const s = q("gpM_" + k); if (s && x.options[0]) x.options[0].textContent = "(" + (GSLS[s.value] || "") + ")"; x.classList.toggle("gpe", x.value === ""); } }); }
+  { const lq = $("gpLiq"), g = gpCollect(); if (lq && g) { const L = gpLiqBad(g);                       // 배율이 높아 손절보다 강제청산이 먼저인 칸
+      lq.innerHTML = L.out.length ? "⚠ <b>" + g.lev + "배</b>면 평단에서 약 " + L.liq.toFixed(1) + "% 반대로 가면 강제청산 — 손절이 그보다 넓은 칸: " + esc(L.out.slice(0, 5).join(", ")) + (L.out.length > 5 ? " 외 " + (L.out.length - 5) + "칸" : "") + " · 배율을 낮추거나 손절을 줄이세요" : ""; } }
   const z = $("gpDiff"); if (z) z.innerHTML = (n ? '<span class="gpdn">기본값과 다른 칸 ' + n + "개</span> (↺ = 그 칸만 기본값)" : "기본값 그대로예요") + (SRVA.gpDraft ? ' · <b class="gpdn">아직 서버에 저장 안 됐어요</b>' : ""); }
 const GPR0 = { lev:[1, 20], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };   // 서버와 같은 허용 범위
 function gpBad(g, R) {          // 범위를 벗어난 칸: 빨간 테두리 + 이유
@@ -4960,18 +4973,21 @@ function srvGapCard(d) {
       // 코인 옆 ▾ = 그 코인만 이격·2차·익절·손절 따로 (체크한 코인 · 켠 봉만). 비운 칸 = 공통 값 그대로
       const val = (c, k, f) => { const v = (cx[c] || {})[k]; if (v == null) return ""; const o = typeof v === "object" ? v : { X:v }; return o[f] != null ? o[f] : ""; };
       const ni = (c, k, f, ph) => '<input id="gpCx_' + c + "_" + k + "_" + f + '" data-cx="' + c + "|" + k + "|" + f + '" type="number" step="any" placeholder="' + ph + '" value="' + val(c, k, f) + '" style="width:44px">';
+      const grecTd = (c, k) => { const r = (GREC[c] || {})[k]; return r ? '<span title="추천: 진입 ' + r[0] + "% · 익절 " + r[1] + "% · 손절 평단 " + r[2] + "% → 백테스트 익절 " + Math.round(r[3] * 100) + "% (앞 기간 " + Math.round(r[6] * 100) + "% · 뒤 기간 " + Math.round(r[7] * 100) + "%) · 한 달 " + r[4] + "번 · 거래당 증거금 " + (r[5] >= 0 ? "+" : "") + r[5] + "% (5배)" + '">' + "추천 " + Math.round(r[3] * 100) + "%</span>" : '<span title="백테스트에서 익절 80%를 앞·뒤 기간 모두 넘는 조합이 없었어요 — 공통 값을 써요">추천 없음</span>'; };
       const panel = c => '<div class="gcxp" data-cxp="' + c + '"' + (OP[c] ? "" : ' style="display:none"') + ">" +
         (ts.length ? '<table class="gpcx"><tr><th>' + esc(c) + "</th><th>이격%</th><th>2차+%</th><th>익절%</th><th>손절</th><th>손절%</th></tr>" +
           ts.map(([k, nm]) => { const t = g.tf[k], sm = val(c, k, "slm");
-            return "<tr><td>" + nm + "</td><td>" + ni(c, k, "X", t.X) + "</td><td>" + ni(c, k, "add", t.add) + "</td><td>" + ni(c, k, "tp", t.tp) + '</td><td><select id="gpCx_' + c + "_" + k + '_slm" data-cx="' + c + "|" + k + '|slm"' + (sm ? "" : ' class="gpe"') + ">" +
+            return "<tr><td>" + nm + (GREC[c] ? '<br><small class="grec">' + grecTd(c, k) + "</small>" : "") + "</td><td>" + ni(c, k, "X", t.X) + "</td><td>" + ni(c, k, "add", t.add) + "</td><td>" + ni(c, k, "tp", t.tp) + '</td><td><select id="gpCx_' + c + "_" + k + '_slm" data-cx="' + c + "|" + k + '|slm"' + (sm ? "" : ' class="gpe"') + ">" +
               '<option value=""' + (sm ? "" : " selected") + ' title="비우면 공통 값의 손절 기준 그대로">(' + GSLS[t.slm] + ")</option>" + GSLM.map(([m]) => '<option value="' + m + '"' + (sm === m ? " selected" : "") + ">" + GSLS[m] + "</option>").join("") + "</select></td><td>" + ni(c, k, "slv", t.slv) + "</td></tr>"; }).join("") + "</table>" +
-            '<small class="note" style="margin:0">흐린 숫자 = 공통 값 (비우면 그 값 그대로) · <button class="lnk" data-cxr="' + c + '">' + esc(c) + " 비우기</button></small>"
+            '<small class="note" style="margin:0">흐린 숫자 = 공통 값 (비우면 그 값 그대로) · ' + (GREC[c] ? '<button class="lnk" data-cxrec="' + c + '">📊 추천값 넣기</button> · ' : "") + '<button class="lnk" data-cxr="' + c + '">' + esc(c) + " 비우기</button></small>"
           : '<small class="note" style="margin:0">위 [봉]에서 쓸 봉을 하나 이상 켜면 여기서 코인별로 바꿀 수 있어요</small>') + "</div>";
       return '<div class="gpco"><b>코인</b> <small class="note" style="margin:0">(옆 숫자 = 백테스트 1년 거래 수 · 거래당, 필터 3개 켬' + (cxOk ? " · <b>▾</b> = 이 코인만 이격·2차·익절·손절 따로" : "") + ')</small><div class="gpcg">' +
       L.all.map(c => { const b = GBT[c], on = L.sel.includes(c); return '<div class="gci"><label class="cb"><input type="checkbox" data-gc="' + c + '"' + (on ? " checked" : "") + "> " + c +
         (b ? ' <small class="' + (b[1] >= 0 ? "up" : "dn") + '">' + b[0] + "번 " + (b[1] >= 0 ? "+" : "") + b[1].toFixed(2) + "%</small>" : c === "BTC" ? ' <small class="note" style="margin:0">BNF·패트릭과 겹치면 건너뜀</small>' : "") + "</label>" +
         (cxOk && on ? '<button class="gcxb" data-cxt="' + c + '" data-cxn="' + c + '">▾</button>' : "") + "</div>" + (cxOk && on ? panel(c) : ""); }).join("") +
-      '</div><div class="orow" style="gap:4px"><input id="gpAdd" placeholder="다른 코인 추가 (예: ADA)" spellcheck="false" style="width:150px"> <button id="gpAll" class="lnk">전체</button> <button id="gpNone" class="lnk">해제</button>' + gr("coins", "기본 " + GD.coins.split(" ").length + "종") + (cxOk ? gr("cx", "코인별 값 모두 비우기") : "") + "</div></div>"; })() +
+      '</div><div class="orow" style="gap:4px"><input id="gpAdd" placeholder="다른 코인 추가 (예: ADA)" spellcheck="false" style="width:150px"> <button id="gpAll" class="lnk">전체</button> <button id="gpNone" class="lnk">해제</button>' + gr("coins", "기본 " + GD.coins.split(" ").length + "종") + (cxOk ? gr("cx", "코인별 값 모두 비우기") : "") + "</div>" +
+        (cxOk && Object.keys(GREC).length ? '<div class="orow grecr"><button id="gpRecAll" title="' + esc(GRECM) + '">📊 백테스트 추천값 넣기 (체크한 코인 전부 · 5배)</button><small class="note" style="margin:0">익절 80% 넘은 진입·익절·손절 · 넣은 뒤 [서버에 저장]</small></div>' : "") +
+        '<small id="gpLiq" class="gpliq"></small></div>'; })() +
     '<div class="gpco"><b>필터</b> <small class="note" style="margin:0">(백테스트에서 손실이 컸던 상황 거르기)</small>' +
       '<label class="cb" style="display:block;font-weight:600"><input type="checkbox" id="gpF_anyTrend"' + ((g.flt || {}).anyTrend ? " checked" : "") + "> 추세 방향 상관없이 진입" +
       ' <small class="note" style="margin:0;font-weight:400">— 켜면 아래 "상승 추세일 때 숏 안 함"·"4시간 RVI 방향" 두 필터를 안 보고 들어가요 (BTC 혼자 튐·천천히 벌어짐은 그대로)</small>' + gr("flt:anyTrend", "끔") + "</label>" + GFLT.map(([k, nm, why]) => '<label class="cb" style="display:block"><input type="checkbox" id="gpF_' + k + '"' + ((g.flt || {})[k] !== false ? " checked" : "") + "> " + nm + ' <small class="note" style="margin:0">— ' + why + "</small>" + gr("flt:" + k, (GD.flt[k] !== false ? "켬" : "끔")) + "</label>").join("") +
@@ -4997,6 +5013,12 @@ function gpBind(el, d) {
   gpMark(d);
   if (F) F.querySelectorAll("[data-cxt]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const c = b.dataset.cxt, p = F.querySelector('[data-cxp="' + c + '"]'); if (!p) return;
     const op = p.style.display === "none"; p.style.display = op ? "" : "none"; (SRVA.cxOpen = SRVA.cxOpen || {})[c] = op; gpMark(d); });
+  if (F) F.querySelectorAll("[data-cxrec]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const c = b.dataset.cxrec, g = gpCollect(); g.cx = g.cx || {};
+    const n = grecFill(g.cx, [c]); SRVA.gpDraft = g; (SRVA.cxOpen = SRVA.cxOpen || {})[c] = true; srvRender();
+    oxMsg(c + " 백테스트 추천값 " + n + "칸을 넣었어요 (진입·익절·손절) — [서버에 저장]을 눌러야 적용돼요" + (+g.lev > 5 ? " · 추천값은 5배 기준이에요" : "")); });
+  const ra = $("gpRecAll"); if (ra) ra.onclick = () => { const g = gpCollect(); g.cx = g.cx || {}; const cs = String(g.coins || "").split(" ").filter(Boolean), n = grecFill(g.cx, cs), lv0 = +g.lev; g.lev = 5;
+    SRVA.gpDraft = g; srvRender();
+    oxMsg("체크한 코인 " + cs.filter(c => GREC[c]).length + "개에 백테스트 추천값 " + n + "칸을 넣었어요" + (lv0 !== 5 ? " · 배율 " + lv0 + "배 → 5배" : "") + " — [서버에 저장]을 눌러야 적용돼요 (켠 봉만 쓰여요)"); };
   if (F) F.querySelectorAll("[data-cxr]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const c = b.dataset.cxr;
     F.querySelectorAll('[data-cx^="' + c + '|"]').forEach(x => { x.value = ""; x.classList.remove("gpbad"); }); const g = gpCollect(); if (g && g.cx) delete g.cx[c]; SRVA.gpDraft = g; gpMark(d); });
   if (F) F.querySelectorAll("[data-gr]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); gpReset1(b.dataset.gr, d); });
@@ -5007,11 +5029,13 @@ function gpBind(el, d) {
     if (bad.length) { if (er) er.textContent = "저장 안 됨 — " + bad.join(", "); oxMsg("이격 설정: 범위를 벗어난 값이 있어요 (빨간 칸)", 1); return; }
     if (er) er.textContent = "";
     const go = async () => { SRVA.gpDraft = g; try { sv.blur(); } catch (e) {} if (await srvCfg({ gp:g }, "이격 설정을 서버에 저장했어요")) { SRVA.gpDraft = null; autoRender(); } };   // 실패하면 고친 값은 그대로 둠
+    const go2 = () => { const L = gpLiqBad(g); if (!L.out.length) return go();
+      oxConfirm("⚠ 손절보다 강제청산이 먼저일 수 있어요", '<div class="note">' + g.lev + "배면 평단에서 약 <b>" + L.liq.toFixed(1) + "%</b> 반대로 가면 강제청산돼요. 아래 칸은 손절이 그보다 넓어서, 손절에 닿기 전에 청산(증거금 거의 전부 손실)될 수 있어요:<br>" + esc(L.out.join(", ")) + "<br><br>추천값은 5배 기준이에요. 배율을 낮추거나 그 칸의 손절을 줄이는 걸 권해요.</div>", "그래도 저장", go); };
     const tiny = GTFN.filter(([k]) => g.tf[k].on && (+g.tf[k].X < 1 || Object.values(g.cx || {}).some(m => m[k] != null && +(typeof m[k] === "object" ? m[k].X : m[k]) < 1)));
     if (tiny.length && d.on && d.on.gap && (d.mode === "live" || d.mode === "confirm")) return oxConfirm("⚠ 이격 기준이 아주 작아요", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " 서버 모드: <b>" + (SMODE[d.mode] || d.mode) + "</b></div>" +
       '<div class="note">' + tiny.map(([k, nm]) => nm + "봉 " + g.tf[k].X + "%").join(", ") + "는 거의 매번 닿는 값이라, 코인 " + (g.coins ? g.coins.split(" ").length : 0) + "개에서 몇 분마다 진입할 수 있어요 (동시 최대 " + g.maxPos + "개 · 거래당 Trading 잔고 " + g.size + "% · " + g.lev + "배)." +
-      "<br><b>테스트라면</b> 코인 하나만 체크 · 동시 최대 1개 · 거래당 증거금 작게 · 모드는 '확인 후 진입'을 권해요. 테스트가 끝나면 원래 값으로 돌려 주세요 (↺).</div>", "그래도 저장", go);
-    go(); };
+      "<br><b>테스트라면</b> 코인 하나만 체크 · 동시 최대 1개 · 거래당 증거금 작게 · 모드는 '확인 후 진입'을 권해요. 테스트가 끝나면 원래 값으로 돌려 주세요 (↺).</div>", "그래도 저장", go2);
+    go2(); };
   const oa = $("gpOnAll"); if (oa) oa.onchange = () => {
     if (!oa.checked) return srvCfg({ on:{ gap:false } }, "이격 전략을 껐어요 (열린 포지션은 서버가 계속 관리)");
     oa.checked = false; const g = SRVA.gpDraft || d.gp, tfs = GTFN.filter(([k]) => g.tf[k] && g.tf[k].on);
