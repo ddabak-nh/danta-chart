@@ -158,8 +158,11 @@
   .lnChip.drag { transform:translateY(-3px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); z-index:4; transition:none; }
   .lnChip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnChips.r .lnChip .gh { left:auto; right:calc(100% + 6px); }
+  /* 끄는 동안 설명은 칩 위(맨 위 근처면 아래)에 띄워서 선과 지금 위치를 가리지 않게 */
+  .lnChip .gh, #lnChips.r .lnChip .gh { top:auto; bottom:calc(100% + 7px); transform:none; left:0; right:auto; white-space:nowrap; background:rgba(19,23,34,.5); padding:4px 7px; font-size:11px; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+  #lnChips.r .lnChip .gh { left:auto; right:0; } .lnChip .gh.dn { bottom:auto; top:calc(100% + 7px); }
   @media (max-width:900px) { .lnChip { height:18px; font-size:10.5px; line-height:18px; } }
-  #lnGrip .gh { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
+  #lnGrip .gh { position:absolute; left:0; bottom:calc(100% + 7px); white-space:nowrap; background:rgba(19,23,34,.88); color:#fff; font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnGrip.drag { transform:translateY(-2px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); }
   #coPlus { position:absolute; z-index:6; width:18px; height:18px; padding:0; display:none; align-items:center; justify-content:center; font:700 14px/1 sans-serif; border-radius:4px;
     background:#2962FF; color:#fff; border:0; box-shadow:0 1px 4px rgba(0,0,0,.3); cursor:pointer; } #coPlus.on { display:flex; } #coPlus:hover { background:#1e4fd6; transform:scale(1.15); }
@@ -402,7 +405,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-19 13:37", BUILD_NOTE = "\uc774\uaca9 \uc5ed\ucd94\uc138: \ucf54\uc778\u00b7\ubd09\ubcc4 \ubc31\ud14c\uc2a4\ud2b8 \ucd94\ucc9c\uac12(\uc775\uc808 80%+) \ub123\uae30 \u00b7 \uc804\uccb4 \uae30\ubcf8\uac12\uc5d0\ub3c4 \ud3ec\ud568 \u00b7 \ubc30\uc728\uc774 \ub192\uc544 \uc190\uc808\ubcf4\ub2e4 \uac15\uc81c\uccad\uc0b0\uc774 \uba3c\uc800\uc778 \uce78 \uacbd\uace0";
+const BUILD = "2026-12-19 23:44", BUILD_NOTE = "\uac00\uaca9\uc120 \ub04c \ub54c \uc124\uba85\uc744 \uce69 \uc704(\ubc18\ud22c\uba85)\ub85c \uc62e\uaca8\uc11c \uc120\u00b7\ud604\uc7ac \uc704\uce58\uac00 \uc548 \uac00\ub824\uc9c0\uac8c";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3599,7 +3602,7 @@ function ldFrame(d) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == nu
   m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:col });
   const el = m.line._chip && m.line._chip.el; if (!el) return; const h = MOB ? 18 : 16, y = sC.priceToCoordinate(px);
   el.classList.add("drag"); el.style.background = col; el.style.top = Math.round((y != null ? y : d.qy) - h / 2) + "px"; el.querySelector(".cp").textContent = fmtTick(px, tk);
-  let g = el.querySelector(".gh"); if (!g) { g = document.createElement("span"); g.className = "gh"; el.appendChild(g); }
+  let g = el.querySelector(".gh"); if (!g) { g = document.createElement("span"); g.className = "gh"; el.appendChild(g); } g.classList.toggle("dn", (y != null ? y : d.qy) < 44);       // 차트 맨 위 근처면 칩 아래로
   const t = cross ? "" : metaTxt(m, px);
   g.textContent = nm + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : "놓으면 시장가 청산") : "놓으면 변경") + (t ? " · " + t : ""); }
 window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; ldEnd(d); chipsSoon();
