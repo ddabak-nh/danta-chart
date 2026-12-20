@@ -405,7 +405,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-19 23:44", BUILD_NOTE = "\uac00\uaca9\uc120 \ub04c \ub54c \uc124\uba85\uc744 \uce69 \uc704(\ubc18\ud22c\uba85)\ub85c \uc62e\uaca8\uc11c \uc120\u00b7\ud604\uc7ac \uc704\uce58\uac00 \uc548 \uac00\ub824\uc9c0\uac8c";
+const BUILD = "2026-12-21 08:19", BUILD_NOTE = "\uc804\ub7b5 \uc9c4\uc785 \uc2e0\ud638\ub97c \ub9e4\uc218\u00b7\ub9e4\ub3c4 \ub300\uc2e0 \ub871\u00b7\uc20f\uc73c\ub85c (\ucc28\ud2b8 \ud0dc\uadf8\u00b7\uc54c\ub9bc\u00b7\uc790\ub3d9 \uc8fc\ubb38 \uce78\u00b7\ud154\ub808\uadf8\ub7a8)";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -705,7 +705,7 @@ function calc(B, nC, P, X, tfMs) {
     const sg = sig[i];
     if (sg) {
       const same = pS === sg.s, okP = smOk(i, sg.s);
-      L.push({ x:i, yloc:sg.s > 0 ? "below" : "above", text:(sg.s > 0 ? "매수 " : "매도 ") + sg.k + (same ? " (보유중)" : !okP ? " (구조 반대)" : ""), style:sg.s > 0 ? "up" : "down",
+      L.push({ x:i, yloc:sg.s > 0 ? "below" : "above", text:(sg.s > 0 ? "롱 " : "숏 ") + sg.k + (same ? " (보유중)" : !okP ? " (구조 반대)" : ""), style:sg.s > 0 ? "up" : "down",
                bg:same || !okP ? col(PC.gray, 50) : sg.s > 0 ? col(PC.green, 30) : col(PC.red, 30), fg:"#fff", size:"small" });
       let doOpen = pS === 0 && okP;
       if (pS === -sg.s && okP) { evt(i, c[i], "반대신호 청산", PC.orange); ev(i, "패트릭", 0, "패트릭 반대 신호로 시장가 청산 " + fmt(c[i])); endL(i, "E", "SL", "T1", "T2", "T3"); pS = 0; doOpen = P.flip; }
@@ -720,9 +720,9 @@ function calc(B, nC, P, X, tfMs) {
                T1:tag(i, pT1, pn + "1차(절반) " + fmt(pT1), PC.green, "#1b5e20"), T2:tag(i, pT2, pn + (pB ? "2차(남은 절반의 절반) " : "2차(전익) ") + fmt(pT2), PC.green, "#1b5e20"),
                T3:pB ? tag(i, pT3, pn + "3차(전익) " + fmt(pT3), PC.teal, "#00695c") : null };
         cnn = { E:cn(i, pE, PC.gray), SL:cn(i, pSL, PC.red), T1:cn(i, pT1, PC.green), T2:cn(i, pT2, PC.green), T3:pB ? cn(i, pT3, PC.teal) : null };
-        ev(i, "패트릭", sg.s, (sg.s > 0 ? "패트릭 매수 " : "패트릭 매도 ") + sg.k + " 진입 " + fmt(pE) + " · 손절 " + fmt(pSL) + " · 1차(절반) " + fmt(pT1) +
+        ev(i, "패트릭", sg.s, (sg.s > 0 ? "패트릭 롱 " : "패트릭 숏 ") + sg.k + " 진입 " + fmt(pE) + " · 손절 " + fmt(pSL) + " · 1차(절반) " + fmt(pT1) +
            " · 2차" + (pB ? "(남은 절반의 절반) " : "(전익) ") + fmt(pT2) + (pB ? " · 3차(전익) " + fmt(pT3) : ""), { e:pE, sl:pSL, tp:pT2, t1:pT1 });
-      } else if (!same && !okP) ev(i, "패트릭", sg.s, "패트릭 " + (sg.s > 0 ? "매수 " : "매도 ") + sg.k + " (구조 반대 → 진입 안 함)");
+      } else if (!same && !okP) ev(i, "패트릭", sg.s, "패트릭 " + (sg.s > 0 ? "롱 " : "숏 ") + sg.k + " (구조 반대 → 진입 안 함)");
     }
     if (pS !== 0) {
       const ys = [], ks = [];
@@ -762,9 +762,9 @@ function calc(B, nC, P, X, tfMs) {
         if (i - nArmL > P.nWin) nArmL = -1;
         else if (hist[i] > 0 && hist[i - 1] <= 0) {
           if (c[i] > nLow) { const tpN = c[i] + 3 * (c[i] - nLow);
-            L.push({ x:i, yloc:"below", text:"BNF 매수", style:"up", bg:col(PC.blue, 30), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"below", text:"BNF 롱", style:"up", bg:col(PC.blue, 30), fg:"#fff", size:"small" });
             sigLines(i, "BNF", c[i], nLow, tpN, NaN, PC.blue);
-            ev(i, "BNF", 1, "BNF 역추세 매수 " + fmt(c[i]) + " · 손절(직전 저점) " + fmt(nLow) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nLow, tp:tpN }); }
+            ev(i, "BNF", 1, "BNF 역추세 롱 " + fmt(c[i]) + " · 손절(직전 저점) " + fmt(nLow) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nLow, tp:tpN }); }
           nArmL = -1; } }
       if (P.nShort) {
         if (c[i] >= e25[i] * (1 + P.nDev / 100) && r14[i] > 70) { if (nArmS < 0) nHigh = h[i]; nArmS = i; }
@@ -772,9 +772,9 @@ function calc(B, nC, P, X, tfMs) {
           if (i - nArmS > P.nWin) nArmS = -1;
           else if (hist[i] < 0 && hist[i - 1] >= 0) {
             if (c[i] < nHigh) { const tpN = c[i] - 3 * (nHigh - c[i]);
-              L.push({ x:i, yloc:"above", text:"BNF 매도", style:"down", bg:col(PC.maroon, 30), fg:"#fff", size:"small" });
+              L.push({ x:i, yloc:"above", text:"BNF 숏", style:"down", bg:col(PC.maroon, 30), fg:"#fff", size:"small" });
               sigLines(i, "BNF", c[i], nHigh, tpN, NaN, PC.maroon);
-              ev(i, "BNF", -1, "BNF 역추세 매도 " + fmt(c[i]) + " · 손절(직전 고점) " + fmt(nHigh) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nHigh, tp:tpN }); }
+              ev(i, "BNF", -1, "BNF 역추세 숏 " + fmt(c[i]) + " · 손절(직전 고점) " + fmt(nHigh) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nHigh, tp:tpN }); }
             nArmS = -1; } }
       }
     }
@@ -816,9 +816,9 @@ function calc(B, nC, P, X, tfMs) {
             let t1F = pst[i] === 2 && c[i] >= pbot[i] && c[i] <= ptop[i] ? ptop[i] - 0.2 * pH[i] : NaN;
             if (!nan(t1F) && !(t1F > c[i] && t1F < tpF)) t1F = NaN;
             const okF = smOk(i, 1);
-            L.push({ x:i, yloc:"below", text:"파비오 매수 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"up", bg:okF ? col("#00897b", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"below", text:"파비오 롱 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"up", bg:okF ? col("#00897b", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
             if (okF) { sigLines(i, "파비오", c[i], fExt, tpF, t1F, "#00897b");
-              ev(i, "파비오", 1, "파비오 매수 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전저점) " + fmt(fExt) +
+              ev(i, "파비오", 1, "파비오 롱 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전저점) " + fmt(fExt) +
                  (nan(t1F) ? " · 익절 " + fmt(tpF) : " · 1차(절반, 박스 파란 구역) " + fmt(t1F) + " · 2차(나머지) " + fmt(tpF) + " · 손절 그대로"), { e:c[i], sl:fExt, tp:tpF, t1:t1F }); }
           }
           if (fD < 0 && c[i] < fPoc && c[i - 1] >= fPoc && cvd[i - 1] > fCvdA && cvd[i] < cvd[i - 3] && c[i] < fExt) {
@@ -826,9 +826,9 @@ function calc(B, nC, P, X, tfMs) {
             let t1F = pst[i] === 2 && c[i] >= pbot[i] && c[i] <= ptop[i] ? pbot[i] + 0.2 * pH[i] : NaN;
             if (!nan(t1F) && !(t1F < c[i] && t1F > tpF)) t1F = NaN;
             const okF = smOk(i, -1);
-            L.push({ x:i, yloc:"above", text:"파비오 매도 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"down", bg:okF ? col("#6a1b9a", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"above", text:"파비오 숏 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"down", bg:okF ? col("#6a1b9a", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
             if (okF) { sigLines(i, "파비오", c[i], fExt, tpF, t1F, "#6a1b9a");
-              ev(i, "파비오", -1, "파비오 매도 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전고점) " + fmt(fExt) +
+              ev(i, "파비오", -1, "파비오 숏 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전고점) " + fmt(fExt) +
                  (nan(t1F) ? " · 익절 " + fmt(tpF) : " · 1차(절반, 박스 노란 구역) " + fmt(t1F) + " · 2차(나머지) " + fmt(tpF) + " · 손절 그대로"), { e:c[i], sl:fExt, tp:tpF, t1:t1F }); }
           }
         }
@@ -857,8 +857,8 @@ function calc(B, nC, P, X, tfMs) {
     const dB = (c[last] / eB - 1) * 100, dCh = (c[last] / e25[last] - 1) * 100;
     const ND = P.nDevLab != null ? P.nDevLab : P.nDev;    // 이격 기준: 라벨에 쓰는 봉 기준
     const tL = dB <= -ND && rB < 30, tS = P.nShort && dB >= ND && rB > 70;
-    const st = tL ? "\nBNF 매수 대기 조건 충족 → MACD 양전환 기다림" : tS ? "\nBNF 숏 대기 조건 충족 → MACD 음전환 기다림" :
-               dB <= -ND ? "\n이격 충족 · RSI가 30 아래로 오면 대기 시작" : dB >= ND ? "\n위로 이격 충족(+" + ND + "%)" : dB < 0 ? "\n매수 대기선(-" + ND + "%)까지 " + (ND + dB).toFixed(2) + "%" : "\n매도 대기선(+" + ND + "%)까지 " + (ND - dB).toFixed(2) + "%";
+    const st = tL ? "\nBNF 롱 대기 조건 충족 → MACD 양전환 기다림" : tS ? "\nBNF 숏 대기 조건 충족 → MACD 음전환 기다림" :
+               dB <= -ND ? "\n이격 충족 · RSI가 30 아래로 오면 대기 시작" : dB >= ND ? "\n위로 이격 충족(+" + ND + "%)" : dB < 0 ? "\n롱 대기선(-" + ND + "%)까지 " + (ND + dB).toFixed(2) + "%" : "\n숏 대기선(+" + ND + "%)까지 " + (ND - dB).toFixed(2) + "%";
     const tx = tfN + "EMA25 대비 " + (dB >= 0 ? "+" : "") + dB.toFixed(2) + "% · RSI " + rB.toFixed(0) + st + (sameTf ? "" : "\n(지금 차트 EMA25 대비 " + (dCh >= 0 ? "+" : "") + dCh.toFixed(2) + "%)");
     const bc = tL ? col(PC.red, 15) : tS ? col(PC.maroon, 15) : Math.abs(dB) >= ND * 0.7 ? col(PC.orange, 15) : col(PC.gray, 35);
     R.cur = { x:last, yloc:"above", text:tx, style:"down", bg:bc, fg:"#fff", size:"small" };
@@ -1058,6 +1058,9 @@ async function loadAll(pre) {                 // pre: 분할 화면에서 다른
   G.bars = b; G.loadT = Date.now();
   await loadHTF(gen); if (gen !== G.gen) return;
   recompute(true); fitInit();
+  // 코인을 바꾸면 가격 눈금 자동 맞춤을 다시 켬 (BTC에서 눈금을 끌어 늘린 채 SOL로 가면 BTC 가격대에 고정돼 빈 차트처럼 보이던 문제)
+  //  코인을 안 바꿔도 지금 가격이 화면 밖이면 다시 맞춤
+  if (symChg) scaleAuto(); else requestAnimationFrame(() => { try { const L = G.bars[G.bars.length - 1], y = L && sC.priceToCoordinate(L.c), H = chart.panes()[0].getHeight(); if (L && (y == null || y < 0 || y > H)) scaleAuto(); } catch (e) {} });
   if (!(usePre && pre.dlOk)) { await estDelta(G.bars, 0, G.bars.length, gen); if (gen !== G.gen) return; }
   G.dlOk = true; status("");
   G.evList = G.evList.filter(e => e.kind === "흡수"); G.seen = new Set(G.evList.map(e => e.kind + "|" + e.t + "|" + e.text));
@@ -1494,7 +1497,7 @@ buildPanes();
 function setPanes() { buildPanes(); if (G.bars.length) recompute(true); setTimeout(() => { renderTable(); placeFs(); }, 50); }
 
 // ---------- ⏱ 신호 지연: 신호가 뜨고 N봉 뒤(그 봉 마감)에 진입 신호 ----------
-//  BNF·파비오·패트릭 매수/매도 신호에 적용. 그 사이 손절가를 건드렸으면 무효, 익절가에 이미 닿았으면 건너뜀(이미 다 감)
+//  BNF·파비오·패트릭 롱/숏 신호에 적용. 그 사이 손절가를 건드렸으면 무효, 익절가에 이미 닿았으면 건너뜀(이미 다 감)
 //  진입가 = N봉 뒤 종가 · 손절 = 원래 신호 손절(구조) · 익절 = BNF 손절폭 3배 / 파비오 손익비 / 패트릭 원래 2차 목표(지났으면 손절폭 2배)
 //  원래 신호 자리 태그는 회색으로 "⏱ n봉 뒤" 를 보여 주고, 알림·주문은 N봉 뒤 태그에서
 // 전략마다 따로: BNF·파비오·패트릭 (기본 7봉 = 예전 '신호 지연' 값을 그대로 물려받음)
@@ -1514,7 +1517,7 @@ function sigDelayApply(R, B, nC) {
     if (bad || j >= nC) continue;
     const e2 = B[j].c, risk = Math.abs(e2 - sl); if (lg ? e2 <= sl : e2 >= sl) continue;
     const tp2 = e.kind === "BNF" ? e2 + e.side * 3 * risk : e.kind === "파비오" ? e2 + e.side * (+P.fRR || 2) * risk : (tp0 > 0 && (lg ? tp0 > e2 : tp0 < e2) ? tp0 : e2 + e.side * 2 * risk);
-    const d = { e:e2, sl, tp:tp2 }, nm = e.kind + " " + (lg ? "매수" : "매도");
+    const d = { e:e2, sl, tp:tp2 }, nm = e.kind + " " + (lg ? "롱" : "숏");
     const ne = { i:j, t:B[j].t, kind:e.kind, side:e.side, d, text:"⏱ " + D + "봉 뒤 진입 · " + nm + " " + fp(e2) + " · 손절 " + fp(sl) + " · 익절 " + fp(tp2) + " (원래 신호 " + hm(e.t) + ")" };
     add.push(ne);
     R.labels.push({ x:j, yloc:lg ? "below" : "above", text:nm + " ⏱", style:lg ? "up" : "down", bg:lg ? "rgba(41,98,255,0.88)" : "rgba(242,54,69,0.88)", fg:"#fff", size:"small",
@@ -1531,8 +1534,8 @@ function recompute(full) {
   // 신호 태그 ↔ 진입·손절·익절 값 연결 (태그를 누르면 주문)
   { const evAt = {}; for (const e of R.events) if (e.side && e.d) (evAt[e.i] = evAt[e.i] || []).push(e);
     for (const L of R.labels) { if (L.yloc !== "above" && L.yloc !== "below") continue;
-      const k = /^BNF (매수|매도)/.test(L.text) ? "BNF" : /^파비오 (매수|매도)/.test(L.text) ? "파비오" : /^(매수|매도) [RABF]/.test(L.text) ? "패트릭" : null; if (!k) continue;
-      const s = /매수/.test(L.text) ? 1 : -1, e = (evAt[L.x] || []).find(x => x.kind === k && x.side === s);
+      const k = /^BNF (매수|매도|롱|숏)/.test(L.text) ? "BNF" : /^파비오 (매수|매도|롱|숏)/.test(L.text) ? "파비오" : /^(매수|매도|롱|숏) [RABF]/.test(L.text) ? "패트릭" : null; if (!k) continue;
+      const s = /매수|롱/.test(L.text) ? 1 : -1, e = (evAt[L.x] || []).find(x => x.kind === k && x.side === s);
       L.sig = e ? { kind:k, side:s, d:e.d, t:e.t, text:e.text, ev:e } : { kind:k, side:s, none:/보유중/.test(L.text) ? "hold" : "opp" }; }
     sigDelayApply(R, B, nC); }
   // 이격: 꼭짓점(좌우 3봉 중 가장 낮은 저가·높은 고가)에서 기준의 절반 넘게 벌어졌으면 % 표시
@@ -1689,7 +1692,8 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 15
 function fitInit() { chart.timeScale().applyOptions({ secondsVisible:TFS[P.tf].ms < 60e3 });
   const n = G.bars.length, w = MOB ? 70 : 160; chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - w), to:n + (MOB ? 12 : 25) }); paneHeights(); }
 // ⟲ 화면 원래대로: 좌우 확대·축소, 가격 눈금 늘림, 아래 창 높이를 처음 모양으로 (Alt+R · 차트 오른쪽 아래 버튼 · 🔍 메뉴)
-function resetView() { fitInit(); chart.panes().forEach((p, i) => { try { chart.priceScale(PSIDE(), i).applyOptions({ autoScale:true }); } catch (e) {} });
+function scaleAuto() { chart.panes().forEach((p, i) => { try { chart.priceScale(PSIDE(), i).applyOptions({ autoScale:true }); } catch (e) {} }); }
+function resetView() { fitInit(); scaleAuto();
   try { if (typeof DR !== "undefined") DR.zoomStack = []; } catch (e) {} setTimeout(viewChk, 50); }
 function viewChk() { const b = $("rvBtn"); if (!b) return; const n = G.bars.length, r = chart.timeScale().getVisibleLogicalRange(); let ch = false;
   try { ch = chart.panes().some((p, i) => chart.priceScale(PSIDE(), i).options().autoScale === false); } catch (e) {}
@@ -1715,7 +1719,7 @@ setInterval(mainTick, 1000);
 // ---------- 설정 화면 ----------
 const FORM = [
   ["화면", [["sym", "코인", "sel", Object.keys(INST)], ["tf", "봉", "sel", Object.keys(TFS), TFNAME], ["initBars", "처음 불러올 봉 수", "num", 200, 3000, 100], ["chgBase", "가격 옆 등락률 기준", "sel", ["24h", "utc0", "utc8"], { "24h":"24시간 전 대비 (OKX 기본)", utc0:"한국 09시(UTC 0시) 대비", utc8:"중국 0시(한국 01시) 대비" }], ["vpPoc", "보이는 구간 POC 가로줄 (화면에 보이는 봉 전체에서 가장 많이 거래된 가격)"]]],
-  ["신호 알림", [["alOn", "매수·매도 신호 알림 켜기"], ["alPat", "패트릭 진입"], ["alBnf", "BNF 진입"], ["alFb", "파비오 진입"], ["alAbs", "흡수 (켜면 확인할 때까지 울림)"], ["alExit", "패트릭 익절·손절·청산도"],
+  ["신호 알림", [["alOn", "롱·숏 신호 알림 켜기"], ["alPat", "패트릭 진입"], ["alBnf", "BNF 진입"], ["alFb", "파비오 진입"], ["alAbs", "흡수 (켜면 확인할 때까지 울림)"], ["alExit", "패트릭 익절·손절·청산도"],
     ["alVol", "소리 크기", "range", 0, 100, 5], ["alTone", "소리 종류", "sel", ["beep", "alarm", "chime"], { beep:"삐삐", alarm:"강한 알람", chime:"차임" }],
     ["alDur", "확인 누르기 전까지 울리는 시간", "sel", ["0", "10", "30", "60", "180", "300", "-1"], { 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인 누를 때까지 계속" }],
     ["alVib", "휴대폰 진동"], ["alWake", "차트 켜둔 동안 화면 꺼짐 막기 (휴대폰)"]]],
@@ -3360,7 +3364,7 @@ function oxRenderForm() {
     '<label class="cb"><input type="checkbox" id="oLinesCb"' + (OXS.showLines ? " checked" : "") + "> 차트에 내 포지션·주문 선 표시</label></details></div>";
   const upd = () => { oxSave(); oxSummary(); };
   F.querySelectorAll("[data-side]").forEach(b => b.onclick = () => { OXS.side = b.dataset.side; oxSave(); oxRenderForm(); });
-  F.querySelectorAll("[data-ot]").forEach(b => b.onclick = () => { OXS.ordType = b.dataset.ot; if (OXS.ordType === "limit" && !OXS.px) OXS.px = fmtTick(lastPx(), OX.inst[P.sym + "-USDT-SWAP"] ? OX.inst[P.sym + "-USDT-SWAP"].tick : 0.1); oxSave(); oxRenderForm(); });
+  F.querySelectorAll("[data-ot]").forEach(b => b.onclick = () => { OXS.ordType = b.dataset.ot; if (OXS.ordType === "limit" && lastPx() > 0) OXS.px = fmtTick(lastPx(), OX.inst[P.sym + "-USDT-SWAP"] ? OX.inst[P.sym + "-USDT-SWAP"].tick : 0.1); oxSave(); oxRenderForm(); });
   F.querySelectorAll("[data-mg]").forEach(b => b.onclick = () => { OXS.mgn = b.dataset.mg; oxSave(); oxRenderForm(); });
   [["oPxIn", "px"], ["oLev", "lev"], ["oSl", "sl"], ["oTp", "tp"], ["oMaxLev", "maxLev"]].forEach(([id, k]) => { const el = $(id); if (el) el.oninput = () => { OXS[k] = k === "maxLev" ? +el.value || 0 : el.value; if (k === "sl" || k === "tp") OX.slMode[k] = "px"; upd(); }; });
   const se = $("oSlEdit"); if (se) se.onclick = () => { OXS.slLock.on = false; oxSave(); oxRenderForm(); oxMsg("손절·익절 수정 중 — 다 바꾸면 💾 저장"); };
@@ -3735,12 +3739,12 @@ async function tagOrder(L) {
   if (!OX.keys) { openOrd(); return oxMsg("태그로 주문하려면 먼저 OKX 키를 연결해 주세요", 1); }
   let ii; try { ii = await instInfo(P.sym); } catch (e) { return oxMsg("코인 정보를 못 불러왔어요", 1); }
   const px = lastPx(), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), B = G.bars; let side, sl, tp, name, e0, how, t0;
-  if (s) { side = s.side; sl = s.d.sl; tp = s.d.tp; e0 = s.d.e; t0 = s.t; name = s.kind + (side > 0 ? " 매수" : " 매도");
+  if (s) { side = s.side; sl = s.d.sl; tp = s.d.tp; e0 = s.d.e; t0 = s.t; name = s.kind + (side > 0 ? " 롱" : " 숏");
     how = s.kind === "패트릭" ? "손절 = 신호 손절가(여유 포함) · 익절 = 2차 목표" : s.kind === "BNF" ? "손절 = 직전 " + (side > 0 ? "저점" : "고점") + " · 익절 = 손절폭 3배" : "손절 = 전" + (side > 0 ? "저점" : "고점") + " · 익절 = 손익비 " + P.fRR + "배";
     if (s.d.t1 > 0) how += "<br>1차 절반 익절 " + f(s.d.t1) + "은 확인창에 없어요 — 도달하면 직접 절반 정리하세요"; }
   else if (a && a.ev) { const ev = a.ev, buf = (+P.absBuf || 0) / 100; side = ev.type === "top" ? -1 : 1; t0 = ev.t; e0 = ev.lvl;
     sl = side < 0 ? Math.max(ev.h, ev.lvl) * (1 + buf) : Math.min(ev.l, ev.lvl) * (1 - buf);
-    tp = px + side * (+P.absRR || 2) * Math.abs(px - sl); name = "흡수 " + (side > 0 ? "매수" : "매도");
+    tp = px + side * (+P.absRR || 2) * Math.abs(px - sl); name = "흡수 " + (side > 0 ? "롱" : "숏");
     how = "손절 = 흡수 봉 " + (side < 0 ? "고가 위" : "저가 아래") + " " + (+P.absBuf || 0) + "% · 익절 = 손절폭 " + (+P.absRR || 2) + "배"; }
   else return;
   if (!(px > 0)) return toast("지금 가격을 아직 몰라요", "", null, 4000);
@@ -3820,7 +3824,7 @@ function indRender() {
       '<div class="irow2">' + (maList().length < 10 ? '<button id="iMaAdd">+ 이동평균선 추가</button>' : "") + '<button id="iMaAll">' + (maList().some(m => m.on) ? "모두 끄기" : "모두 켜기") + "</button></div>" +
     '<div class="fh">아래 보조지표</div>' + row("paneRsi", "RSI 창") + row("paneDelta", "델타·CVD 창") + row("showSum", "요약 상자") +
     '<div class="fh">주문</div><label class="irow"><input type="checkbox" id="iCo"' + (typeof OXS !== "undefined" && OXS.clickOrd ? " checked" : "") + '><span>📍 가격 눈금 옆 + 로 지정가 주문<small>오른쪽 가격 눈금에 마우스를 올리면 + 가 생겨요 (휴대폰은 눈금을 톡)</small></span></label>' +
-    '<div class="fh">알림</div>' + row("sound", "🔔 소리 켜기", P.sound && !audioReady() ? "화면을 한 번 누르면 소리가 준비돼요" : null) + row("alOn", "매수·매도 신호 알림", (P.sound ? "소리 켜짐" : "소리 꺼짐") + " · " + ({ 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인할 때까지" })[P.alDur] + " · 크기 " + P.alVol + "%") +
+    '<div class="fh">알림</div>' + row("sound", "🔔 소리 켜기", P.sound && !audioReady() ? "화면을 한 번 누르면 소리가 준비돼요" : null) + row("alOn", "롱·숏 신호 알림", (P.sound ? "소리 켜짐" : "소리 꺼짐") + " · " + ({ 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인할 때까지" })[P.alDur] + " · 크기 " + P.alVol + "%") +
     '<div class="irow2"><button id="iAlSet">알림 설정 (어떤 신호 · 소리 크기 · 울리는 시간)…</button></div>' +
     '<div class="irow2"><button id="iAbsSet">흡수 설정 (봉 · 민감도 · 지난 체결)…</button></div>' +
     '<div class="irow2"><button id="iFs">' + FS_ICON + " 차트만 크게 보기</button></div>" +
@@ -3953,7 +3957,7 @@ function pwaHow() {
     "확인", async () => {}); }
 
 // ====================================================================
-// 신호 알림: 지표 매수·매도 신호 → 알림 상자 + 소리(크기·종류) + 진동
+// 신호 알림: 지표 롱·숏 신호 → 알림 상자 + 소리(크기·종류) + 진동
 //  확인을 누르거나 정한 시간이 지날 때까지 2.5초마다 다시 울림
 // ====================================================================
 const AL = { list:[], until:0, timer:null, blink:null, wake:null };
@@ -4002,7 +4006,7 @@ function renderAlert() {
   const left = AL.timer ? (AL.until === Infinity ? "확인 누를 때까지 울려요" : "소리 " + Math.ceil((AL.until - Date.now()) / 1000) + "초 더") : "소리 멈춤";
   B.className = "open " + (AL.list[0].side > 0 ? "up" : AL.list[0].side < 0 ? "dn" : "");
   $("alHead").innerHTML = "<b>🔔 신호 " + AL.list.length + "개</b><span>" + left + (P.sound && !audioReady() ? " · 소리 내려면 화면을 한 번 눌러 주세요" : !P.sound ? " · 소리 꺼짐(🔕)" : "") + "</span>";
-  $("alList").innerHTML = AL.list.map((e, n) => '<div class="ai ' + (e.side > 0 ? "up" : e.side < 0 ? "dn" : "") + '" data-n="' + n + '"><b>' + e.kind + " " + (e.side > 0 ? "매수" : e.side < 0 ? "매도" : "") + "</b> <span>" + hms(e.at) + "</span><div>" + e.text + "</div></div>").join("");
+  $("alList").innerHTML = AL.list.map((e, n) => '<div class="ai ' + (e.side > 0 ? "up" : e.side < 0 ? "dn" : "") + '" data-n="' + n + '"><b>' + e.kind + " " + (e.side > 0 ? "롱" : e.side < 0 ? "숏" : "") + "</b> <span>" + hms(e.at) + "</span><div>" + e.text + "</div></div>").join("");
   $("alList").querySelectorAll("[data-n]").forEach(el => el.onclick = () => jumpTo(AL.list[+el.dataset.n].t)); }
 $("alOk").onclick = ackAlert;
 // 설정의 미리 보기: 지금 설정(크기·종류·시간)으로 가짜 알림 한 번
@@ -4115,7 +4119,7 @@ function qkRender() {
   W.querySelectorAll("[data-qe]").forEach(b => b.onclick = () => entSet(+b.dataset.qe));
   $("qkEnt").onchange = () => entSet($("qkEnt").value); if ($("qkEntR")) $("qkEntR").onclick = () => entSet(100);
   W.querySelectorAll("[data-qcm]").forEach(b => b.onclick = () => { OXS.qCloseLmt = b.dataset.qcm === "l"; if (OXS.qCloseLmt && !(+OXS.qClosePx > 0)) { OXS.qClosePx = qkNowPx(); OXS.qCloseSym = P.sym; } oxSave(); qkRender(); ocSync(); });
-  W.querySelectorAll("[data-qom]").forEach(b => b.onclick = () => { OXS.qOpenLmt = b.dataset.qom === "l"; if (OXS.qOpenLmt && !(+OXS.qOpenPx > 0)) { OXS.qOpenPx = qkNowPx(); OXS.qOpenSym = P.sym; } oxSave(); qkDisarm(); qkRender(); });
+  W.querySelectorAll("[data-qom]").forEach(b => b.onclick = () => { OXS.qOpenLmt = b.dataset.qom === "l"; if (OXS.qOpenLmt && lastPx() > 0) { OXS.qOpenPx = qkNowPx(); OXS.qOpenSym = P.sym; } oxSave(); qkDisarm(); qkRender(); });
   const opx = $("qkOpx"); if (opx) opx.oninput = () => { OXS.qOpenPx = opx.value.trim(); OXS.qOpenSym = P.sym; oxSave(); qkDisarm(); qkUpdate(); };
   const onw = $("qkOnow"); if (onw) onw.onclick = () => { OXS.qOpenPx = qkNowPx(); OXS.qOpenSym = P.sym; oxSave(); qkDisarm(); qkRender(); };
   const cpx = $("qkCpx"); if (cpx) cpx.oninput = () => { OXS.qClosePx = cpx.value.trim(); OXS.qCloseSym = P.sym; oxSave(); qkDisarm(); qkUpdate(); ocSync(); };
@@ -4616,7 +4620,7 @@ const AU_ST = {
     lev:{ 1:[7, 6, -3, -4, "ok"], 2:[15, 12, -6, -9, "ok"], 3:[22, 18, -9, -13, "rec"], 5:[36, 31, -14, -21, "rec"],
       7:[51, 43, -20, -30, "warn"], 10:[72, 62, -29, -43, "risk"], 15:[109, 92, -43, -64, "risk"], 20:[145, 123, -57, -85, "risk"] } } };
 const TFMS_ = tf => TFS[tf].ms;
-const auName = s => (s.st === "pat" ? "패트릭 " : "BNF ") + (s.lg ? "매수" : "매도") + " (" + hm(s.tSig + TFMS_(AU_ST[s.st].tf)) + " 신호)";
+const auName = s => (s.st === "pat" ? "패트릭 " : "BNF ") + (s.lg ? "롱" : "숏") + " (" + hm(s.tSig + TFMS_(AU_ST[s.st].tf)) + " 신호)";
 const auPx = x => fmtN(x, INST.BTC.dp);
 const auLev = st => Math.max(1, +AUS.lev[st] || 3);
 const auPP = tf => Object.assign({}, DEF, { sym:AUTO.sym, tf, nDev:DEF.nDev, nDevLab:DEF.nDev, dp:INST.BTC.dp });
@@ -4778,8 +4782,8 @@ function auCard(st) { const S = AU_ST[st], lev = auLev(st), on = !!AUS.on[st], s
     h += '<div class="aulev"><span>배율</span>' + Object.keys(S.lev).map(Number).map(v => '<button data-st="' + st + '" data-lv="' + v + '" class="lv ' + S.lev[v][4] + (v === lev ? " on" : "") + '">' + v + "배" + (S.lev[v][4] === "rec" ? "<i>추천</i>" : "") + "</button>").join("") + "</div>" +
       '<div class="aumemo ' + S.lev[lev][4] + '">' + auLevMemo(st, lev) + "</div>";
     if (st === "pat") { const b = AUTO.bnfAll.length ? auBnfDir(Date.now()) : null;
-      h += '<div class="ausig">지금 기준 BNF 방향: ' + (b ? (b.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " (" + hm(b.t) + ") → 패트릭 <b>" + (b.side > 0 ? "매도" : "매수") + "</b> 신호만 진입" : "최근 7일 BNF 신호 없음 → 패트릭 진입 안 함") + "</div>"; }
-    h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " " + hm(s.tSig + TFMS_(S.tf)) + " · 손절 " + auPx(s.sl) + " — " + auSigTxt(s) + "</div>").join("")
+      h += '<div class="ausig">지금 기준 BNF 방향: ' + (b ? (b.side > 0 ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " (" + hm(b.t) + ") → 패트릭 <b>" + (b.side > 0 ? "숏" : "롱") + "</b> 신호만 진입" : "최근 7일 BNF 신호 없음 → 패트릭 진입 안 함") + "</div>"; }
+    h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + hm(s.tSig + TFMS_(S.tf)) + " · 손절 " + auPx(s.sl) + " — " + auSigTxt(s) + "</div>").join("")
       : '<div class="note">' + ((st === "pat" ? AUTO.pat : AUTO.at) ? (st === "pat" ? "최근 2일 동안 신호가 없어요" : "최근 10일 동안 신호가 없어요 (평균 2주에 한 번)") : AUS.mode === "off" ? "켜면 봉을 불러와서 확인해요" : "불러오는 중…") + "</div>") + "</div>"; }
   return h + "</div>"; }
 // ---------- 서버 봇(dantabot) 모드: 서울 서버가 24시간 자동 주문, 이 화면은 보기·설정만 ----------
@@ -4807,8 +4811,8 @@ const FLTDEF0 = { bnfCci:true, patRvi:"sig", patAdx:false }, DLYDEF0 = { bnf:7, 
 const XRVI = [["off", "끔 (방향 상관없이)"], ["sig", "시그널선 같은 방향만"], ["zero", "0선 같은 방향만"]];
 const adxTxt = a => a == null ? "계산 중" : a.toFixed(0) + (a > 20 ? " — 추세장" : " — 횡보장");
 const rsBtn = (key, show, lab) => show ? '<button class="rsb" data-rs="' + key + '" title="이 칸만 기본값(' + lab + ')으로">↺ ' + lab + "</button>" : "";
-const XST = { patx:{ nm:"패트릭 (BNF 조건 없이)", kind:"패트릭", desc:"차트에 <b>패트릭 매수·매도</b> 신호가 뜨면 BNF 방향과 상관없이" },
-  fab:{ nm:"파비오", kind:"파비오", desc:"차트에 <b>파비오 매수·매도</b> 신호가 뜨면" } };
+const XST = { patx:{ nm:"패트릭 (BNF 조건 없이)", kind:"패트릭", desc:"차트에 <b>패트릭 롱·숏</b> 신호가 뜨면 BNF 방향과 상관없이" },
+  fab:{ nm:"파비오", kind:"파비오", desc:"차트에 <b>파비오 롱·숏</b> 신호가 뜨면" } };
 const stNm = st => (AU_ST[st] || XST[st] || { nm:st }).nm;
 const XTFS = [["5m", "5분"], ["15m", "15분"], ["1H", "1시간"], ["4H", "4시간"]];
 // ---------- 🛑 안전장치 카드 ----------
@@ -4852,7 +4856,7 @@ function srvXCard(st, d) {
       rsBtn("xo:" + st + ":rvi", (o.rvi || "off") !== (D.rvi || "off"), "끔") + "</label>" +
       '<label class="cb"><input type="checkbox" data-xo="' + st + ':adx"' + (o.adx ? " checked" : "") + "> 1시간 ADX 20 넘을 때만 (횡보장 거름)</label>" + rsBtn("xo:" + st + ":adx", !!o.adx !== !!D.adx, "끔") + "</div>" +
     '<div class="note" style="margin:0">지금 BTC: 4시간 ' + oscDirTxt(d.odir) + " · 1시간 ADX " + adxTxt(d.osc && d.osc.adx1) + " · 필터에 안 맞는 신호는 '약한 신호'로 건너뛰어요 (패트릭 BNF 반대 백테스트: 4H RVI 시그널선 같은 방향만 → 승률 49% → 71%)</div>";
-  if (on) h += '<div class="ausig"><b>최근 신호 (' + tfn(o.tf) + "봉 · 2일)</b>" + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + (s.tag ? " " + esc(s.tag) : "") + " " + hm(s.t) + " · 손절 " + auPx(s.sl) +
+  if (on) h += '<div class="ausig"><b>최근 신호 (' + tfn(o.tf) + "봉 · 2일)</b>" + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + (s.tag ? " " + esc(s.tag) : "") + " " + hm(s.t) + " · 손절 " + auPx(s.sl) +
       (s.tp && o.tp !== "none" ? " · 익절 " + auPx(s.tp) : "") + " — " + srvSigTxt(s, d) + srvStr(s, d) + "</div>").join("") : '<div class="note">최근 2일 동안 신호가 없어요</div>') + "</div>";
   return h + '<div class="aumemo warn">추천 전략이 아니에요 — 예전 백테스트(2022~2026, 수수료 포함)에서 패트릭 신호 전체·파비오 단독은 손실이었어요 (파비오 15분 PF 0.89). 직접 보고 고를 때 쓰는 자동 진입이에요.</div></div>'; }
 function srvCard(st, d) { const S = AU_ST[st], on = !!(d.on && d.on[st]), lev = (d.lev && d.lev[st]) || 3, sig = (st === "pat" ? d.psig : d.sig) || [];
@@ -4865,14 +4869,14 @@ function srvCard(st, d) { const S = AU_ST[st], on = !!(d.on && d.on[st]), lev = 
       h += '<div class="orow" style="gap:4px;flex-wrap:wrap">신호 뒤 <input type="number" min="0" max="50" step="1" data-dly="' + st + '" value="' + dv + '" style="width:50px"> 봉 기다렸다 진입' + rsBtn("dly:" + st, +dv !== +DD, DD + "봉") +
         '<small class="note" style="margin:0;width:100%">' + (st === "bnf" ? "4시간봉 7봉 = 28시간 · 백테스트 2년: 바로 진입 −0.24%/거래, 3~8봉 플러스, 7봉 +0.50%로 가장 좋았어요" : "15분봉 7봉 = 1시간 45분") + "</small></div>"; }
     if (st === "pat") { const b = d.bnf;
-      h += '<div class="ausig">지금 기준 BNF 방향: ' + (b ? (b.side > 0 ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " (" + hm(b.t) + ") → 패트릭 <b>" + (b.side > 0 ? "매도" : "매수") + "</b> 신호만 진입" : "최근 7일 BNF 신호 없음 → 패트릭 진입 안 함") + "</div>"; }
+      h += '<div class="ausig">지금 기준 BNF 방향: ' + (b ? (b.side > 0 ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " (" + hm(b.t) + ") → 패트릭 <b>" + (b.side > 0 ? "숏" : "롱") + "</b> 신호만 진입" : "최근 7일 BNF 신호 없음 → 패트릭 진입 안 함") + "</div>"; }
     const F = d.flt || {}, FD = d.fltDef || FLTDEF0;
     if (st === "bnf") h += '<label class="cb"><input type="checkbox" data-flt="bnfCci"' + (F.bnfCci ? " checked" : "") + '> 4시간 CCI가 같은 방향일 때만 (약한 신호 건너뜀)</label>' + rsBtn("flt:bnfCci", !!F.bnfCci !== !!FD.bnfCci, FD.bnfCci ? "켬" : "끔") +
       '<div class="note" style="margin:0">백테스트 2년: 52건 → 38건, 승률 92% → 97%, 합계 수익은 거의 같음 (손실 거래를 주로 거름)</div>';
     if (st === "pat") h += '<div class="orow" style="gap:6px;flex-wrap:wrap"><span>4시간 RVI 필터</span><select data-flt="patRvi">' + [["sig", "시그널선 같은 방향 (추천)"], ["zero", "0선 같은 방향"], ["off", "끔"]].map(([v, t]) => '<option value="' + v + '"' + (F.patRvi === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" + rsBtn("flt:patRvi", F.patRvi !== FD.patRvi, "시그널선") + "</div>" +
       '<label class="cb"><input type="checkbox" data-flt="patAdx"' + (F.patAdx ? " checked" : "") + '> 1시간 ADX 20 넘을 때만 (횡보장 신호 거름)</label>' + rsBtn("flt:patAdx", !!F.patAdx !== !!FD.patAdx, FD.patAdx ? "켬" : "끔") +
       '<div class="note" style="margin:0">백테스트 1년: 43건 승률 49% 거래당 +0.32% → RVI 시그널 필터 21건 승률 71% +0.94% · + ADX 15건 승률 80% +1.18%</div>';
-    h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">매수</span>' : '<span class="dn">매도</span>') + " " + hm(s.t) + " · 손절 " + auPx(s.sl) + " — " + srvSigTxt(s, d) + srvStr(s, d) + "</div>").join("")
+    h += '<div class="ausig"><b>최근 신호</b>' + (sig.length ? sig.map(s => "<div>" + (s.lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + hm(s.t) + " · 손절 " + auPx(s.sl) + " — " + srvSigTxt(s, d) + srvStr(s, d) + "</div>").join("")
       : '<div class="note">' + (st === "pat" ? "최근 2일 동안 신호가 없어요" : "최근 10일 동안 신호가 없어요 (평균 2주에 한 번)") + "</div>") + "</div>"; }
   return h + "</div>"; }
 
@@ -5124,7 +5128,7 @@ async function srvMode(m) { const d = OX.srvSt || {};
     '<table class="mt">' + rows + "<tr><td>증거금</td><td>Trading 잔고 전부 (지금 약 " + av.toFixed(2) + " USDT)</td></tr>" +
     "<tr><td>진입</td><td>신호 7봉 뒤 시장가 · 한 번에 한 포지션</td></tr><tr><td>손절</td><td>신호 손절가 (OKX에 같이 걸림)</td></tr>" +
     "<tr><td>익절</td><td>지정가 (BNF: 평단 ±0.82% · 패트릭: 신호 2차 목표)</td></tr>" +
-    "<tr><td>다음 진입 예정</td><td>" + (nx ? (nx.st === "pat" ? "패트릭 " : "BNF ") + (nx.lg ? "매수" : "매도") + " → " + hm(nx.due) : "아직 없음") + "</td></tr></table>" +
+    "<tr><td>다음 진입 예정</td><td>" + (nx ? (nx.st === "pat" ? "패트릭 " : "BNF ") + (nx.lg ? "롱" : "숏") + " → " + hm(nx.due) : "아직 없음") + "</td></tr></table>" +
     '<div class="note">켜면 서버가 확인창 없이 주문해요 (PC·휴대폰이 꺼져 있어도). 끄기는 같은 자리의 "끔" 버튼이나 텔레그램 /끔 이에요.' + (av < 1 ? ' <b class="bad">Trading 잔고가 거의 없어요 — 자금 → 거래 계정으로 옮겨 두세요.</b>' : "") + "</div>",
     "서버 자동 주문 켜기", () => srvCfg({ mode:"live" }, "서버 자동 주문을 켰어요")); }
 function autoRender() {

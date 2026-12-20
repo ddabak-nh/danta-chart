@@ -307,7 +307,7 @@ function calc(B, nC, P, X, tfMs) {
     const sg = sig[i];
     if (sg) {
       const same = pS === sg.s, okP = smOk(i, sg.s);
-      L.push({ x:i, yloc:sg.s > 0 ? "below" : "above", text:(sg.s > 0 ? "매수 " : "매도 ") + sg.k + (same ? " (보유중)" : !okP ? " (구조 반대)" : ""), style:sg.s > 0 ? "up" : "down",
+      L.push({ x:i, yloc:sg.s > 0 ? "below" : "above", text:(sg.s > 0 ? "롱 " : "숏 ") + sg.k + (same ? " (보유중)" : !okP ? " (구조 반대)" : ""), style:sg.s > 0 ? "up" : "down",
                bg:same || !okP ? col(PC.gray, 50) : sg.s > 0 ? col(PC.green, 30) : col(PC.red, 30), fg:"#fff", size:"small" });
       let doOpen = pS === 0 && okP;
       if (pS === -sg.s && okP) { evt(i, c[i], "반대신호 청산", PC.orange); ev(i, "패트릭", 0, "패트릭 반대 신호로 시장가 청산 " + fmt(c[i])); endL(i, "E", "SL", "T1", "T2", "T3"); pS = 0; doOpen = P.flip; }
@@ -322,9 +322,9 @@ function calc(B, nC, P, X, tfMs) {
                T1:tag(i, pT1, pn + "1차(절반) " + fmt(pT1), PC.green, "#1b5e20"), T2:tag(i, pT2, pn + (pB ? "2차(남은 절반의 절반) " : "2차(전익) ") + fmt(pT2), PC.green, "#1b5e20"),
                T3:pB ? tag(i, pT3, pn + "3차(전익) " + fmt(pT3), PC.teal, "#00695c") : null };
         cnn = { E:cn(i, pE, PC.gray), SL:cn(i, pSL, PC.red), T1:cn(i, pT1, PC.green), T2:cn(i, pT2, PC.green), T3:pB ? cn(i, pT3, PC.teal) : null };
-        ev(i, "패트릭", sg.s, (sg.s > 0 ? "패트릭 매수 " : "패트릭 매도 ") + sg.k + " 진입 " + fmt(pE) + " · 손절 " + fmt(pSL) + " · 1차(절반) " + fmt(pT1) +
+        ev(i, "패트릭", sg.s, (sg.s > 0 ? "패트릭 롱 " : "패트릭 숏 ") + sg.k + " 진입 " + fmt(pE) + " · 손절 " + fmt(pSL) + " · 1차(절반) " + fmt(pT1) +
            " · 2차" + (pB ? "(남은 절반의 절반) " : "(전익) ") + fmt(pT2) + (pB ? " · 3차(전익) " + fmt(pT3) : ""), { e:pE, sl:pSL, tp:pT2, t1:pT1 });
-      } else if (!same && !okP) ev(i, "패트릭", sg.s, "패트릭 " + (sg.s > 0 ? "매수 " : "매도 ") + sg.k + " (구조 반대 → 진입 안 함)");
+      } else if (!same && !okP) ev(i, "패트릭", sg.s, "패트릭 " + (sg.s > 0 ? "롱 " : "숏 ") + sg.k + " (구조 반대 → 진입 안 함)");
     }
     if (pS !== 0) {
       const ys = [], ks = [];
@@ -364,9 +364,9 @@ function calc(B, nC, P, X, tfMs) {
         if (i - nArmL > P.nWin) nArmL = -1;
         else if (hist[i] > 0 && hist[i - 1] <= 0) {
           if (c[i] > nLow) { const tpN = c[i] + 3 * (c[i] - nLow);
-            L.push({ x:i, yloc:"below", text:"BNF 매수", style:"up", bg:col(PC.blue, 30), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"below", text:"BNF 롱", style:"up", bg:col(PC.blue, 30), fg:"#fff", size:"small" });
             sigLines(i, "BNF", c[i], nLow, tpN, NaN, PC.blue);
-            ev(i, "BNF", 1, "BNF 역추세 매수 " + fmt(c[i]) + " · 손절(직전 저점) " + fmt(nLow) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nLow, tp:tpN }); }
+            ev(i, "BNF", 1, "BNF 역추세 롱 " + fmt(c[i]) + " · 손절(직전 저점) " + fmt(nLow) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nLow, tp:tpN }); }
           nArmL = -1; } }
       if (P.nShort) {
         if (c[i] >= e25[i] * (1 + P.nDev / 100) && r14[i] > 70) { if (nArmS < 0) nHigh = h[i]; nArmS = i; }
@@ -374,9 +374,9 @@ function calc(B, nC, P, X, tfMs) {
           if (i - nArmS > P.nWin) nArmS = -1;
           else if (hist[i] < 0 && hist[i - 1] >= 0) {
             if (c[i] < nHigh) { const tpN = c[i] - 3 * (nHigh - c[i]);
-              L.push({ x:i, yloc:"above", text:"BNF 매도", style:"down", bg:col(PC.maroon, 30), fg:"#fff", size:"small" });
+              L.push({ x:i, yloc:"above", text:"BNF 숏", style:"down", bg:col(PC.maroon, 30), fg:"#fff", size:"small" });
               sigLines(i, "BNF", c[i], nHigh, tpN, NaN, PC.maroon);
-              ev(i, "BNF", -1, "BNF 역추세 매도 " + fmt(c[i]) + " · 손절(직전 고점) " + fmt(nHigh) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nHigh, tp:tpN }); }
+              ev(i, "BNF", -1, "BNF 역추세 숏 " + fmt(c[i]) + " · 손절(직전 고점) " + fmt(nHigh) + " · 익절(3배) " + fmt(tpN), { e:c[i], sl:nHigh, tp:tpN }); }
             nArmS = -1; } }
       }
     }
@@ -418,9 +418,9 @@ function calc(B, nC, P, X, tfMs) {
             let t1F = pst[i] === 2 && c[i] >= pbot[i] && c[i] <= ptop[i] ? ptop[i] - 0.2 * pH[i] : NaN;
             if (!nan(t1F) && !(t1F > c[i] && t1F < tpF)) t1F = NaN;
             const okF = smOk(i, 1);
-            L.push({ x:i, yloc:"below", text:"파비오 매수 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"up", bg:okF ? col("#00897b", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"below", text:"파비오 롱 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"up", bg:okF ? col("#00897b", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
             if (okF) { sigLines(i, "파비오", c[i], fExt, tpF, t1F, "#00897b");
-              ev(i, "파비오", 1, "파비오 매수 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전저점) " + fmt(fExt) +
+              ev(i, "파비오", 1, "파비오 롱 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전저점) " + fmt(fExt) +
                  (nan(t1F) ? " · 익절 " + fmt(tpF) : " · 1차(절반, 박스 파란 구역) " + fmt(t1F) + " · 2차(나머지) " + fmt(tpF) + " · 손절 그대로"), { e:c[i], sl:fExt, tp:tpF, t1:t1F }); }
           }
           if (fD < 0 && c[i] < fPoc && c[i - 1] >= fPoc && cvd[i - 1] > fCvdA && cvd[i] < cvd[i - 3] && c[i] < fExt) {
@@ -428,9 +428,9 @@ function calc(B, nC, P, X, tfMs) {
             let t1F = pst[i] === 2 && c[i] >= pbot[i] && c[i] <= ptop[i] ? pbot[i] + 0.2 * pH[i] : NaN;
             if (!nan(t1F) && !(t1F < c[i] && t1F > tpF)) t1F = NaN;
             const okF = smOk(i, -1);
-            L.push({ x:i, yloc:"above", text:"파비오 매도 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"down", bg:okF ? col("#6a1b9a", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
+            L.push({ x:i, yloc:"above", text:"파비오 숏 " + gName + (!okF ? " (구조 반대)" : P.smcOn && smT[i] !== 0 ? " ✓" : ""), style:"down", bg:okF ? col("#6a1b9a", 30) : col(PC.gray, 50), fg:"#fff", size:"small" });
             if (okF) { sigLines(i, "파비오", c[i], fExt, tpF, t1F, "#6a1b9a");
-              ev(i, "파비오", -1, "파비오 매도 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전고점) " + fmt(fExt) +
+              ev(i, "파비오", -1, "파비오 숏 " + gName + "셋업(비중 " + wName + ") " + fmt(c[i]) + " · 손절(전고점) " + fmt(fExt) +
                  (nan(t1F) ? " · 익절 " + fmt(tpF) : " · 1차(절반, 박스 노란 구역) " + fmt(t1F) + " · 2차(나머지) " + fmt(tpF) + " · 손절 그대로"), { e:c[i], sl:fExt, tp:tpF, t1:t1F }); }
           }
         }
@@ -459,8 +459,8 @@ function calc(B, nC, P, X, tfMs) {
     const dB = (c[last] / eB - 1) * 100, dCh = (c[last] / e25[last] - 1) * 100;
     const ND = P.nDevLab != null ? P.nDevLab : P.nDev;    // 이격 기준: 라벨에 쓰는 봉 기준
     const tL = dB <= -ND && rB < 30, tS = P.nShort && dB >= ND && rB > 70;
-    const st = tL ? "\nBNF 매수 대기 조건 충족 → MACD 양전환 기다림" : tS ? "\nBNF 숏 대기 조건 충족 → MACD 음전환 기다림" :
-               dB <= -ND ? "\n이격 충족 · RSI가 30 아래로 오면 대기 시작" : dB >= ND ? "\n위로 이격 충족(+" + ND + "%)" : dB < 0 ? "\n매수 대기선(-" + ND + "%)까지 " + (ND + dB).toFixed(2) + "%" : "\n매도 대기선(+" + ND + "%)까지 " + (ND - dB).toFixed(2) + "%";
+    const st = tL ? "\nBNF 롱 대기 조건 충족 → MACD 양전환 기다림" : tS ? "\nBNF 숏 대기 조건 충족 → MACD 음전환 기다림" :
+               dB <= -ND ? "\n이격 충족 · RSI가 30 아래로 오면 대기 시작" : dB >= ND ? "\n위로 이격 충족(+" + ND + "%)" : dB < 0 ? "\n롱 대기선(-" + ND + "%)까지 " + (ND + dB).toFixed(2) + "%" : "\n숏 대기선(+" + ND + "%)까지 " + (ND - dB).toFixed(2) + "%";
     const tx = tfN + "EMA25 대비 " + (dB >= 0 ? "+" : "") + dB.toFixed(2) + "% · RSI " + rB.toFixed(0) + st + (sameTf ? "" : "\n(지금 차트 EMA25 대비 " + (dCh >= 0 ? "+" : "") + dCh.toFixed(2) + "%)");
     const bc = tL ? col(PC.red, 15) : tS ? col(PC.maroon, 15) : Math.abs(dB) >= ND * 0.7 ? col(PC.orange, 15) : col(PC.gray, 35);
     R.cur = { x:last, yloc:"above", text:tx, style:"down", bg:bc, fg:"#fff", size:"small" };
@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-18 13:26";
+const VERSION = "2026-12-21 08:19";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -699,7 +699,7 @@ function xSigOf(tf) {
     const j = e.i + D, ready = j <= n - 1, close = ready ? B[j].c : null; let bad = D ? waitBad(B, e.i, j, lg, sl, tp0) : null, tp = null;
     if (!bad && ready && (lg ? close <= sl : close >= sl)) bad = "이미 손절가를 넘음";
     if (ready) { const rk = Math.abs(close - sl); tp = st === "fab" ? (D ? close + e.side * (+P2.fRR || 2) * rk : tp0) : (tp0 > 0 && (lg ? tp0 > close : tp0 < close) ? tp0 : close + e.side * 2 * rk); }
-    const m = st === "patx" ? /패트릭 (매수|매도) ([RABF])/.exec(e.text) : /파비오 (매수|매도) ([ABC])/.exec(e.text);
+    const m = st === "patx" ? /패트릭 (매수|매도|롱|숏) ([RABF])/.exec(e.text) : /파비오 (매수|매도|롱|숏) ([ABC])/.exec(e.text);
     o[st].push({ st, id:"X" + st + tSig, lg, sl, tp0, tp, tSig, due, ready, close, bad, tf, ms, tag:m ? m[2] : "" }); }
   o.patx.reverse(); o.fab.reverse(); return o; }
 let XBUSY = false;
@@ -713,7 +713,7 @@ async function xTick() { if (XBUSY) return; XBUSY = true;
   finally { XBUSY = false; } }
 const TFKO = { "5m":"5분", "15m":"15분", "1H":"1시간", "4H":"4시간" };
 const winOf = s => s.ms ? Math.min(WIN, Math.max(2 * s.ms, 3 * 60e3)) : WIN;          // 늦어도 이 안에만 진입 (5분봉 = 10분)
-const sName = s => ({ bnf:"BNF ", pat:"패트릭 ", patx:"패트릭" + (s.tag ? " " + s.tag : "") + " ", fab:"파비오" + (s.tag ? " " + s.tag : "") + " " }[s.st] || "") + (s.lg ? "매수" : "매도") +
+const sName = s => ({ bnf:"BNF ", pat:"패트릭 ", patx:"패트릭" + (s.tag ? " " + s.tag : "") + " ", fab:"파비오" + (s.tag ? " " + s.tag : "") + " " }[s.st] || "") + (s.lg ? "롱" : "숏") +
   " (" + (s.tf ? TFKO[s.tf] + " · " : "") + kst(s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))) + " 신호)";
 
 // ---------- 오실레이터: RVI(10)·시그널, CCI(20), ADX(14) — 마감봉 기준 · 신호 강도 판정 ----------
@@ -1151,7 +1151,7 @@ async function heartbeat() { const d = new Date(Date.now() + 9 * 36e5), day = d.
 // ---------- 상태 글 ----------
 function sigLine(s) { const st = S.done[s.id];
   const tx = s.bad ? "무효 — " + s.bad : s.skip ? s.skip : !s.ready ? "진입 예정 " + kst(s.due) : ({ sent:"진입함", skip:"건너뜀", missed:"놓침", old:"켜기 전 신호", alerted:"알림 보냄", fail:"주문 실패", sending:"주문 중", asked:"확인 기다림", passed:"패스", expired:"시간 지남", weak:"약한 신호라 건너뜀" }[st] || "지남");
-  return "  " + (s.lg ? "매수" : "매도") + (s.tag ? " " + s.tag : "") + " " + kst(s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))) + " · 손절 " + px1(s.sl) + " — " + tx; }
+  return "  " + (s.lg ? "롱" : "숏") + (s.tag ? " " + s.tag : "") + " " + kst(s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))) + " · 손절 " + px1(s.sl) + " — " + tx; }
 async function statusText() {
   const L = ["📊 단타 자동 주문 상태 (" + kst(Date.now()) + ")",
     "모드: " + ({ off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[C.mode] || C.mode) + " · " + (C.demo ? "모의투자" : "실거래") + " 키",
@@ -1165,7 +1165,7 @@ async function statusText() {
   if (S.pos) { const A = S.pos; L.push("자동 포지션: " + (SHORT[A.st] || A.st) + " " + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 " + A.lev + "배 · 손절 " + px1(A.sl) + " · 익절 " + (A.noTp ? "직접 정리" : A.tp ? px1(A.tp) : "거는 중") + " · " + kst(A.at) + " 진입"); }
   else L.push("자동 포지션: 없음");
   if (!W.b4.length) { try { await loadBars(true); } catch (e) {} }
-  const b = bnfDir(Date.now()); L.push("BNF 방향(7일): " + (b ? (b.side > 0 ? "매수 " : "매도 ") + kst(b.t) + " → 패트릭 " + (b.side > 0 ? "매도" : "매수") + "만" : "없음 → 패트릭 안 함"));
+  const b = bnfDir(Date.now()); L.push("BNF 방향(7일): " + (b ? (b.side > 0 ? "롱 " : "숏 ") + kst(b.t) + " → 패트릭 " + (b.side > 0 ? "숏" : "롱") + "만" : "없음 → 패트릭 안 함"));
   if (C.on.bnf) { L.push("4시간 BNF 신호(10일):"); W.sig.slice(0, 3).forEach(s => L.push(sigLine(s))); if (!W.sig.length) L.push("  없음"); }
   if (C.on.pat) { const ps = W.psig.filter(s => !s.skip).slice(0, 3); L.push("패트릭(BNF 반대, 2일):"); ps.forEach(s => L.push(sigLine(s))); if (!ps.length) L.push("  없음"); }
   for (const st of ["patx", "fab"]) if (C.on[st]) { const xs = W.xsig[st].slice(0, 3); L.push(NM[st] + " " + TFKO[C.xo[st].tf] + "(2일):"); xs.forEach(s => L.push(sigLine(s))); if (!xs.length) L.push("  없음"); }
