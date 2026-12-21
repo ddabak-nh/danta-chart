@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-21 20:31";
+const VERSION = "2026-12-21 23:53";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -840,12 +840,12 @@ async function guardCheck() {                         // 기준 잔고(자동매
 
 // ---------- 반대 방향 포지션 정리 (자동매매·확인 후 진입 공통) ----------
 //  같은 코인에 새 신호와 반대 방향 포지션(봇·직접 연 것 모두)이 있으면 시장가로 정리하고 새로 진입 · 같은 방향이면 "same"
-async function flipOpp(instId, lg, label) {
+async function flipOpp(instId, lg, label, dry) {          // dry: 확인만 (정리 안 함) → "same" / "opp" / "none"
   const lsm = (await acct()).posMode === "long_short_mode";
   const pos = (await priv("GET", "/api/v5/account/positions?instId=" + instId)).filter(p => p.instId === instId && +p.pos !== 0);   // 다른 코인 포지션은 절대 건드리지 않게
   const isLg = p => lsm ? p.posSide === "long" : +p.pos > 0;
   if (pos.some(p => isLg(p) === lg)) return "same";
-  const opp = pos.filter(p => isLg(p) !== lg); if (!opp.length) return "none";
+  const opp = pos.filter(p => isLg(p) !== lg); if (!opp.length) return "none"; if (dry) return "opp";
   for (const p of opp) { const b = { instId, mgnMode:p.mgnMode, autoCxl:true }; if (lsm) b.posSide = p.posSide;
     await step("반대 포지션 시장가 정리", () => priv("POST", "/api/v5/trade/close-position", b)); }
   let fst = null;                                                       // 정리한 게 봇의 자동 포지션이면 어느 전략인지 (안전장치 기록용)
@@ -915,7 +915,8 @@ async function watch() {
 //    2차 50% = 1차에서 add% 더 밀린 자리 지정가 · 손절 = 처음부터 '계획 평단'(1·2차 평균) 기준 고정 (증거금 % / 가격 % / 이격도 %)
 //    익절 = 1차만이면 1차가 ±tp%, 2차 체결 뒤엔 평단 ±tp% · 봉(1분~4시간)마다 따로 설정 · 같은 코인은 한 번에 하나
 // ====================================================================
-const GA = 2 / 26, GC = {}, GARM = {}, GII = {};
+const GA = 2 / 26, GC = {}, GARM = {}, GII = {}, GTRY = {};   // GTRY: 이번 벌어짐에서 아직 못 들어간 신호 (1분마다 다시 시도)
+const gNorm = t => String(t || "").replace(/[\d.,]+/g, "#");      // 숫자만 다른 같은 이유면 텔레그램 다시 안 보냄
 const gInst = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "") + "-USDT-SWAP";
 const gCoins = () => [...new Set(String(C.gp.coins || "").split(/[\s,]+/).filter(Boolean).map(gInst))];
 const gSym = i => i.replace("-USDT-SWAP", "");
@@ -945,10 +946,10 @@ async function gFilter(inst, side, g, cf, btc24) {   // 백테스트에서 손�
   if (F.slow && g.gaps) { let k = 0; for (let i = g.gaps.length - 1; i >= 0 && Math.abs(g.gaps[i]) >= X / 2; i--) k++;
     if (k > 8) return "기준 절반(" + (X * 50).toFixed(1) + "%)에서 " + k + "봉 넘게 천천히 벌어짐"; }
   return null; }
-function gSL(side, E1, E2, w1, cf, ePrev) {    // 고정 손절가 (계획 평단 기준)
+function gSL(side, E1, E2, w1, cf, ePrev, L) {    // 고정 손절가 (계획 평단 기준)
   const up = side === "short", avg = w1 * E1 + (1 - w1) * E2;
   if (cf.slm === "dev") return gTrig(ePrev, cf.slv / 100, up);
-  const d = cf.slm === "price" ? cf.slv / 100 : cf.slv / 100 / C.gp.lev;
+  const d = cf.slm === "price" ? cf.slv / 100 : cf.slv / 100 / (L || C.gp.lev);
   return up ? avg * (1 + d) : avg * (1 - d); }
 const gSlTxt = cf => cf.slm === "price" ? "평단 " + cf.slv + "%" : cf.slm === "dev" ? "이격 " + cf.slv + "%" : "증거금 " + cf.slv + "%";
 let GBUSY = false;
@@ -1000,49 +1001,61 @@ async function gCheck(inst, p0, btc24) {                                     // 
   const tfs = Object.keys(GTF).filter(k => C.gp.tf[k] && C.gp.tf[k].on);
       for (const tf of tfs) { const cf = gCf(inst, tf), X = cf.X / 100, k = inst + "|" + tf;
         let g; try { g = await gBars(inst, tf); } catch (e) { continue; }
-        if (GARM[k] === undefined) GARM[k] = true;
-        if (g.rearmT !== g.lastT) { g.rearmT = g.lastT; if (Math.abs(g.gap) < X / 2) GARM[k] = true; }      // 마감 이격이 기준의 절반 안으로 돌아오면 다시 준비
-        if (!GARM[k] || Math.abs(g.gap) >= X) continue;                                                   // 이미 벌어진 채 마감된 상태면 기다림
+        if (GARM[k] === undefined) GARM[k] = Math.abs(g.gap) < X;                                      // 막 켜졌을 때 이미 벌어진 채 마감돼 있으면 다음 준비까지 기다림
+        if (g.rearmT !== g.lastT) { g.rearmT = g.lastT; if (Math.abs(g.gap) < X / 2) { GARM[k] = true; delete GTRY[k]; } }   // 마감 이격이 기준의 절반 안으로 돌아오면 다시 준비
+        if (!GARM[k]) continue;                                                                             // 이번 벌어짐에서 이미 들어갔으면 다음 준비까지 기다림
         const p = GWS.px[inst] > 0 && gWsFresh(inst) ? GWS.px[inst] : p0, gap = p / (GA * p + (1 - GA) * g.e) - 1;
         if (Math.abs(gap) < X) continue;
-        GARM[k] = false;
-        const side = gap > 0 ? "short" : "long", sig = { at:Date.now(), inst:gSym(inst), tf, side, gap:+(gap * 100).toFixed(2), px:p, act:"" };
-        S.gsig.unshift(sig);
+        const side = gap > 0 ? "short" : "long", now = Date.now(), T = GTRY[k] && GTRY[k].side === side ? GTRY[k] : null;
+        if (T && now - T.at < 60e3) continue;                                                               // 못 들어간 신호: 기준 넘어 있는 동안 1분마다 다시
+        let sig;
+        if (T) { sig = T.sig; Object.assign(sig, { at:now, gap:+(gap * 100).toFixed(2), px:p, n:(sig.n || 1) + 1 }); const ix = S.gsig.indexOf(sig); if (ix) { if (ix > 0) S.gsig.splice(ix, 1); S.gsig.unshift(sig); } }
+        else { sig = { at:now, inst:gSym(inst), tf, side, gap:+(gap * 100).toFixed(2), px:p, act:"", n:1 }; S.gsig.unshift(sig); }
+        GTRY[k] = { side, at:now, sig };
         const why = await gFilter(inst, side, g, cf, btc24);
-        if (why) { sig.act = "약한 신호: " + why; saveSt(); out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ")"); continue; }
+        if (why) { const a = "약한 신호: " + why, rep = gNorm(sig.why) === gNorm(a); sig.why = a; sig.act = a + (sig.n > 1 ? " · " + sig.n + "번째 확인" : ""); saveSt();
+          if (!rep) out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ") · 기준 넘어 있는 동안 1분마다 다시 확인"); continue; }
         try { const t = GTR[inst]; sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (t && (C.gp.flt || {}).rvi && !(C.gp.flt || {}).anyTrend ? " (강함 — 4H RVI " + f2(t.rvi) + ")" : ""); } catch (e) {}
-        if (C.mode === "confirm") { sig.act = "확인 기다림"; saveSt();
+        if (C.mode === "confirm") { GARM[k] = false; delete GTRY[k]; sig.act = "확인 기다림"; saveSt();
           await ask("gap", { inst, tf, side, px:p, e:g.e, cf, sig }, (sig.str || (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호")) + "\n이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") +
             " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · " + C.gp.lev + "배", 10 * 60e3); continue; }
-        if (C.mode === "alert") { sig.act = "알림"; saveSt(); await note((sig.str ? sig.str + " · " : "") + "이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") + " 자리 (알림만) · 지금 " + p); continue; }
+        if (C.mode === "alert") { GARM[k] = false; delete GTRY[k]; sig.act = "알림"; saveSt(); await note((sig.str ? sig.str + " · " : "") + "이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") + " 자리 (알림만) · 지금 " + p); continue; }
         sig.via = gWsFresh(inst) ? "ws" : "5s";
-        await gSerial(() => gEnter(inst, tf, side, p, g.e, cf, sig)); } }
+        await gSerial(() => gEnter(inst, tf, side, p, g.e, cf, sig));
+        if (sig.ok) { GARM[k] = false; delete GTRY[k]; } } }                                              // 실제로 들어갔을 때만 이번 벌어짐 끝
 async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
   const nm = "이격 " + tf + " " + gSym(inst) + " " + (side === "short" ? "숏" : "롱");
-  const skip = (why, bad) => { sig.act = "건너뜀: " + why; saveSt(); return note(nm + " 건너뜀 — " + why, bad); };
+  const skip = (why, bad) => { const a = "건너뜀: " + why, rep = gNorm(sig.why) === gNorm(a); sig.why = a; sig.act = a + (sig.n > 1 ? " · " + sig.n + "번째 시도" : ""); saveSt();
+    return rep ? null : note(nm + " 건너뜀 — " + why + " · 기준 넘어 있는 동안 1분마다 다시 시도해요", bad); };
   const up = side === "short", lsm = (await acct()).posMode === "long_short_mode"; let lv = Math.max(1, Math.min(50, Math.round(+C.gp.lev || 5)));
   try {
     const ii = await gInfo(inst); if (lv > ii.maxLev) lv = ii.maxLev;          // 이 코인 최대 배율보다 높으면 최대 배율로 (예전엔 건너뜀)
+    // 들어갈 수 있는지 먼저 다 확인 — 안 되면 반대 포지션 정리·배율 변경 같은 건 아무것도 안 함
+    if (await flipOpp(inst, side === "long", nm, 1) === "same") return skip("같은 방향 포지션이 이미 있어요");
+    if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
+    const szOf = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100, tot = +(Math.floor(mg * L / (p * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
+      let s1 = +(Math.floor(tot / 2 / ii.lot + 1e-9) * ii.lot).toFixed(6), s2 = +(Math.round((tot - s1) / ii.lot) * ii.lot).toFixed(6);
+      if (!(s1 >= ii.min) && tot >= ii.min) { s1 = tot; s2 = 0; }                                       // 반으로 나누면 최소 주문보다 작으면 1차로 전부 (2차 없음)
+      return { mg, s1, s2:s2 >= ii.min ? s2 : 0 }; };
+    const poor = (av, Z, L) => skip("증거금이 부족해요 (Trading " + av.toFixed(2) + " USDT의 " + C.gp.size + "% = " + Z.mg + " USDT · " + L + "배로는 최소 주문 " + ii.min + "계약(" + gSym(inst) + " 약 " + (ii.min * ii.ct * p / L).toFixed(2) + " USDT)이 안 돼요)", 1);
+    let av = await avail(), Z = szOf(av, lv); if (!(Z.s1 >= ii.min)) return poor(av, Z, lv);
     const fl = await flipOpp(inst, side === "long", nm);     // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
     if (fl === "same") return skip("같은 방향 포지션이 이미 있어요");
-    if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
-    const LV = await crossLev(inst, lv), lvx = LV.lv;               // 교차 배율 (바꾸지 못하면 지금 배율)
-    const av = await avail(), mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100;
-    const tot = Math.floor(mg * lvx / (p * ii.ct) / ii.lot + 1e-9) * ii.lot;
-    let sz1 = +(Math.floor(tot / 2 / ii.lot + 1e-9) * ii.lot).toFixed(6), sz2 = +(Math.round((tot - sz1) / ii.lot) * ii.lot).toFixed(6);
-    if (!(sz1 >= ii.min)) return skip("증거금이 부족해요 (Trading " + av.toFixed(2) + " USDT의 " + C.gp.size + "% = " + mg + " USDT)", 1);
-    if (!(sz2 >= ii.min)) sz2 = 0;
+    const LV = await crossLev(inst, lv), lvx = LV.lv, lvz = Math.min(lv, lvx);  // 교차 배율 (바꾸지 못하면 지금 배율) · 크기는 설정 배율 넘지 않게
+    if (fl !== "none") av = await avail();                                     // 반대 포지션 정리로 풀린 증거금 반영
+    Z = szOf(av, lvz); if (!(Z.s1 >= ii.min)) return poor(av, Z, lvz);
+    const mg = Z.mg, sz1 = Z.s1, sz2 = Z.s2;
     const f = x => fTick(rTick(x, ii.tick), ii.tick), id = Date.now().toString(36);
     const b1 = { instId:inst, tdMode:AMGN, side:up ? "sell" : "buy", ordType:"market", sz:String(sz1), clOrdId:"dg1" + id }; if (lsm) b1.posSide = side;
     await step("1차 시장가", () => priv("POST", "/api/v5/trade/order", b1));
     let E1 = p; await sleep(1200);
     try { const q = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).find(x => x.instId === inst && +x.pos !== 0); if (q && +q.avgPx > 0) E1 = +q.avgPx; } catch (e) {}
     const E2 = up ? E1 * (1 + cf.add / 100) : E1 * (1 - cf.add / 100), w1 = sz2 ? sz1 / (sz1 + sz2) : 1;
-    let SL = gSL(side, E1, E2, sz2 ? w1 : 0.5, cf, ePrev);
+    let SL = gSL(side, E1, E2, sz2 ? w1 : 0.5, cf, ePrev, lvz);
     if (up ? SL <= E1 : SL >= E1) SL = up ? E1 * 1.005 : E1 * 0.995;
     const no2 = !sz2 || (up ? SL <= E2 : SL >= E2);                 // 손절가가 2차 자리보다 안쪽이면 2차는 안 걸음
     const G = { tf, side, inst, E1, E2:no2 ? null : E2, sl:+f(SL), tp:cf.tp, sz1, sz2:no2 ? 0 : sz2, lev:lvx, mgn:AMGN, at:Date.now(), ph:1, id, cf:Object.assign({}, cf), mg };
-    S.gpos[inst] = G; sig.act = "진입";
+    S.gpos[inst] = G; sig.act = "진입" + (sig.n > 1 ? " (" + sig.n + "번째 시도)" : ""); sig.ok = 1;
     elogAdd({ cid:"dg1" + id, id, at:Date.now(), inst:gSym(inst), st:"gap", tf, side, px:E1,
       why:"이격 역추세 " + GTFKO[tf] + " " + (sig.gap > 0 ? "+" : "") + sig.gap + "% (기준 " + cf.X + "%" + (cf.cx ? " · " + gSym(inst) + " 코인별 값" : "") + ") → " + (up ? "숏" : "롱") +
         " · 2차 " + (no2 ? "없음" : "+" + cf.add + "%") + " · 익절 " + cf.tp + "% · 손절 " + gSlTxt(cf) + " · " + lvx + "배 교차" });
@@ -1056,9 +1069,11 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
     if (!no2) { const b2 = { instId:inst, tdMode:AMGN, side:up ? "sell" : "buy", ordType:"limit", px:f(E2), sz:String(G.sz2), clOrdId:"dg2" + id }; if (lsm) b2.posSide = side;
       try { await step("2차 지정가", () => priv("POST", "/api/v5/trade/order", b2)); G.e2Id = "dg2" + id; } catch (e) { await note(nm + " 2차 주문 실패 — " + e.message, 1); } }
     saveSt();
-    await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(inst) + "\n" + (sig.str ? sig.str + "\n" : "") + nm + " 1차 " + sz1 + "계약 시장가 (" + lvx + "배 교차" + (LV.kept ? "(배율 못 바꿔 그대로)" : "") + ", 이격 " + sig.gap + "%) · 평단 " + f(E1) + (no2 ? " · 2차 없음 (손절가가 2차 자리보다 안쪽)" : " · 2차 " + G.sz2 + "계약 " + f(E2)) +
+    await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(inst) + "\n" + (sig.str ? sig.str + "\n" : "") + nm + " 1차 " + sz1 + "계약 시장가 (" + lvx + "배 교차" + (LV.kept ? "(배율 못 바꿔 그대로)" : "") + ", 이격 " + sig.gap + "%) · 평단 " + f(E1) + (no2 ? " · 2차 없음 (" + (sz2 ? "손절가가 2차 자리보다 안쪽" : "증거금이 작아 1차로 전부") + ")" : " · 2차 " + G.sz2 + "계약 " + f(E2)) +
       " · 손절 " + f(SL) + " (" + gSlTxt(cf) + ") · 익절 " + f(tp1) + (C.demo ? " · 모의투자" : ""));
-  } catch (e) { if (S.gpos[inst] && !S.gpos[inst].E1) delete S.gpos[inst]; sig.act = "실패"; saveSt(); await note(nm + " 주문 실패 — " + e.message, 1); } }
+  } catch (e) { if (S.gpos[inst] && !S.gpos[inst].E1) delete S.gpos[inst];
+    if (!sig.ok) { const a = "실패: " + e.message, rep = gNorm(sig.why) === gNorm(a); sig.why = a; sig.act = "실패" + (sig.n > 1 ? " · " + sig.n + "번째 시도" : ""); saveSt(); if (!rep) await note(nm + " 주문 실패 — " + e.message + " · 기준 넘어 있는 동안 1분마다 다시 시도해요", 1); }
+    else { saveSt(); await note(nm + " 진입 뒤 처리 중 오류 — " + e.message, 1); } } }
 async function gWatch() {
   const lsm = (await acct()).posMode === "long_short_mode";
   const all = (await priv("GET", "/api/v5/account/positions?instType=SWAP")).filter(x => +x.pos !== 0);
