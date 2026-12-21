@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-21 08:19";
+const VERSION = "2026-12-21 14:39";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -570,9 +570,9 @@ let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp), flt:Object.assign({}, FDEF, c.flt), dly:Object.assign({}, DLYDEF, c.dly), guard:Object.assign({}, GUARDDEF, c.guard),
     xo:{ patx:Object.assign({}, XODEF.patx, (c.xo || {}).patx), fab:Object.assign({}, XODEF.fab, (c.xo || {}).fab) } }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
 function saveCfg() { fs.writeFileSync(CFG_F, JSON.stringify(C, null, 1), { mode:0o600 }); try { fs.chmodSync(CFG_F, 0o600); } catch (e) {} }
-function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }; } }
+function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{}, elog:[] }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }; } }
 function saveSt() { const d = {}; Object.keys(S.done).sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, "")).slice(-200).forEach(k => d[k] = S.done[k]); S.done = d;
-  if (S.log.length > 60) S.log.length = 60; if (S.gsig && S.gsig.length > 30) S.gsig.length = 30; fs.writeFileSync(ST_F + ".tmp", JSON.stringify(S)); fs.renameSync(ST_F + ".tmp", ST_F); }
+  if (S.log.length > 60) S.log.length = 60; if (S.gsig && S.gsig.length > 30) S.gsig.length = 30; if (S.elog && S.elog.length > 80) S.elog.length = 80; fs.writeFileSync(ST_F + ".tmp", JSON.stringify(S)); fs.renameSync(ST_F + ".tmp", ST_F); }
 const lev = st => Math.max(1, Math.min(50, Math.round(+C.lev[st] || 3)));
 
 // ---------- 기록·알림 ----------
@@ -786,11 +786,15 @@ async function enter(s, how) {           // how === "go": 확인 후 진입에�
     if (lsm) body.posSide = s.lg ? "long" : "short";
     const d = await step("주문", () => priv("POST", "/api/v5/trade/order", body));
     S.done[s.id] = "sent";
+    elogAdd({ cid, at:Date.now(), inst:INST.split("-")[0], st:s.st, tf:s.tf || (s.st === "bnf" ? "4H" : "15m"), side:s.lg ? "long" : "short", px,
+      why:nm + " · " + (ss && ss.ok === false ? "약한 신호(직접 진입) · " : "") + "손절 " + f(s.sl) + (s.st !== "bnf" && !noTp && s.tp ? " · 익절 " + f(s.tp) : s.st === "bnf" ? " · 익절 평단 기준" : "") + " · " + lv + "배" });
     S.pos = { st:s.st, id:s.id, lg:s.lg, sl:+f(s.sl), sz, lev:lv, at:Date.now(), ordId:d[0] && d[0].ordId, px, tpFix:s.st !== "bnf" && !noTp && s.tp ? +f(s.tp) : null, tp:null, tpId:noTp ? "manual" : null, noTp, tries:0 };
     await note(AUTOT.in + " " + (s.lg ? "🟢 롱" : "🔴 숏") + " " + INST.split("-")[0] + "\n" + hd + "\n" + nm + " → " + lv + "배 " + (s.lg ? "롱" : "숏") + " " + sz + "계약 시장가 진입 (증거금 약 " + mg.toFixed(2) + " USDT) · 손절 " + f(s.sl) + (s.st === "bnf" ? "" : noTp ? " · 익절은 안 걸어요 (직접 정리)" : " · 익절 " + f(s.tp)) + (C.demo ? " · 모의투자" : ""));
   } catch (e) { S.done[s.id] = "fail"; await note(nm + " 주문 실패 — " + e.message, 1); }
   finally { saveSt(); } }
 
+// 자동 진입 근거 기록: 차트 '최근 체결'에서 주문 번호(clOrdId)로 찾아 "어떤 신호로 들어갔는지" 보여 줌
+const elogAdd = e => { (S.elog = S.elog || []).unshift(e); if (S.elog.length > 80) S.elog.length = 80; };
 // ---------- 🛑 안전장치 ----------
 function guardReset() { S.guard = Object.assign(S.guard || {}, { streak:0, sst:{}, base:null, baseAt:0, tin:0, tinAt:0, tripped:null }); saveSt(); }   // 모드를 다시 켜면 처음부터
 // ⏰ 멈춘 뒤 자동 재시작: 처음 2시간 → 또 멈추면 3시간 → 4시간 … (설정: reH · reStep)
@@ -1032,7 +1036,11 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
     if (up ? SL <= E1 : SL >= E1) SL = up ? E1 * 1.005 : E1 * 0.995;
     const no2 = !sz2 || (up ? SL <= E2 : SL >= E2);                 // 손절가가 2차 자리보다 안쪽이면 2차는 안 걸음
     const G = { tf, side, inst, E1, E2:no2 ? null : E2, sl:+f(SL), tp:cf.tp, sz1, sz2:no2 ? 0 : sz2, lev:lv, at:Date.now(), ph:1, id, cf:Object.assign({}, cf), mg };
-    S.gpos[inst] = G; sig.act = "진입"; saveSt();
+    S.gpos[inst] = G; sig.act = "진입";
+    elogAdd({ cid:"dg1" + id, id, at:Date.now(), inst:gSym(inst), st:"gap", tf, side, px:E1,
+      why:"이격 역추세 " + GTFKO[tf] + " " + (sig.gap > 0 ? "+" : "") + sig.gap + "% (기준 " + cf.X + "%" + (cf.cx ? " · " + gSym(inst) + " 코인별 값" : "") + ") → " + (up ? "숏" : "롱") +
+        " · 2차 " + (no2 ? "없음" : "+" + cf.add + "%") + " · 익절 " + cf.tp + "% · 손절 " + gSlTxt(cf) + " · " + lv + "배" });
+    saveSt();
     const cl = { side:up ? "buy" : "sell" }, posx = lsm ? { posSide:side } : { reduceOnly:true };
     try { const d = await step("손절", () => priv("POST", "/api/v5/trade/order-algo", Object.assign({ instId:inst, tdMode:"isolated", ordType:"conditional", slTriggerPx:f(SL), slOrdPx:"-1", slTriggerPxType:"last", closeFraction:"1", algoClOrdId:"dgs" + id }, cl, posx)));
       G.slId = d[0] && d[0].algoId; } catch (e) { await note(nm + " 손절 주문 실패 — " + e.message + " (5초마다 다시 시도)", 1); }
@@ -1366,7 +1374,7 @@ function apiStatus() {
     xsig:{ patx:W.xsig.patx.slice(0, 5).map(sl), fab:W.xsig.fab.slice(0, 5).map(sl) }, xat:W.xat || 0, xprefs:UPF.at > 0, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
     pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
-    gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), gws:{ ok:GWS.ok, n:GWS.subs.size, since:GWS.since, last:GWS.last }, flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc),
+    gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), elog:(S.elog || []).slice(0, 60), gws:{ ok:GWS.ok, n:GWS.subs.size, since:GWS.since, last:GWS.last }, flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc),
     str:Object.fromEntries([].concat(W.sig.slice(0, 4), W.psig.filter(s => !s.skip).slice(0, 4), W.xsig.patx.slice(0, 5), W.xsig.fab.slice(0, 5)).map(s => [s.st + (s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))), sigStrength(s.st, s.lg, W.osc)])) }; }
 let ordNoteAt = 0;
 async function apiOrderNote(dev, path, body) {
