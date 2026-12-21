@@ -405,7 +405,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-21 15:23", BUILD_NOTE = "\ud3ec\uc9c0\uc158\uc774 \ud569\uccd0\uc838\ub3c4 \uc9c4\uc785 \ubb36\uc74c\ub9c8\ub2e4 \u2460\u2461\u2026 \uc9c4\uc785\uac00\u00b7BEP\ub97c \ucc28\ud2b8\uc640 \ud3ec\uc9c0\uc158 \uce78\uc5d0 \ub530\ub85c \ud45c\uc2dc \u00b7 \ubb36\uc74c\ubcc4 \uc9c0\uc815\uac00 \uc815\ub9ac (\uc21c\ud658\ub9e4\uc6a9)";
+const BUILD = "2026-12-21 20:31", BUILD_NOTE = "\uc774\uaca9 \uc5ed\ucd94\uc138 \ubc30\uc728 \ucd5c\ub300 50\ubc30\uae4c\uc9c0 (\ucf54\uc778 \ucd5c\ub300 \ubc30\uc728\uc774 \ub354 \ub0ae\uc73c\uba74 \uadf8 \ucf54\uc778 \ucd5c\ub300\ub85c)";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -4981,7 +4981,7 @@ function gpMark(d) {             // 기본값과 다른 칸: 주황 테두리 + 
   { const lq = $("gpLiq"), g = gpCollect(); if (lq && g) { const L = gpLiqBad(g);                       // 배율이 높아 손절보다 강제청산이 먼저인 칸
       lq.innerHTML = L.out.length ? "⚠ <b>" + g.lev + "배</b>면 평단에서 약 " + L.liq.toFixed(1) + "%만 밀려도 그 거래 증거금이 다 사라져요 — 손절이 그보다 넓은 칸: " + esc(L.out.slice(0, 5).join(", ")) + (L.out.length > 5 ? " 외 " + (L.out.length - 5) + "칸" : "") + " · 교차라 바로 청산되진 않지만 손절에 닿으면 계좌 잔고에서 더 잃어요 (잔고가 얇으면 청산) · 배율을 낮추거나 손절을 줄이세요" : ""; } }
   const z = $("gpDiff"); if (z) z.innerHTML = (n ? '<span class="gpdn">기본값과 다른 칸 ' + n + "개</span> (↺ = 그 칸만 기본값)" : "기본값 그대로예요") + (SRVA.gpDraft ? ' · <b class="gpdn">아직 서버에 저장 안 됐어요</b>' : ""); }
-const GPR0 = { lev:[1, 20], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };   // 서버와 같은 허용 범위
+const GPR0 = { lev:[1, 50], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };   // 서버와 같은 허용 범위
 function gpBad(g, R) {          // 범위를 벗어난 칸: 빨간 테두리 + 이유
   const F = $("gpForm"), bad = [], mark = (id, b) => { const el = F && F.querySelector("#" + id); if (el) el.classList.toggle("gpbad", b); };
   const chk = (id, v, k, nm) => { const x = +v, b = !(x >= R[k][0] && x <= R[k][1]); mark(id, b); if (b) bad.push(nm + " " + v + " → " + R[k][0] + "~" + R[k][1]); };

@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-21 15:18";
+const VERSION = "2026-12-21 20:31";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -544,7 +544,7 @@ const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AA
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false, patx:false, fab:false }, lev:{ bnf:3, pat:3, patx:3, fab:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF, dly:DLYDEF, xo:XODEF, guard:GUARDDEF };
 // 이격 설정 허용 범위 — 벗어나면 저장하지 않고 이유를 알려 줌 (예전엔 말없이 무시해서 저장해도 예전 값으로 돌아갔음)
-const GPR = { lev:[1, 20], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };
+const GPR = { lev:[1, 50], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };
 const GTFKO = { "1m":"1분", "5m":"5분", "15m":"15분", "1H":"1시간", "4H":"4시간" };
 function gpCheck(g) { const bad = [], chk = (v, k, nm) => { if (v == null || v === "") return; const x = +v; if (!(x >= GPR[k][0] && x <= GPR[k][1])) bad.push(nm + " " + v + " (" + GPR[k][0] + "~" + GPR[k][1] + ")"); };
   chk(g.lev, "lev", "배율"); chk(g.size, "size", "거래당 증거금%"); chk(g.maxPos, "maxPos", "동시 최대");
@@ -1020,9 +1020,9 @@ async function gCheck(inst, p0, btc24) {                                     // 
 async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
   const nm = "이격 " + tf + " " + gSym(inst) + " " + (side === "short" ? "숏" : "롱");
   const skip = (why, bad) => { sig.act = "건너뜀: " + why; saveSt(); return note(nm + " 건너뜀 — " + why, bad); };
-  const up = side === "short", lsm = (await acct()).posMode === "long_short_mode", lv = Math.max(1, Math.min(50, Math.round(+C.gp.lev || 5)));
+  const up = side === "short", lsm = (await acct()).posMode === "long_short_mode"; let lv = Math.max(1, Math.min(50, Math.round(+C.gp.lev || 5)));
   try {
-    const ii = await gInfo(inst); if (lv > ii.maxLev) return skip(lv + "배는 이 코인 최대 배율(" + ii.maxLev + "배)보다 높아요");
+    const ii = await gInfo(inst); if (lv > ii.maxLev) lv = ii.maxLev;          // 이 코인 최대 배율보다 높으면 최대 배율로 (예전엔 건너뜀)
     const fl = await flipOpp(inst, side === "long", nm);     // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
     if (fl === "same") return skip("같은 방향 포지션이 이미 있어요");
     if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
