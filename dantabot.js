@@ -491,6 +491,54 @@ function calc(B, nC, P, X, tfMs) {
   return R;
 }
 
+// ====================================================================
+// 래리 4시간 (영상 '래리 윌리엄스' 기본 + RVI 우위 + 1시간 ADX) — 차트·서버 봇 공용. BTC 4시간봉(B4) + 1시간봉(B1), 마감봉만 넣음
+//  롱 (숏은 반대): ① Williams %R(14)이 최근 N봉 안에 −80을 위로 돌파했고 지금 −50 위  ② 종가 > 오늘 시가 + 0.5 × 전날 폭 (하루 = 한국 09시~09시)
+//                 ③ 4시간 RVI(10)가 0 위 + 시그널 위 (롱 우위)  ④ 1시간 ADX(14) > 20
+//  진입 = 다음 봉 시작 · 손절 = 진입 ∓ ATR(14)×sl · 익절 = 반대 신호 또는 4시간 이격(EMA25) 반대쪽 X% 신호 중 먼저
+// ====================================================================
+const LWDEF = { N:5, k:0.5, sl:2, X:10, adx:20 };
+function lwRun(B4, B1, O) {
+  O = Object.assign({}, LWDEF, O || {}); const n = B4.length, H4_ = 14400e3, D_ = 86400e3, H1_ = 3600e3, GA_ = 2 / 26, X = O.X / 100;
+  const out = { raw:new Int8Array(n), gs:new Int8Array(n), trades:[], cur:null, last:null, tgt:null, n }; if (n < 60) return out;
+  const c = B4.map(b => b.c), h = B4.map(b => b.h), l = B4.map(b => b.l), z = v => isNaN(v) ? 0 : v;
+  const sw = x => x.map((v, i) => i < 3 ? NaN : (x[i] + 2 * x[i - 1] + 2 * x[i - 2] + x[i - 3]) / 6);
+  const atr = atrA(h, l, c, 14), e25 = emaA(c, 25), num = smaA(sw(B4.map(b => b.c - b.o)).map(z), 10), den = smaA(sw(B4.map(b => b.h - b.l)).map(z), 10);
+  const rv = Array.from(num, (v, i) => den[i] > 0 ? v / den[i] : NaN), rs = sw(rv.map(z));
+  const wr = c.map((v, i) => { if (i < 13) return NaN; let hh = -Infinity, ll = Infinity; for (let j = i - 13; j <= i; j++) { if (h[j] > hh) hh = h[j]; if (l[j] < ll) ll = l[j]; } return hh > ll ? -100 * (hh - v) / (hh - ll) : NaN; });
+  // 1시간 ADX — 4시간봉이 닫히는 순간에 막 마감된 1시간봉 값
+  const ax = new Map(); { const a = 1 / 14; let tr = 0, pd = 0, nd = 0, x = 0;
+    for (let i = 1; i < B1.length; i++) { const b = B1[i], q = B1[i - 1], up = b.h - q.h, dn = q.l - b.l;
+      tr = a * Math.max(b.h - b.l, Math.abs(b.h - q.c), Math.abs(b.l - q.c)) + (1 - a) * tr; pd = a * (up > dn && up > 0 ? up : 0) + (1 - a) * pd; nd = a * (dn > up && dn > 0 ? dn : 0) + (1 - a) * nd;
+      const pi = tr ? 100 * pd / tr : 0, ni = tr ? 100 * nd / tr : 0; x = a * (pi + ni ? 100 * Math.abs(pi - ni) / (pi + ni) : 0) + (1 - a) * x; if (i > 60) ax.set(b.t + H1_, x); } }
+  // 하루 묶음 (UTC 0시 = 한국 09시)
+  const day = new Map(); for (const b of B4) { const d = Math.floor(b.t / D_), q = day.get(d); if (!q) day.set(d, { o:b.o, h:b.h, l:b.l, k:1, t:b.t }); else { q.h = Math.max(q.h, b.h); q.l = Math.min(q.l, b.l); q.k++; } }
+  const lines = tm => { const d = Math.floor(tm / D_), q = day.get(d), p = day.get(d - 1); return q && p && q.t === d * D_ && p.k === 6 ? { up:q.o + O.k * (p.h - p.l), dn:q.o - O.k * (p.h - p.l), o:q.o } : null; };
+  const chk = i => { let ru = false, rd = false; for (let j = Math.max(14, i - O.N + 1); j <= i; j++) { if (wr[j - 1] <= -80 && wr[j] > -80) ru = true; if (wr[j - 1] >= -20 && wr[j] < -20) rd = true; }
+    const L = lines(B4[i].t), a = ax.get(B4[i].t + H4_); return { wr:wr[i], ru, rd, up:L && L.up, dn:L && L.dn, rvi:rv[i], sig:rs[i], adx:a == null ? null : a, atr:atr[i],
+      l:[ru && wr[i] > -50, !!L && c[i] > L.up, rv[i] > 0 && rv[i] > rs[i], a > O.adx], s:[rd && wr[i] < -50, !!L && c[i] < L.dn, rv[i] < 0 && rv[i] < rs[i], a > O.adx] }; };
+  const trig = (e, up) => up ? (1 + X) * (1 - GA_) * e / (1 - (1 + X) * GA_) : (1 - X) * (1 - GA_) * e / (1 - (1 - X) * GA_);      // 실시간 이격이 X%가 되는 가격
+  const gap = i => c[i] / e25[i] - 1; let armed = true;
+  const slowN = i => { let k = 0; for (let j = i; j >= Math.max(0, i - 39) && Math.abs(gap(j)) >= X / 2; j--) k++; return k > 8; };
+  let P = null; const W0 = 40;
+  const close = (x, i, why, tm) => { const T = out.trades[out.trades.length - 1]; T.x = x; T.xi = i; T.xt = tm; T.why = why; T.ret = P.side * (x / P.e - 1) * 100; P = null; };
+  const open = (side, i) => { const e = c[i], sl = e - side * O.sl * atr[i]; P = { side, i:i + 1, si:i, t:B4[i].t + H4_, e, sl }; out.trades.push(Object.assign({ x:null, xi:null, xt:null, why:"", ret:null }, P)); };
+  for (let i = 25; i < n; i++) { const b = B4[i], g0 = gap(i - 1), Tu = trig(e25[i - 1], true), Td = trig(e25[i - 1], false); let gs = 0;
+    if (Math.abs(g0) < X / 2) armed = true;
+    if (armed && Math.abs(g0) < X && (b.h >= Tu || b.l <= Td)) { gs = b.h >= Tu && b.l <= Td ? (Tu - b.o < b.o - Td ? -1 : 1) : b.h >= Tu ? -1 : 1; armed = false; if (slowN(i - 1)) gs = 0; out.gs[i] = gs; }   // gs −1 = 이격 숏 신호, +1 = 이격 롱 신호
+    if (P) { const q = P.side;
+      if (i > P.i && q * (b.o - P.sl) <= 0) close(b.o, i, "sl", b.t);
+      else if (q > 0 ? b.l <= P.sl : b.h >= P.sl) close(P.sl, i, "sl", b.t);
+      else if (gs === -q) { const T = q > 0 ? Math.max(Tu, b.o) : Math.min(Td, b.o); if (q * (T - P.e) > 0) close(T, i, "gap", b.t); } }
+    if (i < W0) continue;
+    const K = chk(i), r = K.l.every(Boolean) ? 1 : K.s.every(Boolean) ? -1 : 0; out.raw[i] = r; if (i === n - 1) out.last = K;
+    if (P && r === -P.side) close(c[i], i, "opp", b.t + H4_);
+    if (!P && r) open(r, i); }
+  if (P) out.cur = out.trades[out.trades.length - 1];
+  { const g0 = gap(n - 1); if (Math.abs(g0) < X / 2) armed = true; const ok = armed && Math.abs(g0) < X && !slowN(n - 1);
+    out.tgt = { ok, up:trig(e25[n - 1], true), dn:trig(e25[n - 1], false), e:e25[n - 1], gap:g0 * 100 }; }                                  // 지금 진행 중인 봉에서 이격 익절이 나오는 가격
+  out.next = lines(B4[n - 1].t + H4_) || null; out.atr = atr[n - 1]; return out; }
+
 // ---- 차트 기본 설정 (src/app.js DEF 그대로) ----
 const DEF = {
   sym:"BTC", tf:"15m",
@@ -499,15 +547,15 @@ const DEF = {
   padPct:0.41, tp3Mult:5, flip:true, tagGap:0.5,
   showDv:true, dvPiv:5, dvMax:60, showSum:true, sumLen:20,
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
-  showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
+  lwOn:true, showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }, { on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }],
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
   absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
   patOn:true, devBand:true, devCandle:true, devTag:true, dev_15s:0.4, dev_1m:0.8, dev_5m:1.7, dev_15m:3,
   sound:false, initBars:600, chgBase:"24h",
-  alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
+  alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-23 04:22";
+const VERSION = "2026-12-24 02:20";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -517,8 +565,8 @@ const BASE = process.env.OKX_BASE || "https://www.okx.com", TG_BASE = process.en
 const INST = "BTC-USDT-SWAP", D7 = 7, NET = 0.0075, FT = 0.0005, FM = 0.0002, WIN = 30 * 60e3, K7 = 7 * 86400e3;
 const G = (NET + FT + FM) / (1 - FM);                       // BNF 익절까지 가격 변동 ≈ 0.82%
 const H4 = 4 * 3600e3, M15 = 15 * 60e3;
-const NM = { bnf:"4시간 BNF", pat:"15분 패트릭 · BNF 반대", patx:"패트릭 (BNF 조건 없이)", fab:"파비오" };
-const SHORT = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파비오" };
+const NM = { bnf:"4시간 BNF", pat:"15분 패트릭 · BNF 반대", patx:"패트릭 (BNF 조건 없이)", fab:"파비오", lw:"래리 4시간" };
+const SHORT = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파비오", lw:"래리" };
 // 신호 뒤 몇 봉 기다렸다 진입 (기본 7봉 = 백테스트 조건) · 선택 전략(패트릭 전체·파비오) 기본값 — 차트의 ↺ 는 이 값으로 돌아감
 const DLYDEF = { bnf:7, pat:7 };
 const XTF = { "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 }, XLTF = { "5m":"1m", "15m":"1m", "1H":"5m", "4H":"1H" }, LTFMS = { "1m":60e3, "5m":300e3, "1H":3600e3 };
@@ -537,12 +585,14 @@ const px1 = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximum
 
 // ---------- 설정·상태 ----------
 const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
-const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, rvi:true, anyTrend:false },
+const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, anyTrend:false, rv:true },      // rv = RVI 우위와 같은 방향만 (켜고 끄기만 · 봉마다 보는 RVI는 GRVI로 고정)
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } },
   cx:{} };      // cx: 코인별 설정 { ETH:{ "1m":{ X:1.5, add:0.5, tp:1, slm:"price", slv:2 } } } — 비운 항목은 봉별 값
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
-const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false, patx:false, fab:false }, lev:{ bnf:3, pat:3, patx:3, fab:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF, dly:DLYDEF, xo:XODEF, guard:GUARDDEF };
+// 래리 4시간 (영상 기본 + RVI 우위 + 1H ADX · BTC): sig = 신호 텔레그램, on.lw = 자동 진입(기본 꺼짐) · 20% × 5배 = 잔고의 1배 크기 (백테스트와 같은 크기)
+const LWD = { sig:true, lev:5, size:20, N:5, sl:2, X:10 }, LWR = { lev:[1, 50], size:[1, 100], N:[1, 20], sl:[0.5, 6], X:[2, 50] };
+const CDEF = { key:"", secret:"", pass:"", demo:true, mode:"alert", on:{ bnf:true, pat:true, gap:false, patx:false, fab:false, lw:false }, lw:LWD, lev:{ bnf:3, pat:3, patx:3, fab:3 }, tg:{ token:"", chat:"" }, hb:9, dev:{}, gp:GDEF, flt:FDEF, dly:DLYDEF, xo:XODEF, guard:GUARDDEF };
 // 이격 설정 허용 범위 — 벗어나면 저장하지 않고 이유를 알려 줌 (예전엔 말없이 무시해서 저장해도 예전 값으로 돌아갔음)
 const GPR = { lev:[1, 50], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };
 const GTFKO = { "1m":"1분", "5m":"5분", "15m":"15분", "1H":"1시간", "4H":"4시간" };
@@ -564,13 +614,16 @@ const cxOf = (sym, tf) => { const v = ((C.gp.cx || {})[sym] || {})[tf]; return v
 const gCf = (inst, tf) => { const cf = C.gp.tf[tf], o = cxOf(gSym(inst), tf); return o ? Object.assign({}, cf, o, { cx:true }) : cf; };   // 그 코인에 따로 정한 값(이격·2차·익절·손절)이 있으면 그걸로
 const cxTxt = cx => Object.entries(cx || {}).map(([c, m]) => c + " " + Object.entries(m).map(([k, v]) => { v = typeof v === "object" ? v : { X:v };
   return k + "(" + [v.X != null ? "이격 " + v.X + "%" : "", v.add != null ? "2차 +" + v.add + "%" : "", v.tp != null ? "익절 " + v.tp + "%" : "", v.slv != null || v.slm ? "손절 " + ({ margin:"증거금 ", price:"가격 ", dev:"이격 " }[v.slm] || "") + (v.slv != null ? v.slv + "%" : "") : ""].filter(Boolean).join("·") + ")"; }).join(" ")).join(", ");
+// 봉마다 보는 RVI (고정): 2년 백테스트(코인 7종)에서 거래당 손익이 가장 나았던 것
+const GRVI = { "1m":"4H", "5m":"4H", "15m":"1H", "1H":"4H", "4H":"4H" };
 function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
-  for (const k of Object.keys(GTF)) o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); o.cx = cxClean(g.cx); return o; }
+  delete o.flt.rvm; delete o.flt.rvi;      // 예전 RVI 설정은 버리고 rv(기본 켬) 하나로
+  for (const k of Object.keys(GTF)) { o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); delete o.tf[k].rest; } o.cx = cxClean(g.cx); return o; }
 let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp), flt:Object.assign({}, FDEF, c.flt), dly:Object.assign({}, DLYDEF, c.dly), guard:Object.assign({}, GUARDDEF, c.guard),
-    xo:{ patx:Object.assign({}, XODEF.patx, (c.xo || {}).patx), fab:Object.assign({}, XODEF.fab, (c.xo || {}).fab) } }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
+    lw:Object.assign({}, LWD, c.lw), xo:{ patx:Object.assign({}, XODEF.patx, (c.xo || {}).patx), fab:Object.assign({}, XODEF.fab, (c.xo || {}).fab) } }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
 function saveCfg() { fs.writeFileSync(CFG_F, JSON.stringify(C, null, 1), { mode:0o600 }); try { fs.chmodSync(CFG_F, 0o600); } catch (e) {} }
-function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{}, elog:[] }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }; } }
+function loadSt() { try { return Object.assign({ since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{}, elog:[], lw:null }, JSON.parse(fs.readFileSync(ST_F, "utf8"))); } catch (e) { return { since:0, done:{}, pos:null, log:[], tgOff:0, hbDay:"", errAt:{}, gpos:{}, gsig:[], pend:{} }; } }
 function saveSt() { const d = {}; Object.keys(S.done).sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, "")).slice(-200).forEach(k => d[k] = S.done[k]); S.done = d;
   if (S.log.length > 60) S.log.length = 60; if (S.gsig && S.gsig.length > 30) S.gsig.length = 30; if (S.elog && S.elog.length > 80) S.elog.length = 80; fs.writeFileSync(ST_F + ".tmp", JSON.stringify(S)); fs.renameSync(ST_F + ".tmp", ST_F); }
 const lev = st => Math.max(1, Math.min(50, Math.round(+C.lev[st] || 3)));
@@ -659,10 +712,11 @@ function sigPat() { const B = W.b15, n = B.length; if (n < 800) return [];
     const skip = !bn ? "최근 7일 BNF 신호 없음 → 안 함" : bn.side === e.side ? "BNF와 같은 방향 → 안 함" : null;
     o.push({ st:"pat", id:"P" + tSig, lg, sl, tp0, tp, tSig, due, ready, close, bad, skip }); }
   return o.reverse(); }
+async function load4() { const B = await candles("4H", 600); dl(B); W.b4 = B; W.at4 = Date.now(); W.sig = sigBnf(); }
 async function loadBars(force) { const now = Date.now();
   const lc4 = W.b4.length ? W.b4[W.b4.length - 1].t + H4 : 0;
   if (W.re) { force = true; W.re = false; }                 // 대기 봉 수를 바꿈 → 다시 계산
-  if (force || !W.b4.length || now >= lc4 + H4 + 15e3 || now - W.at4 > 20 * 60e3) { const B = await candles("4H", 600); dl(B); W.b4 = B; W.at4 = now; W.sig = sigBnf(); }
+  if (force || !W.b4.length || now >= lc4 + H4 + 15e3 || now - W.at4 > 20 * 60e3) await load4();
   if (C.on.pat) { const lc = W.b15.length ? W.b15[W.b15.length - 1].t + M15 : 0;
     if (force || !W.b15.length || now >= lc + M15 + 10e3 || now - W.at15 > 5 * 60e3) {
       if (W.b15.length < 1000 || now - W.at15 > 6 * 36e5) W.b15 = await candles("15m", 1500);
@@ -762,6 +816,7 @@ async function rviAlert() {              // 4시간 RVI 골든·데드크로스 
 
 // ---------- 진입 ----------
 async function enter(s, how) {           // how === "go": 확인 후 진입에서 사용자가 [진입]을 누름
+  if (s.st === "lw") return lwEnter(s, how);
   const nm = sName(s), sg = s.lg ? 1 : -1, lv = lev(s.st), tpOf = base => s.st === "bnf" ? base * (1 + sg * G) : s.tp;
   const noTp = (s.st === "patx" || s.st === "fab") && C.xo[s.st].tp === "none", tpT = noTp ? "안 걸기 (직접 정리)" : px1(tpOf(s.close));
   let o = null; try { o = await oscBtc(); W.osc = o || W.osc; } catch (e) {}
@@ -775,16 +830,20 @@ async function enter(s, how) {           // how === "go": 확인 후 진입에�
   try {
     const ii = await inst(), A = await acct(), lsm = A.posMode === "long_short_mode";
     if (A.acctLv === "1") return skip("현물 전용 계정 모드라 선물 주문이 안 돼요", 1);
-    const fl = await flipOpp(INST, s.lg, nm);              // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
-    if (fl === "same") return skip("같은 방향 BTC 포지션이 이미 있어요 (겹치지 않게)");
+    // 들어갈 수 있는지 먼저 다 확인 — 안 되면 반대 포지션 정리·배율 변경은 아무것도 안 함
+    const fl0 = await flipOpp(INST, s.lg, nm, 1); if (fl0 === "same") return skip("같은 방향 BTC 포지션이 이미 있어요 (겹치지 않게)");
+    if (fl0 === "lw") return skip("래리 4시간 포지션(반대 방향)을 들고 있어요 (단방향 모드라 같이 못 들어감)");
     const px = +((await pub("/api/v5/market/ticker?instId=" + INST))[0] || {}).last; if (!(px > 0)) throw new Error("현재가를 못 받았어요");
     if (s.lg ? px <= s.sl : px >= s.sl) return skip("지금 가격이 이미 손절가를 넘었어요");
     if (s.st !== "bnf" && !noTp && s.tp && (s.lg ? px >= s.tp : px <= s.tp)) return skip("지금 가격이 이미 익절가를 넘었어요");
-    const LV = await crossLev(INST, lv), lvx = LV.lv;                 // 교차 배율 (바꾸지 못하면 지금 배율)
-    const sd = Math.abs(px - s.sl) / px, ld = 1 / lvx - 0.005;
-    if (sd >= ld * 0.9) return skip(lvx + "배에서는 강제청산(" + (ld * 100).toFixed(1) + "% 거리)이 손절(" + (sd * 100).toFixed(1) + "%)과 너무 가까워요 — 배율을 낮추면 이런 신호도 들어가요");
-    const av = await avail(), mg = Math.floor(av / (1 + lvx * 0.0015) * 100) / 100;
-    let sz = +(Math.floor(mg * lvx / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
+    const sd = Math.abs(px - s.sl) / px, ld = 1 / lv - 0.005;
+    if (sd >= ld * 0.9) return skip(lv + "배에서는 강제청산(" + (ld * 100).toFixed(1) + "% 거리)이 손절(" + (sd * 100).toFixed(1) + "%)과 너무 가까워요 — 배율을 낮추면 이런 신호도 들어가요");
+    const szOf = (av, L) => { const mg = Math.floor(av / (1 + L * 0.0015) * 100) / 100; return { mg, sz:+(Math.floor(mg * L / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6) }; };
+    { const Z0 = szOf(await avail() + (fl0 === "opp" ? FLIPIM : 0), lv); if (!(Z0.sz >= ii.min)) return skip("Trading 잔고가 부족해요 (쓸 수 있는 증거금 " + Z0.mg + " USDT)", 1); }
+    const fl = await flipOpp(INST, s.lg, nm);              // 반대 방향 포지션은 시장가로 정리, 같은 방향이면 건너뜀
+    if (fl === "same") return skip("같은 방향 BTC 포지션이 이미 있어요 (겹치지 않게)");
+    const LV = await crossLev(INST, lv), lvx = LV.lv;                 // 교차 배율 (바꾸지 못하면 지금 배율) · 크기는 설정 배율을 넘지 않게
+    const { mg, sz:sz0 } = szOf(await avail(), Math.min(lv, lvx)); let sz = sz0;
     if (!(sz >= ii.min)) return skip("Trading 잔고가 부족해요 (쓸 수 있는 증거금 " + mg + " USDT)", 1);
     sz = await capSz(s.lg, lvx, px, sz, ii);
     const f = x => fTick(rTick(x, ii.tick), ii.tick), cid = ({ pat:"dsP", patx:"dsX", fab:"dsF" }[s.st] || "dsA") + Math.floor(s.tSig / 1000);
@@ -840,12 +899,15 @@ async function guardCheck() {                         // 기준 잔고(자동매
 
 // ---------- 반대 방향 포지션 정리 (자동매매·확인 후 진입 공통) ----------
 //  같은 코인에 새 신호와 반대 방향 포지션(봇·직접 연 것 모두)이 있으면 시장가로 정리하고 새로 진입 · 같은 방향이면 "same"
+let FLIPIM = 0;                                               // 정리하면 풀릴 반대 포지션 증거금
 async function flipOpp(instId, lg, label, dry) {          // dry: 확인만 (정리 안 함) → "same" / "opp" / "none"
   const lsm = (await acct()).posMode === "long_short_mode";
   const pos = (await priv("GET", "/api/v5/account/positions?instId=" + instId)).filter(p => p.instId === instId && +p.pos !== 0);   // 다른 코인 포지션은 절대 건드리지 않게
   const isLg = p => lsm ? p.posSide === "long" : +p.pos > 0;
   if (pos.some(p => isLg(p) === lg)) return "same";
-  const opp = pos.filter(p => isLg(p) !== lg); if (!opp.length) return "none"; if (dry) return "opp";
+  const opp = pos.filter(p => isLg(p) !== lg); FLIPIM = opp.reduce((a, p) => a + (+p.imr || +p.margin || 0), 0); if (!opp.length) return "none";
+  if (instId === INST && S.lw && S.lw.lg !== lg) return lsm ? "none" : "lw";      // 래리 4시간 포지션은 며칠씩 들고 가는 거라 다른 전략 신호로 정리하지 않음 (양방향 모드면 따로 들어감)
+  if (dry) return "opp";
   for (const p of opp) { const b = { instId, mgnMode:p.mgnMode, autoCxl:true }; if (lsm) b.posSide = p.posSide;
     await step("반대 포지션 시장가 정리", () => priv("POST", "/api/v5/trade/close-position", b)); }
   let fst = null;                                                       // 정리한 게 봇의 자동 포지션이면 어느 전략인지 (안전장치 기록용)
@@ -936,15 +998,25 @@ async function gTrend(inst) {               // 중기 추세: 4시간봉 EMA50(�
   const g = GTR[inst], now = Date.now(); if (g && now < g.lastT + 2 * GTF["4H"] + 4000 && now - g.at < 60 * 60e3) return g;
   const B = (await pub("/api/v5/market/candles?instId=" + inst + "&bar=4H&limit=300")).map(rowBar).filter(b => b.done).sort((a, b) => a.t - b.t);
   const e = emaA(B.map(b => b.c), 50), n = B.length; if (n < 80) throw new Error("4시간봉 부족");
-  const R = rviA(B);
-  return GTR[inst] = { lastT:B[n - 1].t, at:now, slope:e[n - 1] / e[n - 13] - 1, rvi:R.r[n - 1], rsig:R.s[n - 1] }; }
-async function gFilter(inst, side, g, cf, btc24) {   // 백테스트에서 손실이 컸던 상황 거르기 (끄고 켤 수 있음)
-  const F = C.gp.flt || {}, X = cf.X / 100, tOk = !F.anyTrend;          // anyTrend: 추세 방향 상관없이 (상승 추세 숏 금지·4H RVI 필터를 안 봄)
+  return GTR[inst] = { lastT:B[n - 1].t, at:now, slope:e[n - 1] / e[n - 13] - 1 }; }
+const GRV = {};
+async function gRvi(inst, tf) {             // 마감봉 RVI(10)·시그널 → 1 롱 우위 · -1 숏 우위 · 0 어느 쪽도 아님
+  const k = inst + "|" + tf, g = GRV[k], ms = GTF[tf], now = Date.now(); if (g && now < g.lastT + 2 * ms + 4000) return g;
+  const B = (await pub("/api/v5/market/candles?instId=" + inst + "&bar=" + tf + "&limit=100")).map(rowBar).filter(b => b.done).sort((a, b) => a.t - b.t), n = B.length; if (n < 40) throw new Error(tf + " 봉 부족");
+  const R = rviA(B), r = R.r[n - 1], s = R.s[n - 1]; return GRV[k] = { lastT:B[n - 1].t, r, s, d:r > 0 && r > s ? 1 : r < 0 && r < s ? -1 : 0 }; }
+async function gRviWarm() {                 // 신호 순간에 기다리지 않게 미리 받아 둠 (5초에 하나씩)
+  if (!(C.gp.flt || {}).rv) return; const need = new Set(Object.keys(GTF).filter(k => C.gp.tf[k].on).map(k => GRVI[k])), now = Date.now();
+  for (const i of gCoins()) for (const tf of need) { const g = GRV[i + "|" + tf]; if (!g || now >= g.lastT + 2 * GTF[tf] + 4000) { try { await gRvi(i, tf); } catch (e) {} return; } } }
+const gRvTxt = (tf, q) => GTFKO[tf] + " RVI " + f2(q.r) + (q.r > q.s ? " > " : " < ") + "시그널 " + f2(q.s);
+async function gFilter(inst, side, g, cf, btc24, tf, sig) {   // 백테스트에서 손실이 컸던 상황 거르기 (끄고 켤 수 있음)
+  const F = C.gp.flt || {}, X = cf.X / 100, rec = !!F.rv, tOk = !F.anyTrend && !rec;          // anyTrend: 추세 방향 상관없이 (상승 추세 숏 금지를 안 봄) · RVI를 켜면 추세 설정은 안 씀
   if (tOk && F.trend && side === "short") { try { const t = await gTrend(inst); if (t.slope > 0) return "상승 추세(8일)라 숏 안 함"; } catch (e) {} }
   if (F.btc && btc24 != null && (side === "short" ? btc24 <= -0.03 : btc24 >= 0.03)) return "BTC는 반대로 " + (btc24 * 100).toFixed(1) + "% 움직이는 중 (이 코인만 혼자 튐)";
-  if (tOk && F.rvi) { try { const t = await gTrend(inst); if (!((side === "long" ? 1 : -1) * t.rvi > 0)) return "4H RVI " + f2(t.rvi) + " — 진입 방향(" + (side === "long" ? "롱" : "숏") + ")과 반대"; } catch (e) {} }
   if (F.slow && g.gaps) { let k = 0; for (let i = g.gaps.length - 1; i >= 0 && Math.abs(g.gaps[i]) >= X / 2; i--) k++;
     if (k > 8) return "기준 절반(" + (X * 50).toFixed(1) + "%)에서 " + k + "봉 넘게 천천히 벌어짐"; }
+  if (rec) { const rt = GRVI[tf] || "4H"; let q; try { q = await gRvi(inst, rt); } catch (e) { return GTFKO[rt] + " RVI를 아직 못 불러왔어요"; }
+    if (q.d !== (side === "long" ? 1 : -1)) { if (sig) sig.drop = 1; return gRvTxt(rt, q) + " — " + (side === "long" ? "롱" : "숏") + " 우위가 아님"; }        // drop: 이번 벌어짐은 버림 (백테스트와 같은 조건)
+    if (sig) sig.rv = gRvTxt(rt, q); }
   return null; }
 function gSL(side, E1, E2, w1, cf, ePrev, L) {    // 고정 손절가 (계획 평단 기준)
   const up = side === "short", avg = w1 * E1 + (1 - w1) * E2;
@@ -956,7 +1028,7 @@ let GBUSY = false;
 // ⚡ 실시간 시세 (OKX 공개 웹소켓 tickers, 0.1초 단위) — 가격이 바뀔 때마다 바로 이격 확인 (끊기면 아래 5초 확인이 대신)
 const GWS = { ws:null, ok:false, px:{}, o24:{}, at:{}, subs:new Set(), tries:0, last:0, chk:{}, since:0 };
 const WS_URL = process.env.OKX_WS || "wss://ws.okx.com:8443/ws/v5/public";
-function gWsWant() { return C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : new Set(); }
+function gWsWant() { return C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); }
 function gWsSync() {                                                         // 봐야 할 코인이 바뀌면 구독 맞춤
   const W2 = GWS, want = gWsWant(); if (typeof WebSocket === "undefined") return;
   if (!want.size) { if (W2.ws) { try { W2.ws.close(); } catch (e) {} } return; }
@@ -986,7 +1058,7 @@ async function gTick() {
   if (GBUSY) return; GBUSY = true;
   try {
     if (S.gpos && Object.keys(S.gpos).length && C.key) await gSerial(() => gWatch());
-    gWsSync();
+    gWsSync(); if (C.on.gap && C.mode !== "off") await gRviWarm();
     if (!C.on.gap || C.mode === "off") return;
     const coins = gCoins(); if (!coins.length) return;
     const stale = coins.filter(i => !gWsFresh(i)); if (!stale.length) return;   // 실시간 시세가 잘 오면 여기선 안 봄
@@ -1012,10 +1084,10 @@ async function gCheck(inst, p0, btc24) {                                     // 
         if (T) { sig = T.sig; Object.assign(sig, { at:now, gap:+(gap * 100).toFixed(2), px:p, n:(sig.n || 1) + 1 }); const ix = S.gsig.indexOf(sig); if (ix) { if (ix > 0) S.gsig.splice(ix, 1); S.gsig.unshift(sig); } }
         else { sig = { at:now, inst:gSym(inst), tf, side, gap:+(gap * 100).toFixed(2), px:p, act:"", n:1 }; S.gsig.unshift(sig); }
         GTRY[k] = { side, at:now, sig };
-        const why = await gFilter(inst, side, g, cf, btc24);
+        const why = await gFilter(inst, side, g, cf, btc24, tf, sig); if (why && sig.drop) { GARM[k] = false; delete GTRY[k]; }
         if (why) { const a = "약한 신호: " + why, rep = gNorm(sig.why) === gNorm(a); sig.why = a; sig.act = a + (sig.n > 1 ? " · " + sig.n + "번째 확인" : ""); saveSt();
-          if (!rep) out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ") · 기준 넘어 있는 동안 1분마다 다시 확인"); continue; }
-        try { const t = GTR[inst]; sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (t && (C.gp.flt || {}).rvi && !(C.gp.flt || {}).anyTrend ? " (강함 — 4H RVI " + f2(t.rvi) + ")" : ""); } catch (e) {}
+          if (!rep) out("이격 " + tf + " " + gSym(inst) + " " + sig.gap + "% → 약한 신호라 건너뜀 (" + why + ")" + (sig.drop ? " · 이번 벌어짐은 넘김" : " · 기준 넘어 있는 동안 1분마다 다시 확인")); continue; }
+        sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (sig.rv ? " (" + sig.rv + ")" : "");
         if (C.mode === "confirm") { GARM[k] = false; delete GTRY[k]; sig.act = "확인 기다림"; saveSt();
           await ask("gap", { inst, tf, side, px:p, e:g.e, cf, sig }, (sig.str || (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호")) + "\n이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") +
             " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · " + C.gp.lev + "배", 10 * 60e3); continue; }
@@ -1031,7 +1103,8 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig) {
   try {
     const ii = await gInfo(inst); if (lv > ii.maxLev) lv = ii.maxLev;          // 이 코인 최대 배율보다 높으면 최대 배율로 (예전엔 건너뜀)
     // 들어갈 수 있는지 먼저 다 확인 — 안 되면 반대 포지션 정리·배율 변경 같은 건 아무것도 안 함
-    if (await flipOpp(inst, side === "long", nm, 1) === "same") return skip("같은 방향 포지션이 이미 있어요");
+    const fl0 = await flipOpp(inst, side === "long", nm, 1); if (fl0 === "same") return skip("같은 방향 포지션이 이미 있어요");
+    if (fl0 === "lw") return skip("래리 4시간 포지션(반대 방향)을 들고 있어요 (단방향 모드라 같이 못 들어감)");
     if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
     const szOf = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100, tot = +(Math.floor(mg * L / (p * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
       let s1 = +(Math.floor(tot / 2 / ii.lot + 1e-9) * ii.lot).toFixed(6), s2 = +(Math.round((tot - s1) / ii.lot) * ii.lot).toFixed(6);
@@ -1114,10 +1187,123 @@ async function gSync(G, inst, ii) {        // OKX에 실제로 걸려 있는 익
   saveSt(); }
 function gStatusLines() {
   const L = [], on = Object.keys(GTF).filter(k => C.gp.tf[k].on);
-  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개 · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-") : "꺼짐"));
+  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · RVI " + (C.gp.flt.rv ? "켬" : "끔") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개 · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-") : "꺼짐"));
   if (C.on.gap && Object.keys(C.gp.cx || {}).length) L.push("  코인별: " + cxTxt(C.gp.cx));
   for (const G of Object.values(S.gpos || {})) L.push("  " + G.tf + " " + gSym(G.inst) + " " + (G.side === "short" ? "숏" : "롱") + " " + (G.ph === 2 ? "2차까지 " : "1차 ") + "· 손절 " + G.sl + (G.tpPx ? " · 익절 " + G.tpPx : "") + " · " + kst(G.at));
   return L; }
+
+// ====================================================================
+// ④ 래리 4시간 (BTC) — 신호 텔레그램 + (켜면) 자동 진입
+//   진입: 4시간봉 마감 때 lwRun 조건 4개가 모두 맞으면 시장가 · 손절: 신호 종가 ∓ ATR×sl (주문에 같이 걸림)
+//   익절·청산: 반대 래리 신호(4시간봉 마감) 또는 4시간 이격 반대쪽 X% 신호(실시간) 중 먼저 → 이 전략이 산 수량만 시장가로 정리
+//   모드가 꺼짐·알림만이어도 이미 열린 래리 포지션의 청산은 계속 관리 · 다른 전략·직접 연 포지션은 건드리지 않음
+// ====================================================================
+const LWC = { b1:[], R:null, key:"", busy:false, why:"" };
+const lwNeed = () => !!(C.lw.sig || C.on.lw || S.lw);
+const lwKey = t4 => t4 + "|" + C.lw.N + "|" + C.lw.sl + "|" + C.lw.X;
+const lwPct = (a, b) => (a >= b ? "+" : "−") + Math.abs((a / b - 1) * 100).toFixed(1) + "%";
+async function lwLoad() {                     // 4시간봉 + 1시간봉이 둘 다 같은 시각까지 마감됐을 때만 계산
+  const now = Date.now(), lc4 = W.b4.length ? W.b4[W.b4.length - 1].t + H4 : 0; if (!W.b4.length || now >= lc4 + H4 + 15e3) await load4();
+  const t4 = W.b4[W.b4.length - 1].t + H4, end1 = () => LWC.b1.length ? LWC.b1[LWC.b1.length - 1].t + 3600e3 : 0;
+  if (LWC.key === lwKey(t4) && LWC.R) return true;
+  if (end1() < t4) { let ok = false;
+    if (LWC.b1.length >= 1500) { const B = (await pub("/api/v5/market/candles?instId=" + INST + "&bar=1H&limit=100")).map(rowBar).filter(b => b.done).sort((a, b) => a.t - b.t);
+      if (B.length && B[0].t <= end1()) { const m = new Map(LWC.b1.map(b => [b.t, b])); B.forEach(b => m.set(b.t, b)); LWC.b1 = [...m.values()].sort((a, b) => a.t - b.t).slice(-2400); ok = true; } }
+    if (!ok) LWC.b1 = (await candles("1H", 2400)).slice(-2400); }
+  if (end1() < t4) return false;                                                    // 1시간봉이 아직 안 들어옴 → 다음 번에
+  LWC.R = lwRun(W.b4.slice(-600), LWC.b1, { N:C.lw.N, sl:C.lw.sl, X:C.lw.X }); LWC.key = lwKey(t4); LWC.t4 = t4; return true; }
+const lwTpTxt = (lg, R) => "익절 기준 — 둘 중 먼저\n ① 래리 " + (lg ? "숏" : "롱") + " 신호가 나올 때 (4시간봉 마감)\n ② 4시간 이격 " + (lg ? "+" : "−") + C.lw.X + "% " + (lg ? "숏" : "롱") + " 신호 (지금 기준 약 " + px1(lg ? R.tgt.up : R.tgt.dn) + ")";
+const lwWhyTxt = (lg, K) => "%R " + K.wr.toFixed(0) + " (" + (lg ? "−80 돌파 뒤 −50 위" : "−20 이탈 뒤 −50 아래") + ") · 기준선 " + px1(lg ? K.up : K.dn) + (lg ? " 위" : " 아래") + " 마감 · RVI " + f2(K.rvi) + (lg ? " > " : " < ") + f2(K.sig) + " · 1H ADX " + K.adx.toFixed(0);
+function lwSigTxt(s, R) { return "📣 [래리 4시간 신호] " + (s.lg ? "🟢 롱" : "🔴 숏") + " BTC\n진입가 약 " + px1(s.close) + " (지금 시장가)\n손절 " + px1(s.sl) + " (" + lwPct(s.sl, s.close) + " · ATR " + C.lw.sl + "배)\n" + lwTpTxt(s.lg, R) + "\n근거: " + lwWhyTxt(s.lg, R.last); }
+function lwSigOf(R, t4) { const r = R.raw[R.n - 1]; if (!r) return null; const c = W.b4[W.b4.length - 1].c, lg = r > 0; return { st:"lw", id:"L" + t4, lg, close:c, sl:c - r * C.lw.sl * R.atr, atr:R.atr, tSig:t4 - H4, due:t4, ready:true, ms:H4 }; }
+async function lwTick() {
+  if (!lwNeed()) return; if (!await lwLoad()) return;
+  const R = LWC.R, t4 = LWC.t4, s = lwSigOf(R, t4), A = S.lw, B = W.b4.slice(-600);
+  if (A && C.key) { try { await lwWatch(); } catch (e) { await errOnce("lwwatch", "래리 4시간 포지션 확인 오류 — " + e.message); }                                               // 열린 포지션: 끝났는지·손절 주문이 살아 있는지
+    if (S.lw) { const q = A.lg ? 1 : -1; let out_ = null;                            // 진입 뒤 마감된 봉에서 반대 신호가 있었는지 (봇이 쉬던 동안 것도)
+      for (let i = R.n - 1; i >= 0 && B[i].t + H4 > A.t4; i--) { if (R.raw[i] === -q) out_ = "반대(" + (A.lg ? "숏" : "롱") + ") 신호"; else if (R.gs[i] === -q && !out_ && q * (B[i].c - A.px) > 0) out_ = "4시간 이격 " + C.lw.X + "% 신호"; }
+      if (out_) await lwClose(out_); } }
+  // ---- 신호 알림 (새로 마감된 4시간봉에서만 한 번) ----
+  if (S.lwT !== t4) { const first = !S.lwT; S.lwT = t4; saveSt();
+    if (C.lw.sig && !first && Date.now() - t4 < 2 * 36e5) { const T = R.trades[R.trades.length - 1], e = R.trades.filter(x => x.xt != null && x.xt > t4 - H4 && x.xt <= t4 || x.xt === t4 - H4).slice(-1)[0];
+      if (e && S.lwX !== e.t && !(A && A.lg === e.side > 0)) { S.lwX = e.t; await tg(lwEndTxt(e)); }
+      if (T && T.t === t4 && s) await tg(lwSigTxt(s, R) + "\n" + (C.on.lw ? C.mode === "live" ? "🤖 자동 진입: 켜짐 → 바로 주문해요" : C.mode === "confirm" ? "🤖 자동 진입: 확인 후 진입" : "🤖 자동 진입은 켜져 있지만 서버 모드가 '" + MODEKO[C.mode] + "'이라 주문은 안 해요" : "🤖 자동 진입: 꺼짐 (신호만)")); } }
+  // ---- 자동 진입 ----
+  if (!s) LWC.why = "";
+  if (s && S.lw && S.lw.lg === s.lg && !S.done[s.id]) { S.done[s.id] = "hold"; saveSt(); }                     // 이미 같은 방향으로 들고 있던 봉 (바로 손절돼도 다음 4시간봉까지 다시 안 들어감)
+  if (!s || !C.on.lw || S.done[s.id]) return;
+  if (C.mode !== "live" && C.mode !== "confirm") return;
+  if (s.due < Math.max(S.since, (S.xsince || {}).lw || 0)) { S.done[s.id] = "old"; saveSt(); return; }     // 켜기 전에 마감된 봉 신호로는 안 들어감
+  if (Date.now() - s.due > WIN) { S.done[s.id] = LWC.why ? "skip" : "missed"; saveSt(); return LWC.why ? null : note("래리 4시간 " + (s.lg ? "롱" : "숏") + " 진입 시각 " + kst(s.due) + "을 놓쳤어요 — 늦게 들어가지 않아요", 1); }
+  await lwEnter(s); }
+const lwEndTxt = e => "🏁 [래리 4시간 신호 끝] " + (e.side > 0 ? "롱" : "숏") + " BTC — " + ({ sl:"손절가 닿음", opp:"반대 신호 (익절 기준 ①)", gap:"4시간 이격 신호 (익절 기준 ②)" }[e.why] || "") + "\n진입 " + px1(e.e) + " → " + px1(e.x) + " (" + (e.ret >= 0 ? "+" : "−") + Math.abs(e.ret).toFixed(1) + "%, 수수료 전)";
+async function lwEnter(s, how) {
+  const nm = "래리 4시간 " + (s.lg ? "롱" : "숏"), side = s.lg ? "long" : "short", L = C.lw, q = s.lg ? 1 : -1, R = LWC.R;
+  if (C.mode === "confirm" && how !== "go") { S.done[s.id] = "asked"; saveSt();
+    return ask("bt", s, (s.lg ? "🟢 롱 신호" : "🔴 숏 신호") + "\n" + nm + " — 진입가 약 " + px1(s.close) + " · 손절 " + px1(s.sl) + " (" + lwPct(s.sl, s.close) + ") · 익절: 반대 래리 신호 또는 4시간 이격 " + L.X + "% 신호 중 먼저 · 잔고 " + L.size + "% × " + L.lev + "배", Math.max(5 * 60e3, s.due + WIN - Date.now())); }
+  // 못 들어가면 30분 안에는 다시 시도 (같은 이유면 텔레그램은 한 번만) · 버튼으로 진입할 때는 바로 결과를 알려 줌
+  const skip = why => { const rep = gNorm(LWC.why) === gNorm(why); LWC.why = why; if (how === "go") S.done[s.id] = "skip"; saveSt(); return rep && how !== "go" ? null : note(nm + " 아직 못 들어감 — " + why + (how === "go" ? "" : " · " + kst(s.due + WIN) + "까지 다시 시도해요"), 1); };
+  let sent = false;
+  try {
+    const ii = await inst(), A = await acct(), lsm = A.posMode === "long_short_mode"; if (A.acctLv === "1") return skip("현물 전용 계정 모드라 선물 주문이 안 돼요");
+    if (S.lw) { if (S.lw.lg === s.lg) return; await lwClose("반대(" + (s.lg ? "롱" : "숏") + ") 신호"); if (S.lw) return skip("반대쪽 래리 포지션 정리가 아직 안 끝났어요"); }
+    const pos = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => p.instId === INST && +p.pos !== 0), isLg = p => lsm ? p.posSide === "long" : +p.pos > 0;
+    if (pos.some(p => isLg(p) === s.lg)) return skip("같은 방향 BTC 포지션이 이미 있어요");
+    if (!lsm && pos.length) return skip("반대 방향 BTC 포지션이 있어요 (단방향 모드라 같이 못 들어감 — 직접 연 포지션은 안 건드려요)");
+    const px = +((await pub("/api/v5/market/ticker?instId=" + INST))[0] || {}).last; if (!(px > 0)) return skip("현재가를 못 받았어요");
+    if (q * (px - s.sl) <= 0) return skip("지금 가격이 이미 손절가를 넘었어요");
+    if (q * (px - s.close) > 0.5 * s.atr) return skip("신호 가격에서 너무 멀어졌어요 (" + lwPct(px, s.close) + ")");
+    const av = await avail(), mg = Math.floor(av * L.size) / 100, sz = +(Math.floor(mg * L.lev / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
+    if (!(sz >= ii.min)) return skip("증거금이 부족해요 (Trading " + av.toFixed(2) + " USDT의 " + L.size + "% × " + L.lev + "배로는 최소 주문 " + ii.min + "계약(약 " + (ii.min * ii.ct * px).toFixed(1) + " USDT어치)이 안 돼요)");
+    // 지금 교차 배율이 설정보다 높으면 그대로 둠 (크기는 설정대로라 위험은 같고, 직접 하는 거래의 배율을 안 바꿈)
+    let lvx = 0; try { const d = (await priv("GET", "/api/v5/account/leverage-info?instId=" + INST + "&mgnMode=cross"))[0]; lvx = +(d && d.lever) || 0; } catch (e) {}
+    if (lvx < L.lev) lvx = (await crossLev(INST, L.lev)).lv;
+    if (lvx < L.lev) return skip("교차 배율을 " + L.lev + "배로 못 올렸어요 (지금 " + lvx + "배)");
+    const f = x => fTick(rTick(x, ii.tick), ii.tick), id = Math.floor(s.due / 1000), cid = "dsL" + id, slc = "dls" + id;
+    const body = { instId:INST, tdMode:AMGN, side:s.lg ? "buy" : "sell", ordType:"market", sz:String(sz), clOrdId:cid, attachAlgoOrds:[{ attachAlgoClOrdId:slc, slTriggerPx:f(s.sl), slOrdPx:"-1", slTriggerPxType:"last" }] }; if (lsm) body.posSide = side;
+    S.done[s.id] = "sending"; saveSt(); sent = true; await step("주문", () => priv("POST", "/api/v5/trade/order", body)); S.done[s.id] = "sent"; LWC.why = "";
+    S.lw = { id:s.id, lg:s.lg, sz, lev:lvx, mgn:AMGN, px, sl:+f(s.sl), at:Date.now(), t4:s.due, cid, slc, n:0 }; saveSt();
+    await sleep(1200); try { const o = (await priv("GET", "/api/v5/trade/order?instId=" + INST + "&clOrdId=" + cid))[0]; if (o && +o.avgPx > 0) S.lw.px = +o.avgPx; } catch (e) {}
+    elogAdd({ cid, at:Date.now(), inst:"BTC", st:"lw", tf:"4H", side, px:S.lw.px, why:nm + " · " + (R && R.last ? lwWhyTxt(s.lg, R.last) + " · " : "") + "손절 " + f(s.sl) + " · 익절 반대 신호/이격 " + L.X + "% · " + lvx + "배 교차" }); saveSt();
+    await note(AUTOT.in + " " + (s.lg ? "🟢 롱" : "🔴 숏") + " BTC\n" + nm + " → " + sz + "계약 시장가 (잔고 " + L.size + "% × " + L.lev + "배 크기 · 교차 " + lvx + "배)\n진입가 " + px1(S.lw.px) + "\n손절 " + f(s.sl) + " (" + lwPct(s.sl, S.lw.px) + ")\n" + (R ? lwTpTxt(s.lg, R) : "") + (C.demo ? "\n모의투자" : ""));
+  } catch (e) { if (sent) S.done[s.id] = "fail"; saveSt(); if (sent) await note(nm + " 주문 실패 — " + e.message, 1); else return skip(e.message); } }
+async function lwPos(A) { const lsm = (await acct()).posMode === "long_short_mode", side = A.lg ? "long" : "short";
+  const ps = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => p.instId === INST && +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg)); return { lsm, p:ps.find(x => x.mgnMode === A.mgn) || ps[0] || null }; }
+async function lwAlgo(A) { const L = (await Promise.all(["conditional", "oco"].map(t => priv("GET", "/api/v5/trade/orders-algo-pending?ordType=" + t + "&instId=" + INST)))).flat(); return L.find(a => a.algoClOrdId === A.slc) || null; }
+async function lwWatch() {                    // 손절됐거나 직접 정리했는지, 손절 주문이 남아 있는지
+  const A = S.lw; if (!A || Date.now() - A.at < 60e3) return; const { lsm, p } = await lwPos(A), al = await lwAlgo(A);
+  if (al) { if (!p) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:al.algoId, instId:INST }]); } catch (e) {} return lwEnd("직접 정리", null); } return; }
+  let st = null; try { st = (await priv("GET", "/api/v5/trade/order-algo?algoClOrdId=" + A.slc))[0]; } catch (e) {}
+  if (st && st.state === "effective") return lwEnd("손절가 닿음", st.ordId ? "ordId=" + st.ordId : null, A.sl);
+  if (!p) return lwEnd(st ? "직접 정리" : "포지션 끝남", null);
+  // 포지션은 있는데 손절 주문이 없음 → 다시 걸기
+  if ((A.n || 0) >= 5) return; A.n = (A.n || 0) + 1; const ii = await inst(), slc = "dls" + Math.floor(A.t4 / 1000) + "r" + A.n, sz = Math.min(A.sz, Math.abs(+p.pos));
+  const b = { instId:INST, tdMode:p.mgnMode, side:A.lg ? "sell" : "buy", ordType:"conditional", sz:String(sz), slTriggerPx:fTick(rTick(A.sl, ii.tick), ii.tick), slOrdPx:"-1", slTriggerPxType:"last", algoClOrdId:slc }; if (lsm) b.posSide = p.posSide; else b.reduceOnly = true;
+  try { await step("손절 다시 걸기", () => priv("POST", "/api/v5/trade/order-algo", b)); A.slc = slc; A.n = 0; saveSt(); await note("래리 4시간 손절 주문이 없어져서 다시 걸었어요 — " + b.slTriggerPx + " · " + sz + "계약"); }
+  catch (e) { saveSt(); await note("래리 4시간 손절 주문을 못 걸었어요 — " + e.message + (A.n < 5 ? " (30초 뒤 다시)" : " — OKX 앱에서 직접 걸어 주세요"), 1); } }
+async function lwClose(why) {                 // 이 전략 수량만 시장가 정리 → 그다음 손절 주문 취소
+  const A = S.lw; if (!A) return; const { lsm, p } = await lwPos(A); if (!p) return lwEnd("직접 정리", null);
+  A.x = (A.x || 0) + 1; const sz = Math.min(A.sz, Math.abs(+p.pos)), cid = "dlc" + Math.floor(A.t4 / 1000) + "x" + A.x, b = { instId:INST, tdMode:p.mgnMode, side:A.lg ? "sell" : "buy", ordType:"market", sz:String(sz), clOrdId:cid }; if (lsm) b.posSide = p.posSide; else b.reduceOnly = true;
+  let al = null; try { al = await lwAlgo(A); } catch (e) {}
+  try { await step("래리 청산", () => priv("POST", "/api/v5/trade/order", b)); } catch (e) { saveSt(); return errOnce("lwclose", "래리 4시간 청산 실패 (" + why + ") — " + e.message + " · 다시 시도해요"); }
+  if (al) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:al.algoId, instId:INST }]); } catch (e) {} }
+  await sleep(1200); return lwEnd(why, "clOrdId=" + cid); }
+async function lwEnd(why, ref, xpx) { const A = S.lw; if (!A) return; S.lw = null; S.lwX = A.t4; saveSt(); const q = A.lg ? 1 : -1; let x = xpx || 0, pnl = null, est = "";
+  try { const ii = await inst(), no = A.px * A.sz * ii.ct; let o = null; if (ref) try { o = (await priv("GET", "/api/v5/trade/order?instId=" + INST + "&" + ref))[0]; } catch (e) {}
+    if (o && +o.avgPx > 0) { x = +o.avgPx; pnl = q * (x / A.px - 1) * no + (+o.fee || -0.0005 * no) - 0.0005 * no; est = "진입 수수료는 추정"; }
+    try { const H = (await priv("GET", "/api/v5/account/positions-history?instId=" + INST + "&limit=5")).filter(h => h.instId === INST && +h.uTime >= A.at && (!h.direction || (h.direction === "long") === A.lg)); H.forEach(phRec); if (!x && H[0]) x = +H[0].closeAvgPx; } catch (e) {}
+    if (pnl == null && x > 0) { pnl = q * (x / A.px - 1) * no - 0.001 * no; est = "추정"; } } catch (e) {}
+  await note(autoEnd(pnl) + " " + (A.lg ? "롱" : "숏") + " BTC · 래리 4시간 — " + why + "\n진입 " + px1(A.px) + (x > 0 ? " → " + px1(x) + " (" + lwPct(x, A.px) + ")" : "") + " · " + A.sz + "계약" + (pnl != null ? "\n순수익 약 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT (펀딩비 빼기 전" + (est ? " · " + est : "") + ")" : ""), pnl < 0);
+  if (pnl != null) await guardRes("lw", pnl); }
+async function lwFast() {                     // 5초마다: 익절 기준 ②(4시간 이격)를 실시간으로 · 신호만 보는 중이면 손절·익절 도달 알림
+  if (BUSY || LWC.busy || !LWC.R) return; const R = LWC.R, V = R.cur, A = S.lw; if (!A && !(C.lw.sig && V)) return; if (Date.now() >= LWC.t4 + H4) return;   // 새 봉은 lwTick이 다시 계산
+  LWC.busy = true;
+  try { const px = gWsFresh(INST) ? GWS.px[INST] : +((await pub("/api/v5/market/ticker?instId=" + INST))[0] || {}).last; if (!(px > 0)) return;
+    const hit = lg => R.tgt.ok && (lg ? px >= R.tgt.up : px <= R.tgt.dn), pr = (lg, e) => (lg ? 1 : -1) * (px - e) > 0;
+    if (A && C.key && hit(A.lg) && pr(A.lg, A.px)) { R.tgt.ok = false; await lwClose("4시간 이격 " + (A.lg ? "+" : "−") + C.lw.X + "% " + (A.lg ? "숏" : "롱") + " 신호"); }
+    else if (!A && V && C.lw.sig && S.lwX !== V.t) { const lg = V.side > 0, sl = lg ? px <= V.sl : px >= V.sl, tp = hit(lg) && pr(lg, V.e);
+      if (sl || tp) { S.lwX = V.t; saveSt(); await tg(lwEndTxt({ side:V.side, why:sl ? "sl" : "gap", e:V.e, x:px, ret:V.side * (px / V.e - 1) * 100 })); } } }
+  catch (e) { await errOnce("lwfast", "래리 4시간 실시간 확인 오류 — " + e.message); } finally { LWC.busy = false; } }
 
 // ---------- 한 번 확인 (30초마다) ----------
 let BUSY = false, LASTMODE = null;
@@ -1136,6 +1322,8 @@ async function tick(force) {
     try { await guardResumeTick(); } catch (e) {}
     try { await guardCheck(); } catch (e) {}
     if (S.pos && C.key) await watch();
+    for (let k = 0; LWC.busy && k < 40; k++) await sleep(250);                         // 실시간 청산이 진행 중이면 끝날 때까지
+    try { await lwTick(); } catch (e) { await errOnce("lw" + e.message.slice(0, 30), "래리 4시간 확인 중 오류 — " + e.message); }
     try { await closeWatch(); } catch (e) {}
     if (C.mode !== "off") {
       const due = [].concat(C.on.bnf ? W.sig : [], C.on.pat ? W.psig : [], C.on.patx ? W.xsig.patx : [], C.on.fab ? W.xsig.fab : []).filter(s => s.ready && !s.bad && !s.skip && !S.done[s.id]).sort((a, b) => a.due - b.due);
@@ -1199,6 +1387,9 @@ async function statusText() {
   if (C.on.pat) { const ps = W.psig.filter(s => !s.skip).slice(0, 3); L.push("패트릭(BNF 반대, 2일):"); ps.forEach(s => L.push(sigLine(s))); if (!ps.length) L.push("  없음"); }
   for (const st of ["patx", "fab"]) if (C.on[st]) { const xs = W.xsig[st].slice(0, 3); L.push(NM[st] + " " + TFKO[C.xo[st].tf] + "(2일):"); xs.forEach(s => L.push(sigLine(s))); if (!xs.length) L.push("  없음"); }
   { const o = W.osc, d = oscDir(o); L.push("4시간 방향: " + (d >= 1 ? "🟢 롱 우위" : d > 0 ? "🟢 롱 쪽(약함)" : d <= -1 ? "🔴 숏 우위" : d < 0 ? "🔴 숏 쪽(약함)" : "-") + " · " + oscTxt(o) + (o && o.adx1 != null ? " · " + (o.adx1 > 20 ? "추세장" : "횡보장") : "")); }
+  { const R = LWC.R, A = S.lw, V = R && R.cur; L.push("래리 4시간: 신호 알림 " + (C.lw.sig ? "켬" : "끔") + " · 자동 진입 " + (C.on.lw ? "켬 (잔고 " + C.lw.size + "% × " + C.lw.lev + "배)" : "끔"));
+    if (A) L.push("  자동 포지션 " + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 · 진입 " + px1(A.px) + " · 손절 " + px1(A.sl) + (R ? " · 이격 익절 약 " + px1(A.lg ? R.tgt.up : R.tgt.dn) : ""));
+    else if (V) L.push("  지금 신호 " + (V.side > 0 ? "롱" : "숏") + " (" + kst(V.t) + ") 진입 " + px1(V.e) + " · 손절 " + px1(V.sl) + " · 이격 익절 약 " + px1(V.side > 0 ? R.tgt.up : R.tgt.dn)); }
   gStatusLines().forEach(x => L.push(x));
   if (S.log.length) { L.push("최근 기록:"); S.log.slice(0, 3).forEach(l => L.push("  " + kst(l.at) + " " + l.t)); }
   return L.join("\n"); }
@@ -1387,15 +1578,17 @@ async function privRaw(method, p, body) {            // OKX 응답 그대로 (�
   const h = { "OK-ACCESS-KEY":C.key, "OK-ACCESS-SIGN":crypto.createHmac("sha256", C.secret).update(ts + method + p + bs).digest("base64"), "OK-ACCESS-TIMESTAMP":ts, "OK-ACCESS-PASSPHRASE":C.pass, "Content-Type":"application/json" };
   if (C.demo) h["x-simulated-trading"] = "1";
   const r = await fetch(BASE + p, { method, headers:h, body:bs || undefined, signal:AbortSignal.timeout(20000) }); return r.json(); }
+function lwStat() { const R = LWC.R, T = x => ({ side:x.side, t:x.t, e:x.e, sl:x.sl, x:x.x, xt:x.xt, why:x.why, ret:x.ret });
+  return { cfg:C.lw, def:LWD, rng:LWR, pos:S.lw, t4:LWC.t4 || 0, cur:R && R.cur ? T(R.cur) : null, last:R ? R.last : null, tgt:R ? R.tgt : null, next:R ? R.next : null, atr:R ? R.atr : null, trades:R ? R.trades.slice(-6).map(T) : [], why:LWC.why }; }
 function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
   const b = bnfDir(Date.now());
-  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR, guard:C.guard, guardDef:GUARDDEF,
+  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR, gRvi:GRVI, guard:C.guard, guardDef:GUARDDEF,
     gst:(g => ({ streak:g.streak || 0, sst:g.sst || {}, base:g.base || null, baseAt:g.baseAt || 0, tin:g.tin || 0, eq:g.eq || null, eqAt:g.eqAt || 0, dd:g.dd == null ? null : g.dd, tripped:g.tripped || null, re:g.re || {}, last:(g.last || []).slice(0, 6) }))(S.guard || {}),
     xsig:{ patx:W.xsig.patx.slice(0, 5).map(sl), fab:W.xsig.fab.slice(0, 5).map(sl) }, xat:W.xat || 0, xprefs:UPF.at > 0, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
     pend:Object.values(S.pend || {}).map(P => ({ pid:P.pid, kind:P.kind, text:P.text, at:P.at, exp:P.exp })),
-    gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), elog:(S.elog || []).slice(0, 60), gws:{ ok:GWS.ok, n:GWS.subs.size, since:GWS.since, last:GWS.last }, flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc),
+    gp:C.gp, gpos:Object.values(S.gpos || {}), gsig:(S.gsig || []).slice(0, 10), elog:(S.elog || []).slice(0, 60), gws:{ ok:GWS.ok, n:GWS.subs.size, since:GWS.since, last:GWS.last }, flt:C.flt, osc:W.osc || null, odir:oscDir(W.osc), lw:lwStat(),
     str:Object.fromEntries([].concat(W.sig.slice(0, 4), W.psig.filter(s => !s.skip).slice(0, 4), W.xsig.patx.slice(0, 5), W.xsig.fab.slice(0, 5)).map(s => [s.st + (s.tSig + (s.ms || (s.st === "pat" ? M15 : H4))), sigStrength(s.st, s.lg, W.osc)])) }; }
 let ordNoteAt = 0;
 async function apiOrderNote(dev, path, body) {
@@ -1436,10 +1629,15 @@ function startApi() {
         return send(200, { items:cur, now:Date.now() }); }
       if (p === "/api/cfg" && req.method === "POST") { const ch = [];
         if (d.gp && typeof d.gp === "object") { const bad = gpCheck(d.gp); if (bad.length) return send(400, { error:"이격 설정을 저장하지 않았어요 — 범위를 벗어난 값: " + bad.join(", ") }); }
+        if (d.lw && typeof d.lw === "object") { const nm = { lev:"배율", size:"거래당 증거금%", N:"회복 인정 봉 수", sl:"손절 ATR 배수", X:"이격 익절%" }, bad = Object.keys(LWR).filter(k => d.lw[k] != null && !(+d.lw[k] >= LWR[k][0] && +d.lw[k] <= LWR[k][1])).map(k => nm[k] + " " + d.lw[k] + " (" + LWR[k].join("~") + ")"); if (bad.length) return send(400, { error:"래리 4시간 설정을 저장하지 않았어요 — 범위를 벗어난 값: " + bad.join(", ") }); }
         if (["off", "alert", "confirm", "live"].includes(d.mode) && d.mode !== C.mode) { if (d.mode !== "off" && !C.key) return send(400, { error:"서버에 OKX 키가 없어요" }); C.mode = LASTMODE = d.mode; guardResumeCancel(); if (d.mode !== "off") { S.since = Date.now(); markOld(); guardReset(); } ch.push("모드 " + { off:"꺼짐", alert:"알림만", confirm:"확인 후 진입", live:"자동 주문" }[d.mode]); }
         const xs = st => { S.xsince = S.xsince || {}; S.xsince[st] = Date.now(); saveSt(); };          // 켜거나 조건 바꾸기 전 신호로는 안 들어감
         for (const st of ["bnf", "pat", "patx", "fab"]) { if (d.lev && +d.lev[st] >= 1 && +d.lev[st] <= 50 && Math.round(+d.lev[st]) !== lev(st)) { C.lev[st] = Math.round(+d.lev[st]); ch.push(NM[st] + " " + C.lev[st] + "배"); }
           if (d.on && typeof d.on[st] === "boolean" && d.on[st] !== !!C.on[st]) { C.on[st] = d.on[st]; if (S.guard && S.guard.re) delete S.guard.re[st]; if (d.on[st]) { xs(st); if (S.guard && S.guard.sst) S.guard.sst[st] = 0; } ch.push(NM[st] + (d.on[st] ? " 켬" : " 끔")); } }
+        if (d.on && typeof d.on.lw === "boolean" && d.on.lw !== !!C.on.lw) { C.on.lw = d.on.lw; if (S.guard && S.guard.re) delete S.guard.re.lw; if (d.on.lw) { xs("lw"); if (S.guard && S.guard.sst) S.guard.sst.lw = 0; } ch.push(NM.lw + " 자동 진입" + (d.on.lw ? " 켬" : " 끔 (열린 포지션 청산은 계속 관리)")); }
+        if (d.lw && typeof d.lw === "object") { const o = C.lw, bf = JSON.stringify(o); if (typeof d.lw.sig === "boolean") o.sig = d.lw.sig;
+          for (const k of ["lev", "size", "N", "sl", "X"]) if (d.lw[k] != null) o[k] = k === "lev" || k === "N" ? Math.round(+d.lw[k]) : +d.lw[k];
+          if (JSON.stringify(o) !== bf) ch.push(NM.lw + " (신호 알림 " + (o.sig ? "켬" : "끔") + " · 잔고 " + o.size + "% × " + o.lev + "배 · 손절 ATR " + o.sl + "배 · 이격 익절 " + o.X + "% · 회복 " + o.N + "봉)"); }
         if (d.dly && typeof d.dly === "object") for (const st of ["bnf", "pat"]) { if (d.dly[st] == null || !(+d.dly[st] >= 0 && +d.dly[st] <= 50)) continue; const v = clampD(d.dly[st]);
           if (v !== clampD(C.dly[st])) { C.dly[st] = v; W.re = true; xs(st); ch.push(NM[st] + " 신호 뒤 " + v + "봉 기다림"); } }
         if (d.xo && typeof d.xo === "object") for (const st of ["patx", "fab"]) { const x = d.xo[st], o = C.xo[st]; if (!x || typeof x !== "object") continue; const bf = JSON.stringify(o);
@@ -1463,12 +1661,12 @@ function startApi() {
         if (d.gp && typeof d.gp === "object") { const g = d.gp, o = C.gp, num = (v, a, b) => { v = +v; return v >= a && v <= b ? v : null; }; const bf = JSON.stringify(o);
           if (num(g.lev, GPR.lev[0], GPR.lev[1]) != null) o.lev = Math.round(+g.lev); if (num(g.size, GPR.size[0], GPR.size[1]) != null) o.size = +g.size; if (num(g.maxPos, GPR.maxPos[0], GPR.maxPos[1]) != null) o.maxPos = Math.round(+g.maxPos);   // 범위는 GPR 하나로 (예전엔 배율 20 고정이라 50배가 조용히 무시됨)
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
-          if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "rvi", "anyTrend"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
+          if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "anyTrend", "rv"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, GPR.X[0], GPR.X[1]) != null) q.X = +t.X; if (num(t.add, GPR.add[0], GPR.add[1]) != null) q.add = +t.add; if (num(t.tp, GPR.tp[0], GPR.tp[1]) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, GPR.slv[0], GPR.slv[1]) != null) q.slv = +t.slv; }
           if (g.cx && typeof g.cx === "object") o.cx = cxClean(g.cx);
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + ["trend", "btc", "slow"].filter(k => o.flt[k]).length + "/3" + (o.flt.anyTrend ? " · 추세 방향 상관없이" : "") + ")"); }
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + (o.flt.rv ? ["btc", "slow"] : ["trend", "btc", "slow"]).filter(k => o.flt[k]).length + "/" + (o.flt.rv ? 2 : 3) + " · RVI " + (o.flt.rv ? "켬" : "끔") + (o.flt.anyTrend && !o.flt.rv ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
@@ -1498,6 +1696,7 @@ async function run() {
   setInterval(() => tick(false), 30e3);
   setInterval(() => xTick(), 30e3); setTimeout(() => xTick(), 5000);
   setInterval(() => gTick(), 5000);
+  setInterval(() => lwFast(), 5000);
   const bye = () => { out("봇 멈춤"); try { saveSt(); } catch (e) {} process.exit(0); }; process.on("SIGTERM", bye); process.on("SIGINT", bye); }
 function markOldIfFirst() { if (Date.now() - S.since < 120e3) markOld(); }
 async function cli() {
@@ -1512,4 +1711,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
