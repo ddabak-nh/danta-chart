@@ -507,7 +507,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-21 23:53";
+const VERSION = "2026-12-23 04:22";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1461,7 +1461,7 @@ function startApi() {
           if (["sig", "zero", "off"].includes(d.flt.patRvi)) F.patRvi = d.flt.patRvi;
           if (JSON.stringify(F) !== bf) ch.push("신호 강도 필터 (BNF 4H CCI " + (F.bnfCci ? "켬" : "끔") + " · 패트릭 4H RVI " + ({ sig:"시그널선", zero:"0선", off:"끔" }[F.patRvi]) + (F.patAdx ? " + 1H ADX" : "") + ")"); }
         if (d.gp && typeof d.gp === "object") { const g = d.gp, o = C.gp, num = (v, a, b) => { v = +v; return v >= a && v <= b ? v : null; }; const bf = JSON.stringify(o);
-          if (num(g.lev, 1, 20) != null) o.lev = Math.round(+g.lev); if (num(g.size, 1, 100) != null) o.size = +g.size; if (num(g.maxPos, 1, 20) != null) o.maxPos = Math.round(+g.maxPos);
+          if (num(g.lev, GPR.lev[0], GPR.lev[1]) != null) o.lev = Math.round(+g.lev); if (num(g.size, GPR.size[0], GPR.size[1]) != null) o.size = +g.size; if (num(g.maxPos, GPR.maxPos[0], GPR.maxPos[1]) != null) o.maxPos = Math.round(+g.maxPos);   // 범위는 GPR 하나로 (예전엔 배율 20 고정이라 50배가 조용히 무시됨)
           if (typeof g.coins === "string") o.coins = g.coins.toUpperCase().replace(/[^A-Z0-9 ,]/g, "").slice(0, 400);
           if (g.flt && typeof g.flt === "object") for (const fk of ["trend", "btc", "slow", "rvi", "anyTrend"]) if (typeof g.flt[fk] === "boolean") o.flt[fk] = g.flt[fk];
           for (const k of Object.keys(GTF)) { const t = g.tf && g.tf[k]; if (!t) continue; const q = o.tf[k];
