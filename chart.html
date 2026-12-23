@@ -407,7 +407,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-24 02:20", BUILD_NOTE = "\uc774\uaca9 \uc5ed\ucd94\uc138 RVI \ucf1c\uace0 \ub044\uae30(\ubd09\ub9c8\ub2e4 \ubcf4\ub294 RVI \uace0\uc815), \ub798\ub9ac 4\uc2dc\uac04 \uc2e0\ud638\u00b7\uc790\ub3d9 \uc9c4\uc785";
+const BUILD = "2026-12-24 03:04", BUILD_NOTE = "\ub798\ub9ac \ub871\u2605\u00b7\uc20f\u2605 \uc2e0\ud638(\uc9c4\uc785\u00b7\uc190\uc808\u00b7\uc775\uc808 \uc120, \uc9c0\ud45c \uba54\ub274\uc5d0\uc11c \ucf1c\uace0 \ub044\uae30), \uc774\uaca9 RVI \ucf1c\uace0 \ub044\uae30";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -898,6 +898,13 @@ function calc(B, nC, P, X, tfMs) {
 //  진입 = 다음 봉 시작 · 손절 = 진입 ∓ ATR(14)×sl · 익절 = 반대 신호 또는 4시간 이격(EMA25) 반대쪽 X% 신호 중 먼저
 // ====================================================================
 const LWDEF = { N:5, k:0.5, sl:2, X:10, adx:20 };
+// 래리 ★: 래리 신호 중 ① 1시간 RSI14가 신호 쪽으로 65 이상(숏 35 이하) ② 최근 24시간 시장가 체결이 신호 쪽으로 2% 이상 쏠림
+//  TK = 바이낸스 선물 4시간봉 Map(봉 시작 → [거래량, 시장가 매수량]) — 백테스트와 같은 자료 (OKX 체결과는 쏠림 값이 꽤 달라 섞지 않음)
+const LWST = { rsi:65, tk:2 };
+function lwStarCalc(B4, B1, TK) { const r = rsiA(B1.map(b => b.c), 14), m = new Map(); B1.forEach((b, i) => { if (i > 100) m.set(b.t + 3600e3, r[i]); });
+  return B4.map(b => { let v = 0, d = 0, k = 0; for (; k < 6; k++) { const q = TK.get(b.t - k * 14400e3); if (!q || !(q[0] > 0)) break; v += q[0]; d += 2 * q[1] - q[0]; }
+    const x = m.get(b.t + 14400e3), rsi = x == null || isNaN(x) ? null : x, tk = k === 6 ? d / v * 100 : null, ok = rsi != null && tk != null;
+    return { rsi, tk, l:ok && rsi >= LWST.rsi && tk >= LWST.tk, s:ok && rsi <= 100 - LWST.rsi && tk <= -LWST.tk }; }); }
 function lwRun(B4, B1, O) {
   O = Object.assign({}, LWDEF, O || {}); const n = B4.length, H4_ = 14400e3, D_ = 86400e3, H1_ = 3600e3, GA_ = 2 / 26, X = O.X / 100;
   const out = { raw:new Int8Array(n), gs:new Int8Array(n), trades:[], cur:null, last:null, tgt:null, n }; if (n < 60) return out;
@@ -933,7 +940,7 @@ function lwRun(B4, B1, O) {
     if (i < W0) continue;
     const K = chk(i), r = K.l.every(Boolean) ? 1 : K.s.every(Boolean) ? -1 : 0; out.raw[i] = r; if (i === n - 1) out.last = K;
     if (P && r === -P.side) close(c[i], i, "opp", b.t + H4_);
-    if (!P && r) open(r, i); }
+    if (!P && r && (!O.pick || O.pick(i, r))) open(r, i); }      // pick: ★ 신호만 진입 (청산 기준인 반대 신호는 모든 래리 신호)
   if (P) out.cur = out.trades[out.trades.length - 1];
   { const g0 = gap(n - 1); if (Math.abs(g0) < X / 2) armed = true; const ok = armed && Math.abs(g0) < X && !slowN(n - 1);
     out.tgt = { ok, up:trig(e25[n - 1], true), dn:trig(e25[n - 1], false), e:e25[n - 1], gap:g0 * 100 }; }                                  // 지금 진행 중인 봉에서 이격 익절이 나오는 가격
@@ -961,7 +968,7 @@ const DEF = {
   padPct:0.41, tp3Mult:5, flip:true, tagGap:0.5,
   showDv:true, dvPiv:5, dvMax:60, showSum:true, sumLen:20,
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
-  lwOn:true, showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
+  lwOn:true, lwStar:true, showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }, { on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }],
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
   absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
@@ -3913,7 +3920,7 @@ function indRender() {
   const nd = devFor(P.tf);
   $("indBody").innerHTML = (typeof mnMenuHtml === "function" ? mnMenuHtml() : "") + '<div class="fh">⊞ 화면 분할 <small style="font-weight:400;color:#6a6d78">(파란 테두리 = 주문 차트 · 다른 칸을 누르면 그 칸으로 주문)</small></div><div class="irow mcrow">' +
       MCL.map(([k, n, l, t]) => '<button data-mcl="' + k + '" class="' + (mcKey() === k ? "on" : "") + '" title="차트 ' + t + '">' + ({ "1":"▢ 1", "2h":"◫ 2", "2v":"⬒ 2", "3":"◧ 3", "4":"⊞ 4" }[k]) + "</button>").join("") + "</div>" +
-    '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("lwOn", "래리 4시간 신호 (BTC)", "진입가 · 손절가 · 익절 기준 · 어느 봉에서나 보여요") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
+    '<div class="fh">차트 지표</div>' + row("patOn", "패트릭 박스 · 신호") + row("showN", "BNF 신호") + row("showFb", "파비오 신호") + row("lwOn", "래리 4시간 신호 (BTC)", "진입가 · 손절가 · 익절 기준 · 어느 봉에서나 보여요") + row("lwStar", "래리 롱★ · 숏★", P.lwOn ? "1시간 RSI와 24시간 체결 쏠림까지 맞은 신호 · 진입·손절·익절 선" : "위의 래리 4시간 신호를 켜야 보여요") + row("smcOn", "SMC 구조 지도") + row("showDv", "가격-CVD 괴리") + row("axisL", "가격 눈금 왼쪽에 두기", "끄면 오른쪽 · 바꾸면 화면을 다시 불러와요") + row("lgFull", "위 정보 상자 전체 보기", "끄면 EMA25 대비 한 줄만 (시고저종·델타·흡수 숨김)") + row("vpPoc", "보이는 구간 POC 가로줄", G.vpPoc ? "지금 " + fmtP(G.vpPoc) + " · 차트를 옮기거나 확대하면 다시 계산" : "차트를 옮기거나 확대하면 다시 계산") +
     row("absOn", "흡수 태그 + 작은 알림", absStatus(), "iAbsSt") +
     '<div class="irow ndev">⏱ 신호 지연<small>신호가 뜨고 이만큼 지난 봉 마감에 진입 신호·알림 (0 = 바로) · 기본 ' + DLY0 + '봉 · ↺ = 그 칸만 기본값으로</small>' +
       Object.keys(DLYK).map(k => { const v = dlyOf(k); return '<div class="dlyr"><span>' + k + '</span><input data-dk="' + k + '" type="number" step="1" min="0" max="50" value="' + v + '"> 봉' +
@@ -3940,7 +3947,7 @@ function indRender() {
     if (k === "axisL") { setTimeout(() => location.reload(), 150); return; }
     if (k === "sound") { if (P.sound) { await unlockAudio(); playTone(true); } sndBtn(); indRender(); return; }
     if (k.startsWith("pane")) setPanes(); else if (k === "absOn") { ABS.rebuild(); recompute(true); }
-    else if (k === "smcOn" || k === "showDvT") { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(true); }); } else recompute(true); indRender(); });
+    else if (k === "smcOn" || k === "showDvT") { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(true); }); } else recompute(true); if (k === "lwOn" || k === "lwStar") { LWS.stNext = 0; lwPoll(false); } indRender(); });
   const maCh = () => { save(); buildForm(); maSync(); recompute(true); indRender(); };
   M.querySelectorAll("[data-mi]").forEach(el => el.onchange = () => { const m = maList()[+el.dataset.mi], k = el.dataset.mk; if (!m) return;
     if (k === "on") m.on = el.checked; else if (k === "n") { const v = Math.round(+el.value); if (!(v >= 2 && v <= 1000)) return indRender(); m.n = v; } else if (k === "w") m.w = +el.value; else m[k] = el.value; maCh(); });
@@ -5395,7 +5402,8 @@ setInterval(() => { if (!document.hidden) dirPoll(false); }, 60e3);
 // 래리 4시간 신호 (BTC) — 계산은 calc.js lwRun (서버 봇과 같은 식), 여기선 봉 불러오기 · 차트 표시 · 알림 · 서버 카드
 //  신호마다 방향 · 진입가 · 손절가 · 익절 기준을 보여 줌
 // ====================================================================
-const LWS = { b4:[], b1:[], R:null, key:"", t4:0, busy:false, said:{} };
+//  ★ = 래리 신호 중 1시간 RSI와 24시간 체결 쏠림까지 맞은 것 (calc.js lwStarCalc) · 📊 지표 메뉴에서 켜고 끔
+const LWS = { b4:[], b1:[], R:null, key:"", t4:0, busy:false, said:{}, st:null, S:null, sk:"", stNext:0, stErr:"" };
 const lwCfg = () => { const d = OX.srvSt && OX.srvSt.lw && OX.srvSt.lw.cfg; return { N:(d && +d.N) || LWDEF.N, sl:(d && +d.sl) || LWDEF.sl, X:(d && +d.X) || LWDEF.X }; };
 const lwOn = () => !!P.lwOn && P.sym === "BTC" && !EMB;
 async function lwBars(bar, n, keep, ms) {        // 마감된 봉만 · 이미 있으면 새 봉만 이어 붙임
@@ -5405,44 +5413,67 @@ async function lwBars(bar, n, keep, ms) {        // 마감된 봉만 · 이미 �
   if (old && +D[D.length - 1][0] <= old + ms) keep.forEach(b => { if (!m.has(b.t)) m.set(b.t, b); });
   else while (m.size < n && D.length) { D = await get("history-candles", D[D.length - 1][0]); add(D); }
   return [...m.values()].sort((a, b) => a.t - b.t).slice(-n); }
+// 시장가 체결량: 바이낸스 선물 4시간봉 → 안 되면 서버 봇이 받아 둔 같은 자료
+async function lwTakers(t4) { const need = t4 - 14400e3, mk = D => { const m = new Map(); D.forEach(r => { if (+r[0] <= need) m.set(+r[0], [+r[1], +r[2]]); }); if (!m.has(need)) throw new Error("마지막 봉이 아직 없어요"); return m; };
+  try { const r = await fetch("https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=620", { signal:AbortSignal.timeout(8000) }), j = await r.json(); if (!Array.isArray(j)) throw new Error("바이낸스 " + r.status); return mk(j.map(x => [x[0], x[5], x[9]])); }
+  catch (e) { if (typeof isSrv === "function" && isSrv()) { const j = await srvApi("/api/lwtk"); if (j && j.rows) return mk(j.rows); } throw e; } }
+async function lwStarLoad(ck) {        // 바뀐 게 있으면 true
+  const k = LWS.t4 + "|" + ck; if (!P.lwStar || !LWS.R || LWS.sk === k || Date.now() < LWS.stNext) return false; LWS.stNext = Date.now() + 60e3;
+  try { const st = lwStarCalc(LWS.b4, LWS.b1, await lwTakers(LWS.t4)); LWS.S = lwRun(LWS.b4, LWS.b1, Object.assign({}, lwCfg(), { pick:(i, r) => r > 0 ? st[i].l : st[i].s })); LWS.st = new Map(LWS.b4.map((b, i) => [b.t + 14400e3, st[i]])); LWS.sk = k; LWS.stErr = ""; }
+  catch (e) { LWS.stErr = "체결 자료를 못 불러왔어요 (1분 뒤 다시)"; }
+  return true; }
+// 차트에 보일 신호: 래리 신호 + ★ (★만 따로 난 신호는 앞선 래리 신호가 진행 중일 때 조건이 새로 맞은 것)
+function lwAll() { const L = LWS.R, A = L ? L.trades : [], Z = P.lwStar && LWS.S ? LWS.S.trades : []; if (!Z.length) return A.map(T => Object.assign({}, T, { star:false }));
+  const m = new Map(Z.map(T => [T.t, T])), o = A.map(T => { const z = m.get(T.t), hit = !!z && z.side === T.side; if (hit) m.delete(T.t); return Object.assign({}, T, { star:hit }); }); m.forEach(T => o.push(Object.assign({}, T, { star:true }))); return o.sort((a, b) => a.t - b.t); }
+const lwCur = () => { const a = lwAll().filter(T => T.xt == null); return a.find(T => T.star) || a[0] || null; };        // 지금 진행 중인 신호 (★ 먼저)
+const lwStarTxt = T => { if (!P.lwStar) return ""; const s = LWS.st && LWS.st.get(T.t), lg = T.side > 0, ck = (a, t) => '<span class="' + (a ? "lwok" : "lwno") + '">' + (a ? "✓" : "✗") + " " + t + "</span>";
+  if (!s || s.rsi == null || s.tk == null) return LWS.stErr ? "확인 못 함 — " + LWS.stErr : "";
+  return ck(lg ? s.rsi >= LWST.rsi : s.rsi <= 100 - LWST.rsi, "1시간 RSI " + s.rsi.toFixed(0) + " (" + (lg ? LWST.rsi + " 이상" : 100 - LWST.rsi + " 이하") + ")") + "<br>" + ck(lg ? s.tk >= LWST.tk : s.tk <= -LWST.tk, "24시간 체결 " + (s.tk >= 0 ? "매수" : "매도") + " 쪽 " + Math.abs(s.tk).toFixed(1) + "% (" + (lg ? "매수" : "매도") + " 쪽 " + LWST.tk + "% 이상)"); };
 async function lwPoll(force) {
   if (!lwOn() || LWS.busy) return; const H = 14400e3, now = Date.now(), nx = LWS.t4 ? LWS.t4 + H + 8e3 : 0, c = lwCfg(), ck = c.N + "|" + c.sl + "|" + c.X;
-  if (LWS.R && now < nx && LWS.key === ck && !force) return; LWS.busy = true;
+  if (LWS.R && now < nx && LWS.key === ck && !force) { if (P.lwStar && LWS.sk !== LWS.t4 + "|" + ck) { LWS.busy = true; try { const had = !!LWS.S; if (await lwStarLoad(ck)) { lwList(had); if (G.bars.length) recompute(false); } } finally { LWS.busy = false; } } return; } LWS.busy = true;
   try { if (!LWS.R || now >= nx) { LWS.b4 = await lwBars("4H", 600, LWS.b4, H); LWS.b1 = await lwBars("1H", 2400, LWS.b1, 3600e3); }
     const t4 = LWS.b4[LWS.b4.length - 1].t + H; if (LWS.b1[LWS.b1.length - 1].t + 3600e3 < t4) return;      // 1시간봉이 아직 안 닫힘 → 잠시 뒤
-    if (LWS.R && t4 === LWS.t4 && LWS.key === ck) return; const first = !LWS.R; LWS.R = lwRun(LWS.b4, LWS.b1, c); LWS.t4 = t4; LWS.key = ck;
+    if (LWS.R && t4 === LWS.t4 && LWS.key === ck) return; const first = !LWS.R; LWS.R = lwRun(LWS.b4, LWS.b1, c); LWS.t4 = t4; LWS.key = ck; LWS.stNext = 0; await lwStarLoad(ck);
     lwList(!first);
     if (G.bars.length) recompute(false); lwCardRe();
   } catch (e) {} finally { LWS.busy = false; } }
 // 신호 목록·알림: 새로 마감된 4시간봉의 신호만 알림 (나머지는 조용히 목록에)
-function lwList(live) { for (const T of LWS.R.trades.slice(-8)) pushEvent({ t:T.t, kind:"래리", side:T.side, text:lwLine(T), d:T.xt == null ? { e:T.e, sl:T.sl, tp:lwTgt(T.side) } : null }, !!live && T.t === LWS.t4); }
+function lwList(live) { const all = lwAll(), ts = new Set(all.map(T => T.t)); for (let i = G.evList.length - 1; i >= 0; i--) { const e = G.evList[i]; if (e.kind === "래리" && !ts.has(e.t)) { G.seen.delete("래리|" + e.t + "|" + e.text); G.evList.splice(i, 1); } }      // ★를 끄면 ★만 따로 난 신호는 목록에서 뺌
+  for (const T of all.slice(-8)) { const k = "래리|" + T.t + "|" + lwLine(T); if (!G.seen.has(k)) { for (let i = G.evList.length - 1; i >= 0; i--) if (G.evList[i].kind === "래리" && G.evList[i].t === T.t) { G.seen.delete("래리|" + T.t + "|" + G.evList[i].text); G.evList.splice(i, 1); } }      // 같은 신호의 예전 문구(★ 확인 전)는 바꿔 끼움
+  pushEvent({ t:T.t, kind:"래리", side:T.side, text:lwLine(T), d:T.xt == null ? { e:T.e, sl:T.sl, tp:lwTgt(T.side) } : null }, !!live && T.t === LWS.t4); } }
 const lwTgt = side => { const g = LWS.R && LWS.R.tgt; return g ? (side > 0 ? g.up : g.dn) : 0; };
 const lwPc = (a, b) => (a >= b ? "+" : "−") + Math.abs((a / b - 1) * 100).toFixed(1) + "%";
 const lwP = x => (+x).toLocaleString("en-US", { minimumFractionDigits:1, maximumFractionDigits:1 });
 const LWWHY = { sl:"손절", opp:"반대 신호", gap:"이격 익절" };
-const lwLine = T => (T.side > 0 ? "롱" : "숏") + " · 진입 " + lwP(T.e) + " · 손절 " + lwP(T.sl) + " (" + lwPc(T.sl, T.e) + ") · 익절: 반대 신호 또는 4시간 이격 " + (T.side > 0 ? "+" : "−") + lwCfg().X + "% 신호 중 먼저";
-function lwInfo(T, tgt, X) { const lg = T.side > 0;            // 신호 한 개 설명 (카드·태그 공용)
-  return '<table class="mt lwt"><tr><td>방향</td><td><b class="' + (lg ? "up" : "dn") + '">' + (lg ? "🟢 롱" : "🔴 숏") + "</b> <small>" + hm(T.t) + "</small></td></tr><tr><td>진입 가격</td><td><b>" + lwP(T.e) + "</b></td></tr>" +
+const lwNm = T => (T.side > 0 ? "롱" : "숏") + (T.star ? "★" : "");
+const lwLine = T => lwNm(T) + " · 진입 " + lwP(T.e) + " · 손절 " + lwP(T.sl) + " (" + lwPc(T.sl, T.e) + ") · 익절: 반대 신호 또는 4시간 이격 " + (T.side > 0 ? "+" : "−") + lwCfg().X + "% 신호 중 먼저";
+function lwInfo(T, tgt, X, sx) { const lg = T.side > 0;            // 신호 한 개 설명 (카드·태그 공용) · sx = ★ 조건 설명
+  return '<table class="mt lwt"><tr><td>방향</td><td><b class="' + (lg ? "up" : "dn") + '">' + (lg ? "🟢 롱" : "🔴 숏") + (T.star ? "★" : "") + "</b> <small>" + hm(T.t) + "</small></td></tr><tr><td>진입 가격</td><td><b>" + lwP(T.e) + "</b></td></tr>" +
     '<tr><td>손절 가격</td><td><b class="dn">' + lwP(T.sl) + "</b> <small>" + lwPc(T.sl, T.e) + "</small></td></tr>" +
     (T.xt == null ? "<tr><td>익절 기준</td><td>둘 중 먼저<br>① 래리 " + (lg ? "숏" : "롱") + " 신호가 나올 때<br>② 4시간 이격 " + (lg ? "+" : "−") + X + "% " + (lg ? "숏" : "롱") + " 신호 <small>(지금 약 " + lwP(tgt) + ")</small></td></tr>"
-      : "<tr><td>끝</td><td>" + (LWWHY[T.why] || "") + " " + lwP(T.x) + ' <b class="' + (T.ret >= 0 ? "up" : "dn") + '">' + (T.ret >= 0 ? "+" : "−") + Math.abs(T.ret).toFixed(1) + "%</b></td></tr>") + "</table>"; }
+      : "<tr><td>끝</td><td>" + (LWWHY[T.why] || "") + " " + lwP(T.x) + ' <b class="' + (T.ret >= 0 ? "up" : "dn") + '">' + (T.ret >= 0 ? "+" : "−") + Math.abs(T.ret).toFixed(1) + "%</b></td></tr>") + (sx ? "<tr><td>★ 조건</td><td>" + sx + "</td></tr>" : "") + "</table>"; }
 // ---------- 차트에 그리기 (어느 봉으로 보든 그 시각 봉에) ----------
 function lwDraw(R, B) {
   const L = LWS.R; if (!L || !lwOn() || !B.length) return; const ms = TFS[P.tf].ms, t0 = B[0].t, n = B.length;
   const at = t => { if (t < t0) return -1; let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m].t <= t) lo = m; else hi = m - 1; } return lo; };
   lwList(false);
-  for (const T of L.trades) { const lg = T.side > 0, i = at(T.t);
-    if (i >= 0) R.labels.push({ x:i, yloc:lg ? "below" : "above", text:"래리 " + (lg ? "롱" : "숏"), style:lg ? "up" : "down", bg:lg ? "rgba(0,121,107,0.92)" : "rgba(173,20,87,0.92)", fg:"#fff", size:"small", sig:{ kind:"래리", side:T.side, lw:T, t:T.t, d:{ e:T.e, sl:T.sl, tp:lwTgt(T.side) } } });
+  const all = lwAll(), sg = (x1, x2, y, color, st) => R.segs.push({ x1, y1:y, x2, y2:y, color, w:1, st }), lb = (x, y, text, bg, fg) => R.labels.push({ x, y, text, style:"left", bg, fg, size:"tiny" });
+  for (const T of all) { const lg = T.side > 0, i = at(T.t);
+    if (T.star && T.xt != null && at(T.xt) >= 0) { const a = Math.max(0, i), z = Math.max(at(T.xt), a + 1);       // 끝난 ★: 진입부터 끝까지 진입가·손절가·(이격 익절이면) 익절가
+      sg(a, z, T.e, "rgba(0,121,107,0.6)", "dotted"); sg(a, z, T.sl, "rgba(242,54,69,0.6)", "dashed"); lb(z, T.e, "★ 진입 " + lwP(T.e), "rgba(0,121,107,0.12)", "#00695c"); lb(z, T.sl, "★ 손절 " + lwP(T.sl), "rgba(242,54,69,0.10)", "#c62828");
+      if (T.why !== "sl") { sg(a, z, T.x, "rgba(34,150,90,0.6)", "dashed"); lb(z, T.x, "★ " + (T.why === "gap" ? "이격 익절 " : "반대 신호 청산 ") + lwP(T.x), "rgba(34,150,90,0.12)", "#1b5e20"); } }
+    if (i >= 0) R.labels.push({ x:i, yloc:lg ? "below" : "above", text:"래리 " + lwNm(T), style:lg ? "up" : "down", bg:lg ? "rgba(0,121,107,0.92)" : "rgba(173,20,87,0.92)", fg:T.star ? "#ffe57f" : "#fff", size:"small", sig:{ kind:"래리", side:T.side, lw:T, t:T.t, d:{ e:T.e, sl:T.sl, tp:lwTgt(T.side) } } });
     if (T.xt != null) { const j = at(T.xt); if (j >= 0) R.labels.push({ x:j, yloc:lg ? "above" : "below", text:LWWHY[T.why] + " " + (T.ret >= 0 ? "+" : "−") + Math.abs(T.ret).toFixed(1) + "%", style:lg ? "down" : "up", bg:T.ret >= 0 ? "rgba(0,121,107,0.16)" : "rgba(242,54,69,0.14)", fg:T.ret >= 0 ? "#00695c" : "#c62828", size:"tiny", sig:{ kind:"래리", side:T.side, lw:T, t:T.t, d:{} } }); } }
-  const T = L.cur; if (!T) return; const lg = T.side > 0, x1 = Math.max(0, at(T.t)), x2 = n + 3, tp = lwTgt(T.side); let end = "";
+  const T = lwCur(); if (!T) return; const s_ = T.star ? "★" : "래리", lg = T.side > 0, x1 = Math.max(0, at(T.t)), x2 = n + 3, tp = lwTgt(T.side); let end = "";
   for (let k = at(LWS.t4); k >= 0 && k < n && !end; k++) if (B[k].t >= LWS.t4 || ms >= 14400e3) { if (lg ? B[k].l <= T.sl : B[k].h >= T.sl) end = "손절가 닿음"; else if (L.tgt.ok && (lg ? B[k].h >= tp : B[k].l <= tp)) end = "이격 익절 닿음"; }
   const ln = (y, color, st, text, bg, fg) => { R.segs.push({ x1, y1:y, x2, y2:y, color, w:1, st }); R.labels.push({ x:x2, y, text, style:"left", bg, fg, size:"tiny" }); };
-  ln(T.e, "rgba(0,121,107,0.75)", "dotted", "래리 " + (lg ? "롱" : "숏") + " 진입 " + lwP(T.e) + (end ? " · " + end : ""), "rgba(0,121,107,0.14)", "#00695c"); if (end) return;
-  ln(T.sl, "rgba(242,54,69,0.75)", "dashed", "래리 손절 " + lwP(T.sl), "rgba(242,54,69,0.14)", "#c62828");
-  if (L.tgt.ok) ln(tp, "rgba(34,150,90,0.75)", "dashed", "래리 익절 " + lwP(tp), "rgba(34,150,90,0.14)", "#1b5e20"); }
+  ln(T.e, "rgba(0,121,107,0.75)", "dotted", (T.star ? "" : "래리 ") + lwNm(T) + " 진입 " + lwP(T.e) + (end ? " · " + end : L.tgt.ok ? "" : " · 익절은 반대 래리 신호"), "rgba(0,121,107,0.14)", "#00695c"); if (end) return;
+  ln(T.sl, "rgba(242,54,69,0.75)", "dashed", s_ + " 손절 " + lwP(T.sl) + " (" + lwPc(T.sl, T.e) + ")", "rgba(242,54,69,0.14)", "#c62828");
+  if (L.tgt.ok) ln(tp, "rgba(34,150,90,0.75)", "dashed", s_ + " 익절 " + lwP(tp) + " 또는 반대 신호", "rgba(34,150,90,0.14)", "#1b5e20"); }
 function lwTap(s) { const T = s.lw, X = lwCfg().X, tgt = lwTgt(T.side);
-  if (T.xt != null) return toast("<b>래리 4시간 신호 (끝남)</b>" + lwInfo(T, tgt, X), T.ret >= 0 ? "up" : "dn", null, 9000);
-  oxConfirm("래리 4시간 신호 (BTC)", lwInfo(T, tgt, X) + '<div class="note">아래를 누르면 이 손절가와 이격 익절가로 주문 칸을 채워요 (주문은 아직 안 나가요). 신호가 난 뒤 시간이 지났으면 지금 가격을 다시 확인하세요.</div>', "주문 칸 채우기", () => oxFill(T.side, { e:T.e, sl:T.sl, tp:tgt }, "래리 4시간")); }
+  if (T.xt != null) return toast("<b>래리 4시간 신호 (끝남)</b>" + lwInfo(T, tgt, X, lwStarTxt(T)), T.ret >= 0 ? "up" : "dn", null, 9000);
+  oxConfirm("래리 4시간 " + lwNm(T) + " 신호 (BTC)", lwInfo(T, tgt, X, lwStarTxt(T)) + '<div class="note">아래를 누르면 이 손절가와 이격 익절가로 주문 칸을 채워요 (주문은 아직 안 나가요). 신호가 난 뒤 시간이 지났으면 지금 가격을 다시 확인하세요.</div>', "주문 칸 채우기", () => oxFill(T.side, { e:T.e, sl:T.sl, tp:tgt }, "래리 4시간")); }
 setInterval(() => lwPoll(false), 15e3); setTimeout(() => lwPoll(false), 6000);
 
 // ---------- 🤖 서버 카드: 신호 + 자동 진입 ----------

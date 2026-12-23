@@ -498,6 +498,13 @@ function calc(B, nC, P, X, tfMs) {
 //  진입 = 다음 봉 시작 · 손절 = 진입 ∓ ATR(14)×sl · 익절 = 반대 신호 또는 4시간 이격(EMA25) 반대쪽 X% 신호 중 먼저
 // ====================================================================
 const LWDEF = { N:5, k:0.5, sl:2, X:10, adx:20 };
+// 래리 ★: 래리 신호 중 ① 1시간 RSI14가 신호 쪽으로 65 이상(숏 35 이하) ② 최근 24시간 시장가 체결이 신호 쪽으로 2% 이상 쏠림
+//  TK = 바이낸스 선물 4시간봉 Map(봉 시작 → [거래량, 시장가 매수량]) — 백테스트와 같은 자료 (OKX 체결과는 쏠림 값이 꽤 달라 섞지 않음)
+const LWST = { rsi:65, tk:2 };
+function lwStarCalc(B4, B1, TK) { const r = rsiA(B1.map(b => b.c), 14), m = new Map(); B1.forEach((b, i) => { if (i > 100) m.set(b.t + 3600e3, r[i]); });
+  return B4.map(b => { let v = 0, d = 0, k = 0; for (; k < 6; k++) { const q = TK.get(b.t - k * 14400e3); if (!q || !(q[0] > 0)) break; v += q[0]; d += 2 * q[1] - q[0]; }
+    const x = m.get(b.t + 14400e3), rsi = x == null || isNaN(x) ? null : x, tk = k === 6 ? d / v * 100 : null, ok = rsi != null && tk != null;
+    return { rsi, tk, l:ok && rsi >= LWST.rsi && tk >= LWST.tk, s:ok && rsi <= 100 - LWST.rsi && tk <= -LWST.tk }; }); }
 function lwRun(B4, B1, O) {
   O = Object.assign({}, LWDEF, O || {}); const n = B4.length, H4_ = 14400e3, D_ = 86400e3, H1_ = 3600e3, GA_ = 2 / 26, X = O.X / 100;
   const out = { raw:new Int8Array(n), gs:new Int8Array(n), trades:[], cur:null, last:null, tgt:null, n }; if (n < 60) return out;
@@ -533,7 +540,7 @@ function lwRun(B4, B1, O) {
     if (i < W0) continue;
     const K = chk(i), r = K.l.every(Boolean) ? 1 : K.s.every(Boolean) ? -1 : 0; out.raw[i] = r; if (i === n - 1) out.last = K;
     if (P && r === -P.side) close(c[i], i, "opp", b.t + H4_);
-    if (!P && r) open(r, i); }
+    if (!P && r && (!O.pick || O.pick(i, r))) open(r, i); }      // pick: ★ 신호만 진입 (청산 기준인 반대 신호는 모든 래리 신호)
   if (P) out.cur = out.trades[out.trades.length - 1];
   { const g0 = gap(n - 1); if (Math.abs(g0) < X / 2) armed = true; const ok = armed && Math.abs(g0) < X && !slowN(n - 1);
     out.tgt = { ok, up:trig(e25[n - 1], true), dn:trig(e25[n - 1], false), e:e25[n - 1], gap:g0 * 100 }; }                                  // 지금 진행 중인 봉에서 이격 익절이 나오는 가격
@@ -547,7 +554,7 @@ const DEF = {
   padPct:0.41, tp3Mult:5, flip:true, tagGap:0.5,
   showDv:true, dvPiv:5, dvMax:60, showSum:true, sumLen:20,
   smcOn:true, smcTf:"", smcLen:5, smcVol:1.5, smcFilt:true, smcBg:true,
-  lwOn:true, showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
+  lwOn:true, lwStar:true, showN:true, nDev:3, nShort:true, nWin:30, showE25:true, showDvT:true, dvTf:"",
   mas:[{ on:true, t:"EMA", n:20, c:"#2962FF" }, { on:true, t:"EMA", n:60, c:"#089981" }, { on:true, t:"EMA", n:120, c:"#E91E63" }, { on:false, t:"SMA", n:200, c:"#795548" }, { on:false, t:"EMA", n:5, c:"#FF9800" }, { on:true, t:"VWMA", n:100, c:"#B8860B", w:2 }],
   showFb:true, fPiv:10, fRR:4, fSess:true, fDraw:true,
   absOn:true, absSec:60, absK:3, absLoc:true, absAuto:false, absFill:"auto", vpPoc:true, lgFull:false, axisL:true, sigDelay:7, absRR:2, absBuf:0.05, paneRsi:true, paneDelta:true,
@@ -555,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-24 02:20";
+const VERSION = "2026-12-24 03:04";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1198,7 +1205,17 @@ function gStatusLines() {
 //   익절·청산: 반대 래리 신호(4시간봉 마감) 또는 4시간 이격 반대쪽 X% 신호(실시간) 중 먼저 → 이 전략이 산 수량만 시장가로 정리
 //   모드가 꺼짐·알림만이어도 이미 열린 래리 포지션의 청산은 계속 관리 · 다른 전략·직접 연 포지션은 건드리지 않음
 // ====================================================================
-const LWC = { b1:[], R:null, key:"", busy:false, why:"" };
+const LWC = { b1:[], R:null, key:"", busy:false, why:"", tk:[], st:null, S:null, sk:"", stNext:0 };
+const BNF_ = process.env.BN_BASE || "https://fapi.binance.com";
+// ★ 확인용 시장가 체결량 (바이낸스 선물 4시간봉 · 공개 자료) — 못 받아도 신호·자동 진입에는 영향 없음, 1분 뒤 다시
+async function lwStarLoad() { if (!LWC.R || LWC.sk === LWC.key || Date.now() < LWC.stNext) return; LWC.stNext = Date.now() + 60e3;
+  try { const r = await fetch(BNF_ + "/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=620", { signal:AbortSignal.timeout(6000) }), j = await r.json(); if (!Array.isArray(j)) throw new Error("바이낸스 " + r.status);
+    const rows = j.filter(x => +x[0] <= LWC.t4 - H4).map(x => [+x[0], +x[5], +x[9]]); if (!rows.length || rows[rows.length - 1][0] !== LWC.t4 - H4) throw new Error("마지막 4시간봉이 아직 없어요");
+    const B = W.b4.slice(-600), st = lwStarCalc(B, LWC.b1, new Map(rows.map(x => [x[0], [x[1], x[2]]]))); LWC.S = lwRun(B, LWC.b1, { N:C.lw.N, sl:C.lw.sl, X:C.lw.X, pick:(i, r) => r > 0 ? st[i].l : st[i].s });
+    LWC.tk = rows; LWC.st = new Map(B.map((b, i) => [b.t + H4, st[i]])); LWC.sk = LWC.key; }
+  catch (e) { if (LWC.stLog !== LWC.key) { LWC.stLog = LWC.key; console.log("래리 ★ 확인 자료: " + e.message); } } }
+const lwStarOf = (t, side) => { const q = LWC.st && LWC.st.get(t); return !q || q.rsi == null || q.tk == null ? null : { ok:side > 0 ? q.l : q.s, rsi:q.rsi, tk:q.tk }; };
+const lwStarTxt = z => z ? (z.ok ? "★ 조건도 맞음" : "★ 아님") + " — 1시간 RSI " + z.rsi.toFixed(0) + " · 24시간 체결 " + (z.tk >= 0 ? "매수" : "매도") + " 쪽 " + Math.abs(z.tk).toFixed(1) + "%" : "★ 확인 못 함 (체결 자료를 못 받음)";
 const lwNeed = () => !!(C.lw.sig || C.on.lw || S.lw);
 const lwKey = t4 => t4 + "|" + C.lw.N + "|" + C.lw.sl + "|" + C.lw.X;
 const lwPct = (a, b) => (a >= b ? "+" : "−") + Math.abs((a / b - 1) * 100).toFixed(1) + "%";
@@ -1214,7 +1231,7 @@ async function lwLoad() {                     // 4시간봉 + 1시간봉이 둘 
   LWC.R = lwRun(W.b4.slice(-600), LWC.b1, { N:C.lw.N, sl:C.lw.sl, X:C.lw.X }); LWC.key = lwKey(t4); LWC.t4 = t4; return true; }
 const lwTpTxt = (lg, R) => "익절 기준 — 둘 중 먼저\n ① 래리 " + (lg ? "숏" : "롱") + " 신호가 나올 때 (4시간봉 마감)\n ② 4시간 이격 " + (lg ? "+" : "−") + C.lw.X + "% " + (lg ? "숏" : "롱") + " 신호 (지금 기준 약 " + px1(lg ? R.tgt.up : R.tgt.dn) + ")";
 const lwWhyTxt = (lg, K) => "%R " + K.wr.toFixed(0) + " (" + (lg ? "−80 돌파 뒤 −50 위" : "−20 이탈 뒤 −50 아래") + ") · 기준선 " + px1(lg ? K.up : K.dn) + (lg ? " 위" : " 아래") + " 마감 · RVI " + f2(K.rvi) + (lg ? " > " : " < ") + f2(K.sig) + " · 1H ADX " + K.adx.toFixed(0);
-function lwSigTxt(s, R) { return "📣 [래리 4시간 신호] " + (s.lg ? "🟢 롱" : "🔴 숏") + " BTC\n진입가 약 " + px1(s.close) + " (지금 시장가)\n손절 " + px1(s.sl) + " (" + lwPct(s.sl, s.close) + " · ATR " + C.lw.sl + "배)\n" + lwTpTxt(s.lg, R) + "\n근거: " + lwWhyTxt(s.lg, R.last); }
+function lwSigTxt(s, R) { const z = lwStarOf(s.due, s.lg ? 1 : -1); return "📣 [래리 4시간 신호] " + (s.lg ? "🟢 롱" : "🔴 숏") + (z && z.ok ? "★" : "") + " BTC\n진입가 약 " + px1(s.close) + " (지금 시장가)\n손절 " + px1(s.sl) + " (" + lwPct(s.sl, s.close) + " · ATR " + C.lw.sl + "배)\n" + lwTpTxt(s.lg, R) + "\n근거: " + lwWhyTxt(s.lg, R.last) + "\n" + lwStarTxt(z); }
 function lwSigOf(R, t4) { const r = R.raw[R.n - 1]; if (!r) return null; const c = W.b4[W.b4.length - 1].c, lg = r > 0; return { st:"lw", id:"L" + t4, lg, close:c, sl:c - r * C.lw.sl * R.atr, atr:R.atr, tSig:t4 - H4, due:t4, ready:true, ms:H4 }; }
 async function lwTick() {
   if (!lwNeed()) return; if (!await lwLoad()) return;
@@ -1224,9 +1241,12 @@ async function lwTick() {
       for (let i = R.n - 1; i >= 0 && B[i].t + H4 > A.t4; i--) { if (R.raw[i] === -q) out_ = "반대(" + (A.lg ? "숏" : "롱") + ") 신호"; else if (R.gs[i] === -q && !out_ && q * (B[i].c - A.px) > 0) out_ = "4시간 이격 " + C.lw.X + "% 신호"; }
       if (out_) await lwClose(out_); } }
   // ---- 신호 알림 (새로 마감된 4시간봉에서만 한 번) ----
+  if (C.lw.sig) await lwStarLoad();
   if (S.lwT !== t4) { const first = !S.lwT; S.lwT = t4; saveSt();
     if (C.lw.sig && !first && Date.now() - t4 < 2 * 36e5) { const T = R.trades[R.trades.length - 1], e = R.trades.filter(x => x.xt != null && x.xt > t4 - H4 && x.xt <= t4 || x.xt === t4 - H4).slice(-1)[0];
       if (e && S.lwX !== e.t && !(A && A.lg === e.side > 0)) { S.lwX = e.t; await tg(lwEndTxt(e)); }
+      const Z = LWC.sk === LWC.key && LWC.S ? LWC.S.trades[LWC.S.trades.length - 1] : null;      // 앞선 래리 신호가 진행 중일 때 ★ 조건이 새로 맞은 것
+      if (Z && Z.t === t4 && s && !(T && T.t === t4)) await tg(lwSigTxt(s, R) + "\n앞선 래리 신호가 아직 진행 중인데 ★ 조건이 새로 맞았어요 (알림만)");
       if (T && T.t === t4 && s) await tg(lwSigTxt(s, R) + "\n" + (C.on.lw ? C.mode === "live" ? "🤖 자동 진입: 켜짐 → 바로 주문해요" : C.mode === "confirm" ? "🤖 자동 진입: 확인 후 진입" : "🤖 자동 진입은 켜져 있지만 서버 모드가 '" + MODEKO[C.mode] + "'이라 주문은 안 해요" : "🤖 자동 진입: 꺼짐 (신호만)")); } }
   // ---- 자동 진입 ----
   if (!s) LWC.why = "";
@@ -1389,7 +1409,7 @@ async function statusText() {
   { const o = W.osc, d = oscDir(o); L.push("4시간 방향: " + (d >= 1 ? "🟢 롱 우위" : d > 0 ? "🟢 롱 쪽(약함)" : d <= -1 ? "🔴 숏 우위" : d < 0 ? "🔴 숏 쪽(약함)" : "-") + " · " + oscTxt(o) + (o && o.adx1 != null ? " · " + (o.adx1 > 20 ? "추세장" : "횡보장") : "")); }
   { const R = LWC.R, A = S.lw, V = R && R.cur; L.push("래리 4시간: 신호 알림 " + (C.lw.sig ? "켬" : "끔") + " · 자동 진입 " + (C.on.lw ? "켬 (잔고 " + C.lw.size + "% × " + C.lw.lev + "배)" : "끔"));
     if (A) L.push("  자동 포지션 " + (A.lg ? "롱 " : "숏 ") + A.sz + "계약 · 진입 " + px1(A.px) + " · 손절 " + px1(A.sl) + (R ? " · 이격 익절 약 " + px1(A.lg ? R.tgt.up : R.tgt.dn) : ""));
-    else if (V) L.push("  지금 신호 " + (V.side > 0 ? "롱" : "숏") + " (" + kst(V.t) + ") 진입 " + px1(V.e) + " · 손절 " + px1(V.sl) + " · 이격 익절 약 " + px1(V.side > 0 ? R.tgt.up : R.tgt.dn)); }
+    else if (V) L.push("  지금 신호 " + (V.side > 0 ? "롱" : "숏") + ((lwStarOf(V.t, V.side) || {}).ok ? "★" : "") + " (" + kst(V.t) + ") 진입 " + px1(V.e) + " · 손절 " + px1(V.sl) + " · 이격 익절 약 " + px1(V.side > 0 ? R.tgt.up : R.tgt.dn)); }
   gStatusLines().forEach(x => L.push(x));
   if (S.log.length) { L.push("최근 기록:"); S.log.slice(0, 3).forEach(l => L.push("  " + kst(l.at) + " " + l.t)); }
   return L.join("\n"); }
@@ -1578,7 +1598,7 @@ async function privRaw(method, p, body) {            // OKX 응답 그대로 (�
   const h = { "OK-ACCESS-KEY":C.key, "OK-ACCESS-SIGN":crypto.createHmac("sha256", C.secret).update(ts + method + p + bs).digest("base64"), "OK-ACCESS-TIMESTAMP":ts, "OK-ACCESS-PASSPHRASE":C.pass, "Content-Type":"application/json" };
   if (C.demo) h["x-simulated-trading"] = "1";
   const r = await fetch(BASE + p, { method, headers:h, body:bs || undefined, signal:AbortSignal.timeout(20000) }); return r.json(); }
-function lwStat() { const R = LWC.R, T = x => ({ side:x.side, t:x.t, e:x.e, sl:x.sl, x:x.x, xt:x.xt, why:x.why, ret:x.ret });
+function lwStat() { const R = LWC.R, T = x => ({ star:!!(lwStarOf(x.t, x.side) || {}).ok, side:x.side, t:x.t, e:x.e, sl:x.sl, x:x.x, xt:x.xt, why:x.why, ret:x.ret });
   return { cfg:C.lw, def:LWD, rng:LWR, pos:S.lw, t4:LWC.t4 || 0, cur:R && R.cur ? T(R.cur) : null, last:R ? R.last : null, tgt:R ? R.tgt : null, next:R ? R.next : null, atr:R ? R.atr : null, trades:R ? R.trades.slice(-6).map(T) : [], why:LWC.why }; }
 function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
@@ -1619,6 +1639,7 @@ function startApi() {
         if (!v.token) return send(200, { status:"wait" }); PAIR.delete(p.slice(10)); return send(200, { status:"ok", token:v.token, name:v.name }); }
       const dev = devOf(req); if (!dev) return send(401, { error:"이 기기는 서버에 연결 승인이 안 됐어요" });
       if (p === "/api/status") return send(200, apiStatus());
+      if (p === "/api/lwtk") return send(200, { t4:LWC.t4 || 0, rows:LWC.tk });      // 차트가 바이낸스에 직접 못 붙을 때 ★ 계산용 (공개 시세)
       if (p === "/api/confirm" && req.method === "POST") return send(200, { msg:await decide(String(d.pid || ""), d.act === "go" ? "go" : "no", "차트(" + dev.name + ")") });
       if (p === "/api/prefs") {                 // 차트 설정 연동 (PC·휴대폰 같은 설정) — 키·연결 정보는 안 받음
         const PF = path.join(DIR, "prefs.json"); let cur = {}; try { cur = JSON.parse(fs.readFileSync(PF, "utf8")); } catch (e) {}
@@ -1711,4 +1732,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
+module.exports = { lwStarLoad, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, tgCmd, saveCfg, G };
