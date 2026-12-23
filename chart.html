@@ -407,7 +407,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-24 04:05", BUILD_NOTE = "\uacfc\uac70 \ubd09\uc744 \ud6e8\uc52c \ub9ce\uc774 \ubd88\ub7ec\uc624\uae30 (4\uc2dc\uac04\u00b7\uc77c\ubd09\uc740 \ucc98\uc74c\ubd80\ud130 \uc804\ubd80) \u00b7 \ubc1b\uc740 \ubd09\uc740 \uae30\uae30\uc5d0 \uc800\uc7a5";
+const BUILD = "2026-12-24 04:34", BUILD_NOTE = "\uc774\uaca9 \uc124\uc815 \uc22b\uc790 \uce78 \ud654\uc0b4\ud45c\uac00 \ub9c8\uc774\ub108\uc2a4\ub85c \uc548 \ub0b4\ub824\uac00\uac8c \u00b7 \uacfc\uac70 \ubd09\uc744 \ud6e8\uc52c \ub9ce\uc774 \ubd88\ub7ec\uc624\uae30";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -5098,6 +5098,8 @@ function gpMark(d) {             // 기본값과 다른 칸: 주황 테두리 + 
       else if (f === "slm") { const s = q("gpM_" + k); if (s && x.options[0]) x.options[0].textContent = "(" + (GSLS[s.value] || "") + ")"; x.classList.toggle("gpe", x.value === ""); } }); }
   { const lq = $("gpLiq"), g = gpCollect(); if (lq && g) { const L = gpLiqBad(g);                       // 배율이 높아 손절보다 강제청산이 먼저인 칸
       lq.innerHTML = L.out.length ? "⚠ <b>" + g.lev + "배</b>면 평단에서 약 " + L.liq.toFixed(1) + "%만 밀려도 그 거래 증거금이 다 사라져요 — 손절이 그보다 넓은 칸: " + esc(L.out.slice(0, 5).join(", ")) + (L.out.length > 5 ? " 외 " + (L.out.length - 5) + "칸" : "") + " · 교차라 바로 청산되진 않지만 손절에 닿으면 계좌 잔고에서 더 잃어요 (잔고가 얇으면 청산) · 배율을 낮추거나 손절을 줄이세요" : ""; } }
+  GTFN.forEach(([k]) => { const m = q("gpM_" + k), st = v => { const mg = v === "margin"; return [mg ? 1 : 0.1, mg ? 1 : 0.1]; }, set = (x, v) => { if (x) { const [a, b] = st(v); x.min = a; x.step = b; } }; if (!m) return; set(q("gpV_" + k), m.value);
+    F.querySelectorAll('[data-cx$="|' + k + '|slv"]').forEach(x => { const s = q(x.id.replace(/_slv$/, "_slm")); set(x, (s && s.value) || m.value); }); });
   const z = $("gpDiff"); if (z) z.innerHTML = (n ? '<span class="gpdn">기본값과 다른 칸 ' + n + "개</span> (↺ = 그 칸만 기본값)" : "기본값 그대로예요") + (SRVA.gpDraft ? ' · <b class="gpdn">아직 서버에 저장 안 됐어요</b>' : ""); }
 const GPR0 = { lev:[1, 50], size:[1, 100], maxPos:[1, 20], X:[0.05, 50], add:[0, 50], tp:[0.05, 50], slv:[0.05, 100] };   // 서버와 같은 허용 범위
 function gpBad(g, R) {          // 범위를 벗어난 칸: 빨간 테두리 + 이유
@@ -5131,6 +5133,8 @@ function gpCollect() { const F = $("gpForm"); if (!F) return null; const v = id 
       if (t === "") delete q[f]; else q[f] = f === "slm" ? t : +t; });
     Object.keys(cx).forEach(c => { Object.keys(cx[c]).forEach(k => { if (!Object.keys(cx[c][k]).length) delete cx[c][k]; }); if (!sel.has(c) || !Object.keys(cx[c]).length) delete cx[c]; }); o.cx = cx; }
   return o; }
+// 숫자 칸 화살표: 마이너스로 안 내려가게 최솟값을 두고, 누를 때마다 바뀌는 폭 (손절 증거금 %는 1씩, 나머지 %는 0.1씩)
+const gpStep = id => { const [a, z, st] = /^gpLev/.test(id) ? [1, 50, 1] : /^gpMax/.test(id) ? [1, 20, 1] : /^gpSize/.test(id) ? [1, 100, 1] : /^gpA_|_add$/.test(id) ? [0, 50, 0.1] : [0.1, /^gpV_|_slv$/.test(id) ? 100 : 50, 0.1]; return 'min="' + a + '" max="' + z + '" step="' + st + '"'; };
 function gpSlHint(t, lev) { if (!t) return ""; return t.slm === "margin" ? "평단 " + (t.slv / lev).toFixed(2) + "%" : t.slm === "price" ? "증거금 " + (t.slv * lev).toFixed(0) + "%" : "이격 " + t.slv + "%에서"; }
 // RVI 우위: 켜고 끄기만 (봉마다 보는 RVI는 2년 백테스트에서 가장 나았던 것으로 서버에 고정)
 const gpRvOk = d => !!(d.gpDef && d.gpDef.flt && d.gpDef.flt.rv != null);
@@ -5144,7 +5148,7 @@ function gpRvHtml(d, g, gr) { if (!gpRvOk(d)) return '<div class="gprv"><small c
 function srvGapCard(d) {
   const on = !!(d.on && d.on.gap), g = SRVA.gpDraft || d.gp; if (!g) return ""; const GD = gpDef(d); SRVA.lastGp = d.gp;
   const gr = (key, lab) => '<button class="rsb" data-gr="' + key + '" style="display:none" title="이 칸만 기본값' + (lab ? "(" + lab + ")" : "") + '으로">↺' + (lab ? " " + lab : "") + "</button>";
-  const inp = (id, val, w, step) => '<input id="' + id + '" type="number" step="' + (step || "any") + '" value="' + val + '" style="width:' + (w || 52) + 'px">';
+  const inp = (id, val, w, step) => '<input id="' + id + '" type="number" ' + gpStep(id) + ' value="' + val + '" style="width:' + (w || 52) + 'px">';
   let h = '<div class="aucard' + (on ? " on" : "") + '"><label class="cb auon"><input type="checkbox" id="gpOnAll"' + (on ? " checked" : "") + "> <b>이격 역추세 (코인)</b></label>" +
     '<div class="note" style="margin:0">진행 중 캔들의 EMA25 이격이 기준을 넘는 순간 <b>반대로</b> 진입 (위로 벌어지면 숏, 아래로 벌어지면 롱). 1차 50% 시장가 → 2차 50%는 1차에서 정한 % 더 밀린 자리 지정가. ' +
     "손절은 처음부터 <b>계획 평단(1·2차 평균) 기준</b>으로 고정 · 익절은 1차만이면 1차가 기준, 2차 체결 뒤엔 평단 기준. 같은 코인은 한 번에 하나</div>" +
@@ -5162,7 +5166,7 @@ function srvGapCard(d) {
     (() => { const L = gpCoinList(g), cxOk = !!(d.gpDef && "cx" in d.gpDef), ts = GTFN.filter(([k]) => g.tf[k] && g.tf[k].on), cx = g.cx || {}, OP = SRVA.cxOpen || {};
       // 코인 옆 ▾ = 그 코인만 이격·2차·익절·손절 따로 (체크한 코인 · 켠 봉만). 비운 칸 = 공통 값 그대로
       const val = (c, k, f) => { const v = (cx[c] || {})[k]; if (v == null) return ""; const o = typeof v === "object" ? v : { X:v }; return o[f] != null ? o[f] : ""; };
-      const ni = (c, k, f, ph) => '<input id="gpCx_' + c + "_" + k + "_" + f + '" data-cx="' + c + "|" + k + "|" + f + '" type="number" step="any" placeholder="' + ph + '" value="' + val(c, k, f) + '" style="width:44px">';
+      const ni = (c, k, f, ph) => '<input id="gpCx_' + c + "_" + k + "_" + f + '" data-cx="' + c + "|" + k + "|" + f + '" type="number" ' + gpStep("gpCx_" + f) + ' placeholder="' + ph + '" value="' + val(c, k, f) + '" style="width:44px">';
       const grecTd = (c, k) => { const r = (GREC[c] || {})[k]; return r ? '<span title="추천: 진입 ' + r[0] + "% · 익절 " + r[1] + "% · 손절 평단 " + r[2] + "% → 백테스트 익절 " + Math.round(r[3] * 100) + "% (앞 기간 " + Math.round(r[6] * 100) + "% · 뒤 기간 " + Math.round(r[7] * 100) + "%) · 한 달 " + r[4] + "번 · 거래당 증거금 " + (r[5] >= 0 ? "+" : "") + r[5] + "% (5배)" + '">' + "추천 " + Math.round(r[3] * 100) + "%</span>" : '<span title="백테스트에서 익절 80%를 앞·뒤 기간 모두 넘는 조합이 없었어요 — 공통 값을 써요">추천 없음</span>'; };
       const panel = c => '<div class="gcxp" data-cxp="' + c + '"' + (OP[c] ? "" : ' style="display:none"') + ">" +
         (ts.length ? '<table class="gpcx"><tr><th>' + esc(c) + "</th><th>이격%</th><th>2차+%</th><th>익절%</th><th>손절</th><th>손절%</th></tr>" +
@@ -5201,6 +5205,9 @@ function gpBind(el, d) {
   const F = $("gpForm"); if (F) F.querySelectorAll("input,select").forEach(x => { x.oninput = x.onchange = ev => { x.classList.remove("gpbad"); SRVA.gpDraft = gpCollect(); gpMark(d); if (ev && ev.type === "change") reTable(x); }; });
   const setAll = on => { el.querySelectorAll("[data-gc]").forEach(x => x.checked = on); SRVA.gpDraft = gpCollect(); gpMark(d); srvRender(); };
   gpMark(d);
+  // 비어 있는 칸(흐린 숫자 = 공통 값)에서 화살표를 누르면 그 흐린 숫자부터 조절
+  if (F) F.querySelectorAll('input[type="number"][data-cx]').forEach(x => { const fill = () => { if (x.value === "" && +x.placeholder > 0) x.value = x.placeholder; };
+    x.addEventListener("keydown", ev => { if (ev.key === "ArrowUp" || ev.key === "ArrowDown") fill(); }); x.addEventListener("mousedown", ev => { if (ev.button === 0 && ev.offsetX > x.clientWidth - 16) fill(); }); });
   if (F) F.querySelectorAll("[data-cxt]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const c = b.dataset.cxt, p = F.querySelector('[data-cxp="' + c + '"]'); if (!p) return;
     const op = p.style.display === "none"; p.style.display = op ? "" : "none"; (SRVA.cxOpen = SRVA.cxOpen || {})[c] = op; gpMark(d); });
   if (F) F.querySelectorAll("[data-cxrec]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const c = b.dataset.cxrec, g = gpCollect(); g.cx = g.cx || {};
