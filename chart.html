@@ -407,7 +407,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-24 03:37", BUILD_NOTE = "\ub798\ub9ac \u2605: \ucc28\ud2b8\ub97c \uacfc\uac70\ub85c \ub118\uae30\uba74 \uadf8 \uae30\uac04 \uc2e0\ud638\ub3c4 \ud45c\uc2dc";
+const BUILD = "2026-12-24 04:05", BUILD_NOTE = "\uacfc\uac70 \ubd09\uc744 \ud6e8\uc52c \ub9ce\uc774 \ubd88\ub7ec\uc624\uae30 (4\uc2dc\uac04\u00b7\uc77c\ubd09\uc740 \ucc98\uc74c\ubd80\ud130 \uc804\ubd80) \u00b7 \ubc1b\uc740 \ubd09\uc740 \uae30\uae30\uc5d0 \uc800\uc7a5";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -1024,25 +1024,23 @@ function pump() {
   pump();
 }
 const rowBar = r => ({ t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[6], done:r[8] === "1" });
-// n개 이상(가능하면) 봉, before(ms) 이전 것. 오름차순
-async function candles(instId, bar, n, before, gen) {
-  const out = []; let after = before;
-  if (!before) { const d = await okx("/api/v5/market/candles?instId=" + instId + "&bar=" + bar + "&limit=300", false, gen); d.forEach(r => out.push(rowBar(r))); after = d.length ? d[d.length - 1][0] : null; }
-  while (out.length < n && after) {
+// n개 이상(가능하면) 봉, before(ms) 이전 것. 오름차순 · 300개씩 여러 쪽을 한꺼번에 (low = 뒤로 미뤄도 되는 요청)
+const BARMS = Object.fromEntries(Object.keys(OKXBAR).map(k => [OKXBAR[k], k === "15s" ? 1000 : TFS[k].ms]));
+async function candles(instId, bar, n, before, gen, low) {
+  const m = new Map(); let after = before;
+  if (!before) { const d = await okx("/api/v5/market/candles?instId=" + instId + "&bar=" + bar + "&limit=300", low, gen); d.forEach(r => m.set(+r[0], rowBar(r))); after = d.length ? +d[d.length - 1][0] : null; }
+  if (m.size < n && after) { const as = []; for (let k = 0; k < Math.ceil((n - m.size) / 300); k++) as.push(after - k * 300 * BARMS[bar]);
     if (gen != null && gen !== G.gen) return [];
-    const d = await okx("/api/v5/market/history-candles?instId=" + instId + "&bar=" + bar + "&limit=100&after=" + after, false, gen);
-    if (!d.length) break; d.forEach(r => out.push(rowBar(r))); after = d[d.length - 1][0];
-  }
-  const m = new Map(); out.forEach(b => m.set(b.t, b));
+    for (const d of await Promise.all(as.map(a => okx("/api/v5/market/history-candles?instId=" + instId + "&bar=" + bar + "&limit=300&after=" + a, low, gen)))) d.forEach(r => { if (!m.has(+r[0])) m.set(+r[0], rowBar(r)); }); }
   return [...m.values()].sort((a, b) => a.t - b.t);
 }
 // 차트 봉 불러오기: 15초봉은 OKX 1초봉을 15개씩 묶어서 (델타도 1초봉 방향으로 추정)
-async function tfCandles(tf, n, before, gen) {
-  const T = TFS[tf]; if (!T.agg) return candles(P.sym + "-USDT-SWAP", OKXBAR[tf], n, before, gen);
+async function tfCandles(tf, n, before, gen, low) {
+  const T = TFS[tf]; if (!T.agg) return candles(P.sym + "-USDT-SWAP", OKXBAR[tf], n, before, gen, low);
   const inst = P.sym + "-USDT-SWAP", end = before || (Math.floor(Date.now() / T.ms) + 1) * T.ms, start = end - (n + 1) * T.ms, raw = new Map();
   if (!before) (await okx("/api/v5/market/candles?instId=" + inst + "&bar=1s&limit=300", false, gen)).forEach(r => raw.set(+r[0], r));
-  const pages = []; for (let a = before ? end : Math.min(end, raw.size ? Math.min(...raw.keys()) : end); a > start; a -= 100e3) pages.push(a);
-  await Promise.all(pages.map(a => okx("/api/v5/market/history-candles?instId=" + inst + "&bar=1s&limit=100&after=" + a, false, gen).then(d => d.forEach(r => raw.set(+r[0], r))).catch(() => {})));
+  const pages = []; for (let a = before ? end : Math.min(end, raw.size ? Math.min(...raw.keys()) : end); a > start; a -= 300e3) pages.push(a);
+  await Promise.all(pages.map(a => okx("/api/v5/market/history-candles?instId=" + inst + "&bar=1s&limit=300&after=" + a, !!low, gen).then(d => d.forEach(r => raw.set(+r[0], r))).catch(() => {})));
   if (gen != null && gen !== G.gen) return [];
   const by = new Map();
   for (const r of [...raw.values()].sort((x, y) => +x[0] - +y[0])) { const t = +r[0]; if (t < start || (before && t >= before)) continue;
@@ -1053,31 +1051,34 @@ async function tfCandles(tf, n, before, gen) {
   const now = Date.now(); out.forEach(b => { if (b.t + T.ms > now) b.done = false; });
   return out; }
 // 하위 봉 방향으로 델타 추정 (트레이딩뷰 지표와 같은 방식): 양봉 거래량 - 음봉 거래량
-async function estDelta(bars, from, to, gen) {
-  const tf = TFS[P.tf]; if (!tf.ltf) { for (let i = from; i < to; i++) { const b = bars[i]; const own = b.dlA != null ? b.dlA : b.c > b.o ? b.v : b.c < b.o ? -b.v : 0;
-      if (!b.live) b.dl = own; else { b.dl0 = own; b.dl = own + (b.bv - b.sv); } b.est = 1; } applyReal(bars, from, to); status(""); return; }
+const LTF2 = { "15m":"5m", "30m":"15m", "1H":"15m" };                  // 오래된 봉은 조금 큰 하위 봉으로 (요청 수를 줄임)
+async function estDelta(bars, from, to, gen, old) {                      // old: 뒤에서 천천히 채우는 옛 봉
+  const tf = Object.assign({}, TFS[P.tf]); if (old && LTF2[P.tf]) tf.ltf = LTF2[P.tf]; const say = x => { if (!old) status(x); }; if (from >= to) return;
+  for (let i = from; i < to; i++) bars[i].q = 1;
+  if (!tf.ltf) { for (let i = from; i < to; i++) { const b = bars[i]; const own = b.dlA != null ? b.dlA : b.c > b.o ? b.v : b.c < b.o ? -b.v : 0;
+      if (!b.live) b.dl = own; else { b.dl0 = own; b.dl = own + (b.bv - b.sv); } b.est = 1; } applyReal(bars, from, to); say(""); return; }
   const ltfMs = TFS[tf.ltf] ? TFS[tf.ltf].ms : 60e3, t0 = bars[from].t, t1 = bars[to - 1].t + tf.ms;
-  const pages = []; for (let a = t1; a > t0; a -= 100 * ltfMs) pages.push(a);     // 100개씩 끊어서 한꺼번에 요청 (초당 8회 제한 안에서)
+  const pages = []; for (let a = t1; a > t0; a -= 300 * ltfMs) pages.push(a);     // 300개씩 끊어서 한꺼번에 요청 (초당 8회 제한 안에서)
   const acc = new Map(); let done = 0;
-  status("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 0%");
-  const reqs = pages.map(a => okx("/api/v5/market/history-candles?instId=" + P.sym + "-USDT-SWAP&bar=" + OKXBAR[tf.ltf] + "&limit=100&after=" + a, false, gen));
+  say("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 0%");
+  const reqs = pages.map(a => okx("/api/v5/market/history-candles?instId=" + P.sym + "-USDT-SWAP&bar=" + OKXBAR[tf.ltf] + "&limit=300&after=" + a, !!old, gen));
   await Promise.all(reqs.map(r => r.then(d => {
     if (gen !== G.gen) return;
     for (const r of d) { const t = +r[0]; if (t < t0) continue; const o = +r[1], c = +r[4], v = +r[6]; acc.set(t, c > o ? v : c < o ? -v : 0); }
-    done++; status("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 " + Math.round(done / pages.length * 100) + "%");
+    done++; say("델타 계산용 " + TFNAME[tf.ltf] + "봉 불러오는 중 " + Math.round(done / pages.length * 100) + "%");
   }).catch(() => { done++; })));
   if (gen !== G.gen) return;
   for (let i = from; i < to; i++) { const b = bars[i]; let s = 0, k = 0;
     for (let t = b.t; t < b.t + tf.ms; t += ltfMs) { const x = acc.get(t); if (x != null) { s += x; k++; } }
     const own = b.c > b.o ? b.v : b.c < b.o ? -b.v : 0;
     b.dl0 = k ? s : own; if (!b.live) b.dl = b.dl0; else b.dl = b.dl0 + (b.bv - b.sv); b.est = 1; }
-  applyReal(bars, from, to); status("");
+  applyReal(bars, from, to); say("");
 }
 
 // 흡수 엔진에 실제 체결이 빠짐없이 있는 봉은 추정 대신 실제 델타로
 function applyReal(bars, from, to) { if (typeof ABS === "undefined") return; const ms = TFS[P.tf].ms; let n = 0;
   for (let i = from || 0; i < (to == null ? bars.length : to); i++) { const b = bars[i]; if (!b.done || b.live || b.real) continue;
-    const s = ABS.sum(b.t, b.t + ms); if (!s) continue; b.bv = s.bv; b.sv = s.sv; b.dl = s.bv - s.sv; b.real = true; b.est = 0; n++; } return n; }
+    const s = ABS.sum(b.t, b.t + ms); if (!s) continue; b.bv = s.bv; b.sv = s.sv; b.dl = s.bv - s.sv; b.real = true; b.est = 0; b.q = 2; n++; } return n; }
 // ---------- 상태 ----------
 const G = { gen:0, bars:[], R:null, loadT:0, loadingMore:false, noMore:false, smc:null, dvb:null, seen:new Set(), evList:[], abs:[], ws:null, wsGen:0, live:false, lastRecv:0, lastTs:0, nTr:0, dirty:false };
 
@@ -1097,7 +1098,7 @@ async function loadHTF(gen) {
 }
 
 async function loadAll(pre) {                 // pre: 분할 화면에서 다른 칸이 넘겨준 봉 { sym, tf, bars, dlOk } — 있으면 다시 안 받음
-  const gen = ++G.gen; pump(); G.dlOk = false;
+  const gen = ++G.gen; pump(); G.dlOk = false; G.loadingMore = false; G.FR = null; G.drawn = 0;
   const symChg = ABS.sym() !== P.sym;
   G.bars = []; G.R = null; G.noMore = false; G.seen = new Set(); G.evList = []; renderList(); loadDrawings();
   status("차트 불러오는 중…");
@@ -1118,32 +1119,65 @@ async function loadAll(pre) {                 // pre: 분할 화면에서 다른
   // 코인을 바꾸면 가격 눈금 자동 맞춤을 다시 켬 (BTC에서 눈금을 끌어 늘린 채 SOL로 가면 BTC 가격대에 고정돼 빈 차트처럼 보이던 문제)
   //  코인을 안 바꿔도 지금 가격이 화면 밖이면 다시 맞춤
   if (symChg) scaleAuto(); else requestAnimationFrame(() => { try { const L = G.bars[G.bars.length - 1], y = L && sC.priceToCoordinate(L.c), H = chart.panes()[0].getHeight(); if (L && (y == null || y < 0 || y > H)) scaleAuto(); } catch (e) {} });
-  if (!(usePre && pre.dlOk)) { await estDelta(G.bars, 0, G.bars.length, gen); if (gen !== G.gen) return; }
+  if (!usePre || !EMB) { try { await histJoin(gen); } catch (e) {} if (gen !== G.gen) return; }        // 이 기기에 저장해 둔 과거 봉을 바로 붙임
+  if (!(usePre && pre.dlOk)) { const B = G.bars; let i = B.length; while (i > 0 && !B[i - 1].q) i--; await estDelta(B, Math.max(i, B.length - 1500), B.length, gen); if (gen !== G.gen) return; }
   G.dlOk = true; status("");
   G.evList = G.evList.filter(e => e.kind === "흡수"); G.seen = new Set(G.evList.map(e => e.kind + "|" + e.t + "|" + e.text));
   recompute(true);
+  histRun(gen);
 }
 
+// ---------- 과거 봉: 자동으로 많이 받아 두고(auto), 왼쪽으로 넘기면 더(max까지), 받은 건 이 기기에 저장해 다음엔 바로 ----------
+const slp = ms => new Promise(r => setTimeout(r, ms));
+const ymd = t => { const d = new Date(t); return d.getFullYear() + "-" + z2(d.getMonth() + 1) + "-" + z2(d.getDate()); };
+const histCfg = () => TFS[P.tf].agg ? { auto:0, max:11520, step:480, dl:0 } : EMB ? { auto:0, max:5000, step:600, dl:0 } : MOB ? { auto:6000, max:20000, step:2000, dl:2000 } : { auto:20000, max:65000, step:4000, dl:6000 };
+const bar0 = x => { x.dl = x.dlA != null ? x.dlA : x.c > x.o ? x.v : x.c < x.o ? -x.v : 0; x.est = 1; x.bv = 0; x.sv = 0; };
+// 봉 저장소 (IndexedDB) — 코인·봉마다 마감된 봉만. 오래 안 본 것부터 지움
+const BC = (() => { let dbp = null; const no = () => typeof indexedDB === "undefined" || !!EMB;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("okxchart_bars", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("kv", mode), q = fn(t.objectStore("kv")); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  async function get(k) { if (no()) return null; try { const v = await Promise.race([tx("readonly", o => o.get(k)), slp(2000)]); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
+  async function put(k, v) { if (no()) return; try { await tx("readwrite", o => o.put(Object.assign({ v:1 }, v), k)); const ix = (await tx("readonly", o => o.get("#"))) || {}; ix[k] = Date.now();
+      const ks = Object.keys(ix).sort((a, b) => ix[b] - ix[a]); for (const x of ks.slice(MOB ? 14 : 36)) { delete ix[x]; await tx("readwrite", o => o.delete(x)); } await tx("readwrite", o => o.put(ix, "#")); } catch (e) {} }
+  const pack = B => { const n = B.length, f = new Float64Array(n * 7), q = new Uint8Array(n); B.forEach((b, i) => { f.set([b.t, b.o, b.h, b.l, b.c, b.v, b.dl || 0], i * 7); q[i] = b.q || 0; }); return { n, f, q }; };
+  const unpack = v => { const o = [], f = v.f; for (let i = 0, k = 0; i < v.n; i++, k += 7) o.push({ t:f[k], o:f[k + 1], h:f[k + 2], l:f[k + 3], c:f[k + 4], v:f[k + 5], dl:f[k + 6], q:v.q[i], est:v.q[i] === 2 ? 0 : 1, bv:0, sv:0, done:true }); return o; };
+  return { get, put, pack, unpack }; })();
+const histKey = () => P.sym + "|" + P.tf;
+function prepend(add) { const r = chart.timeScale().getVisibleLogicalRange(); G.bars = add.concat(G.bars);
+  G.evList = G.evList.filter(e => e.kind === "흡수" || e.live); G.seen = new Set(G.evList.map(e => e.kind + "|" + e.t + "|" + e.text)); recompute(true);
+  if (r) chart.timeScale().setVisibleLogicalRange({ from:r.from + add.length, to:r.to + add.length }); }
+async function histJoin(gen) { if (TFS[P.tf].agg || EMB) return; const v = await BC.get(histKey()); if (gen !== G.gen || !v || !(v.n > 0)) return; const C = BC.unpack(v), ms = TFS[P.tf].ms, last = C[C.length - 1].t; let gap = [];
+  if (last < G.bars[0].t - ms * 1.5) { const n = Math.round((G.bars[0].t - last) / ms); if (n > 4000) return;                     // 마지막으로 본 뒤 비어 있는 봉 채우기 (너무 오래됐으면 새로 받음)
+    gap = (await candles(P.sym + "-USDT-SWAP", OKXBAR[P.tf], n + 5, G.bars[0].t, gen)).filter(b => b.t > last && b.t < G.bars[0].t); if (gen !== G.gen || !gap.length || gap[0].t > last + ms * 1.5) return; gap.forEach(bar0); }
+  const m = new Map(C.map(b => [b.t, b])), t0 = G.bars[0].t; G.bars.forEach(b => { const x = m.get(b.t); if (x && b.done && !b.live && !b.real) { b.dl = x.dl; b.q = x.q; b.est = x.est; } });
+  G.noMore = !!v.start; const add = C.filter(b => b.t < t0).concat(gap); if (add.length) prepend(add); }
+function histSave() { clearTimeout(histSave.t); const k = histKey(), gen = G.gen; if (TFS[P.tf].agg || EMB) return; histSave.t = setTimeout(() => { if (gen !== G.gen) return; const B = G.bars; let e = B.findIndex(b => b.live || !b.done); if (e < 0) e = B.length;
+  if (e >= 300) BC.put(k, Object.assign(BC.pack(B.slice(0, e)), { start:!!G.noMore })); }, 2500); }
+async function addOlder(n, low, gen) {                                   // 왼쪽에 n봉쯤 더 → 붙인 수 (0 = 더 없음)
+  n = Math.min(n, histCfg().max - G.bars.length); if (n <= 0) return 0;
+  const old = await tfCandles(P.tf, n, G.bars[0].t, gen, low); if (gen !== G.gen) return 0; const add = old.filter(x => x.t < G.bars[0].t);
+  if (!add.length) { G.noMore = true; recompute(false); return 0; }
+  if (!TFS[P.tf].agg && add.length < n - 300) G.noMore = true;             // 달라는 것보다 훨씬 적게 옴 = 상장일까지 다 받음
+  add.forEach(bar0); while (low && G.ptr && gen === G.gen) await slp(150); if (gen !== G.gen) return 0;            // 차트를 끄는 중이면 놓은 뒤에
+  prepend(add); return add.length; }
+async function histRun(gen) { const H = histCfg(); let bad = 0; if (!H.auto) return;
+  while (gen === G.gen && !G.noMore && G.bars.length < H.auto && bad < 4) { if (G.loadingMore) { await slp(300); continue; } G.loadingMore = true;
+    status("과거 봉 더 받는 중 · 지금 " + ymd(G.bars[0].t) + "까지");
+    try { await addOlder(Math.min(H.step, H.auto - G.bars.length), true, gen); bad = 0; } catch (e) { bad++; if (gen === G.gen) await slp(4000); } finally { if (gen === G.gen) G.loadingMore = false; } }
+  if (gen !== G.gen) return; status(""); histSave(); await histDelta(gen); }
+async function histDelta(gen) { if (G.hdOn === gen || !TFS[P.tf].ltf || EMB) return; G.hdOn = gen; let n = 0;         // 최근 쪽 봉부터 델타를 하위 봉으로 다듬음 (그 앞은 캔들 방향으로 추정)
+  try { for (;;) { const B = G.bars, lo = Math.max(0, B.length - histCfg().dl); let e = B.length; while (e > lo && B[e - 1].q) e--; if (e <= lo) break; const a = Math.max(lo, e - 1200); let i = a; while (i < e && B[i].q) i++;
+      await estDelta(B, i, e, gen, true); if (gen !== G.gen) return; n++; }
+    if (n) { while (G.ptr && gen === G.gen) await slp(150); if (gen === G.gen) { recompute(true); histSave(); } } } catch (e) {} finally { if (G.hdOn === gen) G.hdOn = 0; } }
+
 async function loadMore() {
-  if (G.loadingMore || G.noMore || !G.bars.length || G.bars.length >= 5000) return;
+  if (G.loadingMore || G.noMore || !G.bars.length || G.bars.length >= histCfg().max) return;
   G.loadingMore = true; const gen = G.gen;
   status("과거 봉 불러오는 중…");
-  try {
-    const old = await tfCandles(P.tf, TFS[P.tf].agg ? 240 : 300, G.bars[0].t, gen);
-    if (gen !== G.gen) return;
-    const add = old.filter(x => x.t < G.bars[0].t);
-    if (!add.length) { G.noMore = true; status(""); return; }
-    add.forEach(x => { x.dl = x.dlA != null ? x.dlA : x.c > x.o ? x.v : x.c < x.o ? -x.v : 0; x.est = 1; x.bv = 0; x.sv = 0; });
-    await estDelta(add, 0, add.length, gen); if (gen !== G.gen) return;
-    const r = chart.timeScale().getVisibleLogicalRange();
-    G.bars = add.concat(G.bars);
-    G.evList = G.evList.filter(e => e.kind === "흡수" || e.live); G.seen = new Set(G.evList.map(e => e.kind + "|" + e.t + "|" + e.text));
-    if (P.smcOn && P.smcTf) await loadHTF(gen);
-    recompute(true);
-    if (r) chart.timeScale().setVisibleLogicalRange({ from:r.from + add.length, to:r.to + add.length });
-    status("");
-  } catch (e) { if (gen === G.gen) status("과거 봉을 못 불러왔어요"); }
-  finally { G.loadingMore = false; }
+  try { const k = await addOlder(histCfg().step, false, gen); if (gen !== G.gen) return; if (k && P.smcOn && P.smcTf) { await loadHTF(gen); if (gen !== G.gen) return; recompute(true); }
+    status(""); if (k) { histSave(); histDelta(gen); } }
+  catch (e) { if (gen === G.gen) status("과거 봉을 못 불러왔어요"); }
+  finally { if (gen === G.gen) G.loadingMore = false; }
 }
 
 // 연결이 끊겼던 동안 빠진 봉 채우기 (OKX 최근 봉으로 시가·고가·저가·종가·거래량 맞춤, 실제 체결 델타는 유지)
@@ -1195,7 +1229,7 @@ function onTradeBar(ts, px, q, side) {
   if (bt < cur.t) return;
   if (bt === cur.t && !cur.live && cur.done) return;              // 이미 마감된 봉
   if (bt > cur.t) { cur.done = true;
-    cur = { t:bt, o:px, h:px, l:px, c:px, v:0, dl:0, dl0:0, bv:0, sv:0, live:true, real:true, done:false }; B.push(cur); G.dirty = "close";
+    cur = { t:bt, o:px, h:px, l:px, c:px, v:0, dl:0, dl0:0, bv:0, sv:0, live:true, real:true, done:false }; B.push(cur); G.dirty = G.dirty === "close" ? "close" : "bar";
     queueMicrotask(mainTick); }                                     // 봉 마감 신호는 바로 계산 (창이 뒤에 있으면 타이머가 느려짐)
   if (!cur.live) { cur.live = true; cur.dl0 = cur.dl; cur.bv = 0; cur.sv = 0; }   // 화면 열 때 진행 중이던 봉: 앞부분은 추정, 뒷부분은 실제
   cur.h = Math.max(cur.h, px); cur.l = Math.min(cur.l, px); cur.c = px; cur.v += q;
@@ -1409,7 +1443,7 @@ const MOB = matchMedia("(max-width: 900px)").matches;
 const chart = LW.createChart($("chart"), {
   autoSize:true, layout:{ background:{ type:"solid", color:"#ffffff" }, textColor:"#131722", fontSize:11, panes:{ separatorColor:"#e0e3eb", enableResize:true } },
   grid:{ vertLines:{ color:"#f0f3fa" }, horzLines:{ color:"#f0f3fa" } },
-  rightPriceScale:{ borderColor:"#e0e3eb", visible:!P.axisL }, leftPriceScale:{ borderColor:"#e0e3eb", visible:!!P.axisL }, timeScale:{ borderColor:"#e0e3eb", rightOffset:MOB ? 14 : 30, barSpacing:MOB ? 6 : 7, timeVisible:true, secondsVisible:false },
+  rightPriceScale:{ borderColor:"#e0e3eb", visible:!P.axisL }, leftPriceScale:{ borderColor:"#e0e3eb", visible:!!P.axisL }, timeScale:{ borderColor:"#e0e3eb", rightOffset:MOB ? 14 : 30, barSpacing:MOB ? 6 : 7, minBarSpacing:0.02, timeVisible:true, secondsVisible:false },
   crosshair:{ mode:0 }, localization:{ priceFormatter:p => fmtP(p) }
 });
 // 가격 눈금 위치 (기본 왼쪽 — 오른쪽 최근 봉·신호가 가려지지 않게). 📊 메뉴에서 바꾸면 다시 불러옴
@@ -1445,9 +1479,9 @@ function drawLayer(ly, z, cx, size) {
   const sh = ly.get(); if (!sh) return;
   const ts = ly.chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return;
   const X = i => ts.logicalToCoordinate(i), Y = p => ly.series.priceToCoordinate(p);
-  const x0 = X(0), x1 = X(1); const bs = x0 != null && x1 != null ? x1 - x0 : 6;
+  const x0 = X(0), x1 = X(1); const bs = x0 != null && x1 != null ? x1 - x0 : 6, wide = bs < 0.7;      // wide: 아주 멀리서 볼 때는 캔들·이동평균선과 래리 ★만 (표시가 겹쳐서 안 보임)
   const vis = (a, b) => Math.max(a, b) >= vr.from - 2 && Math.min(a, b) <= vr.to + 2;
-  if (z === "bottom") {
+  if (z === "bottom") { if (wide) return;
     if (sh.bg) { const f = Math.max(0, Math.floor(vr.from)), t = Math.min(sh.bg.length - 1, Math.ceil(vr.to));
       for (let i = f; i <= t; i++) { const v = sh.bg[i]; if (!v) continue; const x = X(i); if (x == null) continue;
         cx.fillStyle = v > 0 ? "rgba(41,98,255,0.05)" : "rgba(242,54,69,0.05)"; cx.fillRect(x - bs / 2, 0, bs + 0.5, size.height); } }
@@ -1458,7 +1492,7 @@ function drawLayer(ly, z, cx, size) {
       if (b.text) { cx.font = "10px sans-serif"; cx.fillStyle = b.tc || "#333"; cx.textAlign = "right"; cx.textBaseline = "middle"; cx.fillText(b.text, xb - 4, (ya + yb) / 2); cx.textAlign = "left"; } }
     return;
   }
-  for (const s of sh.segs || []) { if (!vis(s.x1, s.x2)) continue;
+  for (const s of sh.segs || []) { if (!vis(s.x1, s.x2) || (wide && !s.top)) continue;
     const xa = X(s.x1), xb = X(s.x2), ya = Y(s.y1), yb = Y(s.y2); if (xa == null || xb == null || ya == null || yb == null) continue;
     cx.strokeStyle = s.color; cx.lineWidth = s.w || 1; cx.setLineDash(dash[s.st || "solid"]); cx.beginPath(); cx.moveTo(xa, ya); cx.lineTo(xb, yb); cx.stroke(); }
   cx.setLineDash([]);
@@ -1491,10 +1525,10 @@ function drawLayer(ly, z, cx, size) {
     lines.forEach((s, k) => cx.fillText(s, L.style === "left" ? bx + 5 : x, by + 2 + lh * k + lh / 2));
     cx.textAlign = "left";
   };
-  (sh.labels || []).forEach(L => { if (!L.top) drawLab(L); });
+  if (!wide) (sh.labels || []).forEach(L => { if (!L.top) drawLab(L); });
   if (sh.cur) drawLab(sh.cur);
   (sh.labels || []).forEach(L => { if (L.top) drawLab(L); });       // 눌러야 하는 태그(래리 ★)는 최근 봉 상자에 안 가려지게
-  (sh.abs || []).forEach(drawLab);                                   // 흡수 태그는 맨 위에
+  if (!wide) (sh.abs || []).forEach(drawLab);                                   // 흡수 태그는 맨 위에
 }
 const mainLayer = new Layer(() => G.R && !(typeof DR !== "undefined" && DR.hideInd) ? { bg:G.R.bg, boxes:G.R.boxes, segs:(G.R.segs || []).concat(G.R.absSeg || []), labels:(G.R.devLab || []).concat(G.R.labels), cur:G.R.cur, abs:G.R.absLab || [] } : null);
 sC.attachPrimitive(mainLayer);
@@ -1581,29 +1615,48 @@ function sigDelayApply(R, B, nC) {
     R.labels.push({ x:j, yloc:lg ? "below" : "above", text:nm + " ⏱", style:lg ? "up" : "down", bg:lg ? "rgba(41,98,255,0.88)" : "rgba(242,54,69,0.88)", fg:"#fff", size:"small",
       sig:{ kind:e.kind, side:e.side, d, t:B[j].t, text:ne.text, ev:ne, delayed:D, src:e } }); }
   R.events.push(...add); R.events.sort((a, b) => a.i - b.i); }
-// ---------- 계산 + 그리기 ----------
-function recompute(full) {
-  const B = G.bars; if (!B.length) return;
-  const nC = B[B.length - 1].done ? B.length : B.length - 1;
-  const t0 = performance.now();
-  P.dp = INST[P.sym].dp;
-  const ND = devFor(P.tf), PP = Object.assign({}, P, { nDev:ND, nDevLab:devFor(P.dvTf || P.tf) });   // 지금 봉의 이격 기준
-  let R; try { R = calc(B, nC, PP, { smc:G.smc, dvb:G.dvb }, TFS[P.tf].ms); } catch (e) { status("계산 오류: " + e.message); console.error(e); return; }
+// 봉이 아주 많을 때(4,500개 넘음): 체결마다 전체를 다시 계산하면 느려서, 전체 계산 결과(FR)를 두고 최근 3,000봉만 새로 계산해 이어 붙임
+const TAILN = 4500;
+function sigLink(R, B, nC) {
   // 신호 태그 ↔ 진입·손절·익절 값 연결 (태그를 누르면 주문)
   { const evAt = {}; for (const e of R.events) if (e.side && e.d) (evAt[e.i] = evAt[e.i] || []).push(e);
     for (const L of R.labels) { if (L.yloc !== "above" && L.yloc !== "below") continue;
       const k = /^BNF (매수|매도|롱|숏)/.test(L.text) ? "BNF" : /^파비오 (매수|매도|롱|숏)/.test(L.text) ? "파비오" : /^(매수|매도|롱|숏) [RABF]/.test(L.text) ? "패트릭" : null; if (!k) continue;
       const s = /매수|롱/.test(L.text) ? 1 : -1, e = (evAt[L.x] || []).find(x => x.kind === k && x.side === s);
-      L.sig = e ? { kind:k, side:s, d:e.d, t:e.t, text:e.text, ev:e } : { kind:k, side:s, none:/보유중/.test(L.text) ? "hold" : "opp" }; }
-    sigDelayApply(R, B, nC); if (typeof lwDraw === "function") lwDraw(R, B); }
-  // 이격: 꼭짓점(좌우 3봉 중 가장 낮은 저가·높은 고가)에서 기준의 절반 넘게 벌어졌으면 % 표시
-  R.devLab = []; const hide = typeof DR !== "undefined" && DR.hideInd;
-  if (P.devTag && !hide) { const E = R.e25, K = 3;
-    for (let i = 25; i < B.length; i++) { const b = B[i], e = E[i]; if (!(e > 0)) continue;
-      const dl = (b.l / e - 1) * 100, dh = (b.h / e - 1) * 100; let lo = true, hi = true;
-      for (let j = Math.max(0, i - K); j <= Math.min(B.length - 1, i + K); j++) { if (j === i) continue; if (B[j].l < b.l) lo = false; if (B[j].h > b.h) hi = false; }
-      if (lo && dl <= -ND * 0.5) R.devLab.push({ x:i, yloc:"below", text:dl.toFixed(dl > -1 ? 2 : 1) + "%", style:"up", size:"tiny", bg:dl <= -ND ? "rgba(41,98,255,0.9)" : "rgba(41,98,255,0.13)", fg:dl <= -ND ? "#fff" : "#1e4fd6" });
-      if (hi && dh >= ND * 0.5) R.devLab.push({ x:i, yloc:"above", text:"+" + dh.toFixed(dh < 1 ? 2 : 1) + "%", style:"down", size:"tiny", bg:dh >= ND ? "rgba(156,39,176,0.9)" : "rgba(156,39,176,0.13)", fg:dh >= ND ? "#fff" : "#7b1fa2" }); } }
+      L.sig = e ? { kind:k, side:s, d:e.d, t:e.t, text:e.text, ev:e } : { kind:k, side:s, none:/보유중/.test(L.text) ? "hold" : "opp" }; } }
+  sigDelayApply(R, B, nC); return R; }
+// 이격: 꼭짓점(좌우 3봉 중 가장 낮은 저가·높은 고가)에서 기준의 절반 넘게 벌어졌으면 % 표시 (from 봉부터)
+function devLabs(B, E, ND, from) { const out = [], K = 3;
+  for (let i = Math.max(25, from); i < B.length; i++) { const b = B[i], e = E[i]; if (!(e > 0)) continue;
+    const dl = (b.l / e - 1) * 100, dh = (b.h / e - 1) * 100, dn = dl <= -ND * 0.5, up = dh >= ND * 0.5; if (!dn && !up) continue; let lo = true, hi = true;
+    for (let j = Math.max(0, i - K); j <= Math.min(B.length - 1, i + K); j++) { if (j === i) continue; if (B[j].l < b.l) lo = false; if (B[j].h > b.h) hi = false; }
+    if (lo && dn) out.push({ x:i, yloc:"below", text:dl.toFixed(dl > -1 ? 2 : 1) + "%", style:"up", size:"tiny", bg:dl <= -ND ? "rgba(41,98,255,0.9)" : "rgba(41,98,255,0.13)", fg:dl <= -ND ? "#fff" : "#1e4fd6" });
+    if (hi && up) out.push({ x:i, yloc:"above", text:"+" + dh.toFixed(dh < 1 ? 2 : 1) + "%", style:"down", size:"tiny", bg:dh >= ND ? "rgba(156,39,176,0.9)" : "rgba(156,39,176,0.13)", fg:dh >= ND ? "#fff" : "#7b1fa2" }); }
+  return out; }
+function calcR(B, nC, PP, X, ms, full, ND) { const n = B.length; let F = G.FR;
+  if (n <= TAILN) { G.FR = null; const R = sigLink(calc(B, nC, PP, X, ms), B, nC); R.devLab = P.devTag ? devLabs(B, R.e25, ND, 0) : []; return R; }
+  const s0 = x => x.x1 != null ? Math.min(x.x1, x.x2) : x.i != null ? x.i : x.x;
+  if (full || !F || F.t0 !== B[0].t || n < F.n || n - F.off > TAILN) { const R = sigLink(calc(B, nC, PP, X, ms), B, nC), cut = n - 2000, old = a => (a || []).filter(x => s0(x) < cut); R.devLab = P.devTag ? devLabs(B, R.e25, ND, 0) : [];
+    G.FR = { t0:B[0].t, n, off:n - 3000, cut, arr:{ e25:R.e25, r14:R.r14, cvd:R.cvd, dl:R.dl, atr:R.atr, bg:R.bg, smT:R.smT }, old:{ labels:old(R.labels), segs:old(R.segs), boxes:old(R.boxes), paneSegs:old(R.paneSegs), events:old(R.events), devLab:old(R.devLab) } }; return R; }
+  const { off, cut } = F, T = B.slice(off); T[0] = Object.assign({}, T[0], { dl:F.arr.cvd[off] });                 // CVD가 앞부분과 이어지게
+  const R = sigLink(calc(T, nC - off, PP, X, ms), T, nC - off), grow = n - F.n; R.devLab = P.devTag ? devLabs(T, R.e25, ND, cut - off) : [];
+  for (const k of ["labels", "segs", "boxes", "paneSegs", "events", "devLab"]) { const add = R[k].filter(x => s0(x) >= cut - off); add.forEach(x => { if (x.x1 != null) { x.x1 += off; x.x2 += off; } else if (x.i != null) x.i += off; else x.x += off; });
+    R[k] = (grow ? F.old[k].map(x => x.x2 != null && x.x2 >= F.n - 1 ? Object.assign({}, x, { x2:x.x2 + grow }) : x) : F.old[k]).concat(add); }
+  if (R.cur) R.cur.x += off;
+  for (const k in F.arr) { const a = F.arr[k], b = R[k]; if (!a || !b) continue; if (a.subarray) { const o = new a.constructor(n); o.set(a.subarray(0, cut)); o.set(b.subarray(cut - off), cut); R[k] = o; } else R[k] = a.slice(0, cut).concat(Array.from(b).slice(cut - off)); }
+  return R; }
+// ---------- 계산 + 그리기 ----------
+function recompute(full) {      // full: true 전체 · "bar" 새 봉이 생김 · false 체결
+  const B = G.bars; if (!B.length) return;
+  const nC = B[B.length - 1].done ? B.length : B.length - 1;
+  const t0 = performance.now();
+  P.dp = INST[P.sym].dp;
+  const ND = devFor(P.tf), PP = Object.assign({}, P, { nDev:ND, nDevLab:devFor(P.dvTf || P.tf) });   // 지금 봉의 이격 기준
+  const big = B.length > TAILN; if (full === "bar" && !big) full = true;
+  let R; try { R = calcR(B, nC, PP, { smc:G.smc, dvb:G.dvb }, TFS[P.tf].ms, full === true, ND); } catch (e) { status("계산 오류: " + e.message); console.error(e); return; }
+  if (typeof lwDraw === "function") lwDraw(R, B);
+  if (!EMB && B.length > 1500) R.labels.push({ x:3, yloc:"above", top:true, style:"left", size:"tiny", bg:"rgba(19,23,34,0.82)", fg:"#fff", text:G.noMore ? "◂ " + ymd(B[0].t) + " · OKX에 있는 첫 봉" : B.length >= histCfg().max ? "◂ " + ymd(B[0].t) + " · " + TFNAME[P.tf] + "봉은 여기까지 (더 옛날은 큰 봉으로)" : "◂ " + ymd(B[0].t) + "까지 · 왼쪽으로 넘기면 더" });
+  const hide = typeof DR !== "undefined" && DR.hideInd; if (hide || !P.devTag) R.devLab = [];
   // 흡수 표시: 흡수 판정 봉이 끝나는 시각이 들어 있는 차트 봉에 태그 + 받아먹힌 가격에 짧은 선
   R.absLab = []; R.absSeg = []; R.absAt = {};
   if (P.absOn && G.abs.length) { const tf = TFS[P.tf].ms, am = P.absSec * 1000, by = {};
@@ -1615,7 +1668,7 @@ function recompute(full) {
         R.absLab.push({ x:i, abs:{ type, ev:L.filter(a => a.type === type).slice(-1)[0] }, yloc:type === "top" ? "above" : "below", text:(type === "top" ? "▼흡수" : "▲흡수") + (n > 1 ? "×" + n : ""), style:type === "top" ? "down" : "up",
           bg:type === "top" ? "rgba(211,47,47,0.85)" : "rgba(46,125,50,0.85)", fg:"#fff", size:"tiny" }); } } }
   G.R = R; G.calcMs = performance.now() - t0;
-  if (full) {
+  if (full === true || !G.drawn || G.drawn > B.length) {
     sC.setData(B.map((b, i) => cdl(b, R.e25[i], ND)));
     sE.applyOptions({ visible:!hide && P.showE25 });
     sE.setData(P.showE25 ? B.map((b, i) => ({ time:toT(b.t), value:R.e25[i] })) : []);
@@ -1627,18 +1680,21 @@ function recompute(full) {
     if (sD) sD.setData(B.map((b, i) => ({ time:toT(b.t), value:b.dl, color:b.dl >= 0 ? "#e5b84b" : "#7cc7d9" })));
     if (sV) sV.setData(B.map((b, i) => ({ time:toT(b.t), value:R.cvd[i] })));
   } else {
-    const i = B.length - 1, b = B[i];
-    sC.update(cdl(b, R.e25[i], ND));
-    if (P.showE25) sE.update({ time:toT(b.t), value:R.e25[i] });
-    maData(B, false);
-    if (P.devBand) { sBu.update({ time:toT(b.t), value:R.e25[i] * (1 + ND / 100) }); sBd.update({ time:toT(b.t), value:R.e25[i] * (1 - ND / 100) }); }
-    if (sR && !nan(R.r14[i])) sR.update({ time:toT(b.t), value:R.r14[i] });
-    if (sD) sD.update({ time:toT(b.t), value:b.dl, color:b.dl >= 0 ? "#e5b84b" : "#7cc7d9" });
-    if (sV) sV.update({ time:toT(b.t), value:R.cvd[i] });
+    for (let i = Math.max(0, G.drawn - 1); i < B.length; i++) { const b = B[i], tm = toT(b.t);                // 새 봉이 생겼으면 앞 봉을 마무리하고 새 봉까지
+      sC.update(cdl(b, R.e25[i], ND));
+      if (P.showE25) sE.update({ time:tm, value:R.e25[i] });
+      if (P.devBand) { sBu.update({ time:tm, value:R.e25[i] * (1 + ND / 100) }); sBd.update({ time:tm, value:R.e25[i] * (1 - ND / 100) }); }
+      if (sR && !nan(R.r14[i])) sR.update({ time:tm, value:R.r14[i] });
+      if (sD) sD.update({ time:tm, value:b.dl, color:b.dl >= 0 ? "#e5b84b" : "#7cc7d9" });
+      if (sV) sV.update({ time:tm, value:R.cvd[i] }); }
+    maData(big ? B.slice(-Math.max(3000, 12 * Math.max(...maList().map(m => +m.n || 0), 1))) : B, false);
   }
+  G.drawn = B.length;
   // 신호 기록 (화면 연 뒤 마감된 봉 = 새 신호)
   const tf = TFS[P.tf].ms;
-  for (const e of R.events) pushEvent({ t:e.t, kind:e.kind, side:e.side, text:e.text, d:e.wait ? null : e.d, wait:e.wait }, G.loadT > 0 && e.t + tf > G.loadT);
+  { let add = 0; for (const e of R.events.slice(-400)) { const x = { t:e.t, kind:e.kind, side:e.side, text:e.text, d:e.wait ? null : e.d, wait:e.wait }; if (G.loadT > 0 && e.t + tf > G.loadT) { pushEvent(x, true); continue; }
+      const k = x.kind + "|" + x.t + "|" + x.text; if (G.seen.has(k)) continue; G.seen.add(k); x.live = false; G.evList.push(x); add++; }      // 지난 신호는 한꺼번에 목록에
+    if (add) { G.evList.sort((a, b) => b.t - a.t); if (G.evList.length > 300) G.evList.length = 300; renderList(null); } }
   renderTable(); legend(null); mainLayer.req && mainLayer.req(); paneLayer.req && paneLayer.req(); if (typeof drawReq === "function") drawReq(); if (full) vpPoc();
   $("px").textContent = fmtP(B[B.length - 1].c); chgRender(B[B.length - 1].c);
 }
@@ -1747,6 +1803,7 @@ chart.subscribeCrosshairMove(p => {
   XLAB.style.top = Math.round(y - XLAB.offsetHeight / 2) + "px"; });
 $("wrap").addEventListener("mouseleave", xLabHide);
 chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 15) loadMore(); });
+$("wrap").addEventListener("pointerdown", () => { G.ptr = true; }, true); ["pointerup", "pointercancel", "blur"].forEach(k => window.addEventListener(k, () => { G.ptr = false; }, true));
 function fitInit() { chart.timeScale().applyOptions({ secondsVisible:TFS[P.tf].ms < 60e3 });
   const n = G.bars.length, w = MOB ? 70 : 160; chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - w), to:n + (MOB ? 12 : 25) }); paneHeights(); }
 // ⟲ 화면 원래대로: 좌우 확대·축소, 가격 눈금 늘림, 아래 창 높이를 처음 모양으로 (Alt+R · 차트 오른쪽 아래 버튼 · 🔍 메뉴)
@@ -1768,7 +1825,7 @@ window.addEventListener("keydown", e => { if (e.altKey && (e.code === "KeyR" || 
 function mainTick() {
   ABS.tick();
   if (!G.dirty || !G.bars.length) return;
-  const full = G.dirty === "close"; G.dirty = false;
+  const full = G.dirty === "close" ? true : G.dirty === "bar" ? "bar" : false; G.dirty = false;
   recompute(full);
   if (full && (G.smc || G.dvb || (P.smcOn && P.smcTf) || (P.showDvT && P.dvTf))) { const gen = G.gen; loadHTF(gen).then(() => { if (gen === G.gen) recompute(false); }); }
 }
@@ -3942,6 +3999,7 @@ function indRender() {
     '<div class="irow2"><button id="iAlSet">알림 설정 (어떤 신호 · 소리 크기 · 울리는 시간)…</button></div>' +
     '<div class="irow2"><button id="iAbsSet">흡수 설정 (봉 · 민감도 · 지난 체결)…</button></div>' +
     '<div class="irow2"><button id="iFs">' + FS_ICON + " 차트만 크게 보기</button></div>" +
+    '<div class="note" id="iHist" style="margin:6px 0">📚 지금 불러온 기간: <b>' + (G.bars.length ? ymd(G.bars[0].t) + " ~ 지금</b> (" + P.sym + " " + TFNAME[P.tf] + "봉 " + G.bars.length.toLocaleString() + "개" + (G.noMore ? " · OKX에 있는 전부" : "") + ")" : "–</b>") + "</div>" +
     '<div class="irow2"><button id="iUpd">🔄 새 버전 확인 <small style="opacity:.7">지금 ' + (typeof BUILD !== "undefined" ? BUILD : "–") + "</small></button></div>" +
     (PWA.bip ? '<div class="irow2"><button id="iInst" class="pri">📲 앱으로 설치 (홈 화면 · 바탕화면)</button></div>' : PWA.standalone() ? "" : '<div class="irow2"><button id="iInstHow">📲 앱으로 설치하는 방법</button></div>');
   M.querySelectorAll("[data-ik]").forEach(el => el.onchange = async () => { const k = el.dataset.ik; P[k] = el.checked; save(); buildForm();
@@ -5425,17 +5483,20 @@ async function lwStarLoad(ck) {        // 체결 자료를 새로 받아 다시 
 // 차트를 과거로 넘기면 그 기간까지 봉·체결 자료를 더 받아 다시 계산 (처음엔 최근 100일만). LWW = 앞부분 여유 60일 (지표가 자리 잡고, 그 전에 들어가 있던 신호까지 이어 보려고)
 const LWW = 360 * 14400e3, lwFrom = () => LWS.b4.length ? LWS.b4[0].t + 40 * 14400e3 : 0;
 async function lwPages(bar, ms, from, to) { const as = [], m = new Map(); for (let a = to; a > from; a -= 300 * ms) as.push(a);
-  for (let i = 0; i < as.length; i += 4) for (const D of await Promise.all(as.slice(i, i + 4).map(a => fetch("https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT-SWAP&bar=" + bar + "&limit=300&after=" + a).then(r => r.json()).then(j => { if (j.code !== "0") throw new Error(j.msg || j.code); return j.data; }))))
+  for (let i = 0; i < as.length; i += 4) for (const D of await Promise.all(as.slice(i, i + 4).map(a => okx("/api/v5/market/history-candles?instId=BTC-USDT-SWAP&bar=" + bar + "&limit=300&after=" + a, true))))
     D.forEach(r => { const t = +r[0]; if (r[8] === "1" && t >= from && t < to) m.set(t, { t, o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[6] }); });
   return [...m.values()].sort((a, b) => a.t - b.t); }
 async function lwTakOld(from, to) { let D = null;
   try { const j = await fetch("https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=1500&startTime=" + from + "&endTime=" + (to - 1), { signal:AbortSignal.timeout(8000) }).then(r => r.json()); if (Array.isArray(j)) D = j.map(x => [+x[0], +x[5], +x[9]]); } catch (e) {}
   if (!D && typeof isSrv === "function" && isSrv()) { const j = await srvApi("/api/lwtk?from=" + from + "&to=" + (to - 1)); D = j && j.rows; }
   if (!D || !D.some(r => +r[0] < to - 14400e3 && +r[0] >= from)) throw new Error("체결 자료 없음"); return D; }
-async function lwOlder() { if (!lwOn() || !LWS.sk || LWS.busy || LWS.oldEnd || !G.bars.length || Date.now() < LWS.oldNext) return; const H = 14400e3, a0 = LWS.b4[0].t, from = Math.floor(Math.max(G.bars[0].t - LWW, a0 - 1400 * H) / H) * H; if (a0 - from < H) return;
+// 받아 둔 과거 봉·체결 자료를 이 기기에 저장 → 다음에 열 때 바로
+function lwSave() { clearTimeout(lwSave.t); lwSave.t = setTimeout(async () => { const T = [...LWS.tk].sort((a, b) => a[0] - b[0]), f = new Float64Array(T.length * 3); T.forEach(([t, v], i) => f.set([t, v[0], v[1]], i * 3)); await BC.put("LW|4H", BC.pack(LWS.b4)); await BC.put("LW|1H", BC.pack(LWS.b1)); await BC.put("LW|TK", { f }); }, 4000); }
+async function lwCache() { const [a, b, k] = await Promise.all([BC.get("LW|4H"), BC.get("LW|1H"), BC.get("LW|TK")]); if (!a || !b || !k || !(a.n > 600)) return; LWS.b4 = BC.unpack(a); LWS.b1 = BC.unpack(b); for (let i = 0; i < k.f.length; i += 3) LWS.tk.set(k.f[i], [k.f[i + 1], k.f[i + 2]]); }
+async function lwOlder() { if (!lwOn() || !LWS.sk || LWS.busy || LWS.oldEnd || !G.bars.length || Date.now() < LWS.oldNext) return; const H = 14400e3, a0 = LWS.b4[0].t; if (G.noMore && P.tf !== "1D" && a0 <= G.bars[0].t + H) { LWS.oldEnd = true; return recompute(false); } const from = Math.floor(Math.max(G.bars[0].t - LWW, a0 - 1400 * H) / H) * H; if (a0 - from < H) return;
   LWS.busy = true; LWS.oldNext = Date.now() + 1e3;
   try { const D = await lwTakOld(from - 6 * H, a0), b4 = await lwPages("4H", H, from, a0), b1 = await lwPages("1H", 3600e3, from, LWS.b1[0].t); if (!b4.length) { LWS.oldEnd = true; return; }
-    D.forEach(r => { if (!LWS.tk.has(+r[0])) LWS.tk.set(+r[0], [+r[1], +r[2]]); }); LWS.b4 = b4.concat(LWS.b4); LWS.b1 = b1.concat(LWS.b1); LWS.oldErr = ""; lwCalc(); }
+    D.forEach(r => { if (!LWS.tk.has(+r[0])) LWS.tk.set(+r[0], [+r[1], +r[2]]); }); LWS.b4 = b4.concat(LWS.b4); LWS.b1 = b1.concat(LWS.b1); LWS.oldErr = ""; lwCalc(); lwSave(); }
   catch (e) { LWS.oldErr = "확인 못 함"; LWS.oldNext = Date.now() + 30e3; }
   finally { LWS.busy = false; if (G.bars.length) recompute(false); } }
 const lwAll = () => LWS.R ? LWS.R.trades : [];
@@ -5445,7 +5506,8 @@ async function lwPoll(force) {
   LWS.busy = true;
   try {
     if (LWS.R && now < nx && LWS.key === ck && !force) { if (await lwStarLoad(ck)) { lwList(had); if (G.bars.length) recompute(false); lwCardRe(); } return; }
-    if (!LWS.R || now >= nx) { LWS.b4 = await lwBars("4H", 600, LWS.b4, H); LWS.b1 = await lwBars("1H", 2400, LWS.b1, 3600e3); }
+    if (!LWS.R && !LWS.b4.length) await lwCache();
+    if (!LWS.R || now >= nx) { LWS.b4 = await lwBars("4H", 600, LWS.b4, H); LWS.b1 = await lwBars("1H", 2400, LWS.b1, 3600e3); const f = LWS.b1[0].t; if (LWS.b4[0].t < f - 5 * 864e5) LWS.b4 = LWS.b4.filter(b => b.t >= f - 864e5); }      // 저장분이 너무 오래돼 한쪽만 이어졌으면 맞춤
     const t4 = LWS.b4[LWS.b4.length - 1].t + H; if (LWS.b1[LWS.b1.length - 1].t + 3600e3 < t4) return;      // 1시간봉이 아직 안 닫힘 → 잠시 뒤
     if (LWS.R && t4 === LWS.t4 && LWS.key === ck) return; LWS.t4 = t4; LWS.key = ck; LWS.stNext = 0; lwCalc(); await lwStarLoad(ck);
     lwList(had);
@@ -5460,7 +5522,7 @@ const LWWHY = { sl:"손절", opp:"반대 ★", gap:"이격 익절" };
 const lwNm = T => (T.side > 0 ? "롱★" : "숏★");
 const lwLine = T => lwNm(T) + " · 진입 " + lwP(T.e) + " · 손절 " + lwP(T.sl) + " (" + lwPc(T.sl, T.e) + ") · 익절: 반대 ★ 신호 또는 4시간 이격 " + (T.side > 0 ? "+" : "−") + lwCfg().X + "% 신호 중 먼저";
 function lwInfo(T, tgt, X, sx) { const lg = T.side > 0;            // 신호 한 개 설명 (카드·태그 공용) · sx = ★ 조건 설명
-  return '<table class="mt lwt"><tr><td>방향</td><td><b class="' + (lg ? "up" : "dn") + '">' + (lg ? "🟢 롱★" : "🔴 숏★") + "</b> <small>" + hm(T.t) + "</small></td></tr><tr><td>진입 가격</td><td><b>" + lwP(T.e) + "</b></td></tr>" +
+  return '<table class="mt lwt"><tr><td>방향</td><td><b class="' + (lg ? "up" : "dn") + '">' + (lg ? "🟢 롱★" : "🔴 숏★") + "</b> <small>" + (new Date(T.t).getFullYear() !== new Date().getFullYear() ? new Date(T.t).getFullYear() + "년 " : "") + hm(T.t) + "</small></td></tr><tr><td>진입 가격</td><td><b>" + lwP(T.e) + "</b></td></tr>" +
     '<tr><td>손절 가격</td><td><b class="dn">' + lwP(T.sl) + "</b> <small>" + lwPc(T.sl, T.e) + "</small></td></tr>" +
     (T.xt == null ? "<tr><td>익절 기준</td><td>둘 중 먼저<br>① 래리 " + (lg ? "숏★" : "롱★") + " 신호가 나올 때<br>② 4시간 이격 " + (lg ? "+" : "−") + X + "% " + (lg ? "숏" : "롱") + " 신호 <small>(지금 약 " + lwP(tgt) + ")</small></td></tr>"
       : "<tr><td>끝</td><td>" + (LWWHY[T.why] || "") + " " + lwP(T.x) + ' <b class="' + (T.ret >= 0 ? "up" : "dn") + '">' + (T.ret >= 0 ? "+" : "−") + Math.abs(T.ret).toFixed(1) + "%</b></td></tr>") + (sx ? "<tr><td>★ 근거</td><td>" + sx + "</td></tr>" : "") + "</table>"; }
@@ -5471,7 +5533,7 @@ function lwDraw(R, B) {
   lwList(false);
   if (LWS.sk && !LWS.oldEnd && t0 < LWS.b4[0].t + LWW - 14400e3) { setTimeout(lwOlder, 50); const k = at(lwFrom());       // 아직 계산 안 한 왼쪽 기간 표시 (신호가 없는 것과 헷갈리지 않게)
     if (k > 0 && t0 < lwFrom()) R.labels.push({ x:k, yloc:"above", text:LWS.oldErr ? "◂ 이 왼쪽은 래리 ★ " + LWS.oldErr : "◂ 이 왼쪽 래리 ★ 불러오는 중", style:"down", bg:"rgba(120,123,134,0.85)", fg:"#fff", size:"tiny", top:true }); }
-  const ln = (x1, x2, y, color, st, text, bg, fg) => { R.segs.push({ x1, y1:y, x2, y2:y, color, w:1, st }); R.labels.push({ x:x2, y, text, style:"left", bg, fg, size:"tiny" }); };
+  const ln = (x1, x2, y, color, st, text, bg, fg) => { R.segs.push({ x1, y1:y, x2, y2:y, color, w:1, st, top:true }); R.labels.push({ x:x2, y, text, style:"left", bg, fg, size:"tiny", top:true }); };
   for (const T of L.trades) { const lg = T.side > 0, i = at(T.t), cur = T.xt == null, j = cur ? n + 3 : at(T.xt), sel = LWS.sel === T.t, tp = lwTgt(T.side), pc = cur ? "" : (T.ret >= 0 ? "+" : "−") + Math.abs(T.ret).toFixed(1) + "%";
     let hit = "", hk = 0; if (cur) for (let k = at(LWS.t4); k >= 0 && k < n && !hit; k++) if (B[k].t >= LWS.t4 || ms >= 14400e3) { hk = k; if (lg ? B[k].l <= T.sl : B[k].h >= T.sl) hit = "손절가 닿음"; else if (L.tgt.ok && (lg ? B[k].h >= tp : B[k].l <= tp)) hit = "이격 익절 닿음"; }
     const S = { kind:"래리", side:T.side, lw:T, t:T.t, d:{ e:T.e, sl:T.sl, tp } };
@@ -5528,7 +5590,7 @@ const MC = Object.assign({ n:1, lay:"h", cells:[], main:0 }, (() => { try { retu
 const MCF = {};                                                         // 칸 번호 → iframe
 const mcSave = () => { if (EMB) return; try { localStorage.setItem("okxchart_mc", JSON.stringify({ n:MC.n, lay:MC.lay, cells:MC.cells, main:MC.main })); } catch (e) {} };
 const mcKey = () => (MCL.find(x => x[1] === MC.n && (MC.n !== 2 || x[2] === MC.lay)) || MCL[0])[0];
-function mcPack() { return { sym:P.sym, tf:P.tf, dlOk:!!G.dlOk, bars:(G.bars || []).map(b => ({ t:b.t, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v, dl:b.dl, dl0:b.dl0, dlA:b.dlA, est:b.est, bv:b.bv || 0, sv:b.sv || 0, done:!!b.done, live:!!b.live, real:!!b.real })) }; }
+function mcPack() { return { sym:P.sym, tf:P.tf, dlOk:!!G.dlOk, bars:(G.bars || []).slice(-3000).map(b => ({ t:b.t, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v, dl:b.dl, dl0:b.dl0, dlA:b.dlA, est:b.est, bv:b.bv || 0, sv:b.sv || 0, done:!!b.done, live:!!b.live, real:!!b.real, q:b.q || 0 })) }; }
 
 // ---------- 작은 칸 (iframe 안) ----------
 if (EMB) {
