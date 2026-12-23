@@ -562,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-24 03:23";
+const VERSION = "2026-12-24 03:37";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -1599,7 +1599,7 @@ async function privRaw(method, p, body) {            // OKX 응답 그대로 (�
   if (C.demo) h["x-simulated-trading"] = "1";
   const r = await fetch(BASE + p, { method, headers:h, body:bs || undefined, signal:AbortSignal.timeout(20000) }); return r.json(); }
 function lwStat() { const R = LWC.R, T = x => ({ star:true, side:x.side, t:x.t, e:x.e, sl:x.sl, x:x.x, xt:x.xt, why:x.why, ret:x.ret });
-  return { only:true, starOk:lwKnown(), st:(LWC.st && LWC.st.get(LWC.t4)) || null, cfg:C.lw, def:LWD, rng:LWR, pos:S.lw, t4:LWC.t4 || 0, cur:R && R.cur ? T(R.cur) : null, last:R ? R.last : null, tgt:R ? R.tgt : null, next:R ? R.next : null, atr:R ? R.atr : null, trades:R ? R.trades.slice(-6).map(T) : [], why:LWC.why }; }
+  return { only:true, starOk:LWC.R ? lwKnown() : null, st:(LWC.st && LWC.st.get(LWC.t4)) || null, cfg:C.lw, def:LWD, rng:LWR, pos:S.lw, t4:LWC.t4 || 0, cur:R && R.cur ? T(R.cur) : null, last:R ? R.last : null, tgt:R ? R.tgt : null, next:R ? R.next : null, atr:R ? R.atr : null, trades:R ? R.trades.slice(-6).map(T) : [], why:LWC.why }; }
 function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
   const b = bnfDir(Date.now());
@@ -1639,6 +1639,8 @@ function startApi() {
         if (!v.token) return send(200, { status:"wait" }); PAIR.delete(p.slice(10)); return send(200, { status:"ok", token:v.token, name:v.name }); }
       const dev = devOf(req); if (!dev) return send(401, { error:"이 기기는 서버에 연결 승인이 안 됐어요" });
       if (p === "/api/status") return send(200, apiStatus());
+      if (p === "/api/lwtk" && +u.searchParams.get("from") > 0) { const a = Math.floor(+u.searchParams.get("from")), b = Math.floor(+u.searchParams.get("to")); if (!(b > a)) return send(400, { error:"기간이 이상해요" });      // 차트를 과거로 넘겼을 때
+        try { const j = await (await fetch(BNF_ + "/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=1500&startTime=" + a + "&endTime=" + b, { signal:AbortSignal.timeout(8000) })).json(); if (!Array.isArray(j)) throw new Error(); return send(200, { rows:j.map(x => [+x[0], +x[5], +x[9]]) }); } catch (e) { return send(502, { error:"체결 자료(바이낸스)를 못 받았어요" }); } }
       if (p === "/api/lwtk") return send(200, { t4:LWC.t4 || 0, rows:LWC.tk });      // 차트가 바이낸스에 직접 못 붙을 때 ★ 계산용 (공개 시세)
       if (p === "/api/confirm" && req.method === "POST") return send(200, { msg:await decide(String(d.pid || ""), d.act === "go" ? "go" : "no", "차트(" + dev.name + ")") });
       if (p === "/api/prefs") {                 // 차트 설정 연동 (PC·휴대폰 같은 설정) — 키·연결 정보는 안 받음
