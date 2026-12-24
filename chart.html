@@ -323,6 +323,7 @@
   .grecr { justify-content:flex-start; gap:8px; flex-wrap:wrap; margin:4px 0 2px; } #gpRecAll { font-size:12.5px; padding:4px 9px; border-color:#2962FF; color:#2962FF; background:#f4f8ff; } .gpliq { display:block; color:#d9480f; font-size:12px; line-height:1.4; margin-top:3px; } .gpliq:empty { display:none; } .gpcx small.grec { font-size:10px; color:#787b86; white-space:nowrap; font-weight:400; } .gpcx small.grec span { cursor:help; } .gcxp { grid-column:1 / -1; border:1px solid #e0e3eb; border-radius:7px; padding:3px 5px; margin:1px 0 5px; background:#fafbfc; overflow-x:auto; } .gpcx select.gpe { color:#9598a1; } .gpcx select option { color:#131722; }
   .gpt label.cb { display:inline-flex; } .lots { margin:4px 0 2px; padding:4px 7px; background:#f8f9fd; border-radius:6px; font-size:12px; } .lots .lot { padding:1px 0; } .lots .lot .lnk { font-size:11.5px; } .fsrc { font-size:11.5px; color:#2962FF; margin-top:2px; line-height:1.4; } .fsrc b { font-weight:700; } .fsrc.no { color:#9598a1; } .fmore { justify-content:flex-start; gap:14px; margin:4px 0 2px; } .gptf { display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; } .gptf label.cb { display:inline-flex; white-space:nowrap; } .gcxp .gpt { width:auto; } .gpt .gph { display:inline; } .gcxp .gpcx th, .gcxp .gpcx td { padding:1px 2px; } .gcxp .gpcx select { width:auto; max-width:80px; }
   @media (max-width:900px) { .gpf input[type=number], .gpt select, .gpf #gpCoins { font-size:16px; } .gpf input[type=number] { width:54px !important; } }
+  .ptot { margin:4px 0; padding:5px 8px; background:#f4f8ff; border:1px solid #d6e4ff; border-radius:6px; } .ptot small { display:block; color:#6a6d78; font-size:12px; margin-top:1px; }
   .gprv { margin:4px 0 6px; padding:6px 8px; background:#f4f8ff; border-radius:6px; } .gprvt { font-size:12px; border-collapse:collapse; margin:4px 0; } .gprvt th, .gprvt td { padding:2px 10px 2px 0; text-align:left; white-space:nowrap; } .gprvt th { color:#6a6d78; font-weight:500; }
   .lwck { font-size:12px; line-height:1.7; } .lwck div { display:flex; flex-wrap:wrap; gap:3px 8px; align-items:center; } .lwok { color:#00796b; font-weight:600; } .lwno { color:#9598a1; } .lwt td { vertical-align:top; } .lwt small { color:#6a6d78; }
   .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
@@ -407,7 +408,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-24 15:41", BUILD_NOTE = "\uc775\uc808\u00b7\uc190\uc808 \uc120\uc5d0 \uc5b4\ub290 \uc9c4\uc785 \uac83\uc778\uc9c0 \ubc88\ud638(\u2460\uc775\uc808 \u00b7 \u2462\uc190\uc808)";
+const BUILD = "2026-12-24 17:53", BUILD_NOTE = "\ud3ec\uc9c0\uc158 \uce78\uc5d0 \ubd84\ud560 \uc815\ub9ac\ubd84\uae4c\uc9c0 \ud569\uce5c \uc2e4\uc81c \uc21c\uc774\uc775 \u00b7 \uc775\uc808\u00b7\uc190\uc808\uc5d0 \uc9c4\uc785 \ubc88\ud638(\u2460\uc775\uc808)";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3196,14 +3197,18 @@ async function lotsLoad(p) {
       rows.push(...d); after = d[d.length - 1].billId; if (+d[d.length - 1].ts < t0) break; }
     const lsm = p.posSide === "long" || p.posSide === "short", lg = isLongPos(p), ii = OX.inst[p.instId] || await instInfo(p.instId.split("-")[0]);
     const fl = rows.filter(f => +f.ts >= t0 && (!lsm || f.posSide === p.posSide)).sort((a, b) => +b.ts - +a.ts || (+b.billId > +a.billId ? 1 : -1));
-    const G = fillGroups(fl).reverse(), lots = [];
+    const G = fillGroups(fl).reverse(), lots = [], tl = ((ii && ii.lot) || 1e-6) * 0.6;
+    // 아직 그 진입의 익절·손절이 걸려 있으면 그 묶음은 남아 있는 것 → 정리 체결은 다른 묶음부터 뺌
+    const opn = {}; G.forEach(g => { if (g.open && g.long === lg) { const o = opn[g.ordId] || (opn[g.ordId] = { sz:0, ts:0 }); o.sz += g.sz; o.ts = Math.max(o.ts, +g.ts); } });
+    const keep = new Set(); posAlgos(p).filter(a => +a.sz > 0 && +a.closeFraction !== 1).forEach(a => { const c = Object.keys(opn).filter(k => Math.abs(opn[k].sz - +a.sz) < tl), n = c.filter(k => Math.abs(opn[k].ts - +a.cTime) < 20000); if (n.length) n.forEach(k => keep.add(k)); else if (c.length === 1) keep.add(c[0]); });
+    const cutLots = r => { while (r > 1e-9 && lots.length) { let k = lots.length - 1; while (k >= 0 && keep.has(lots[k].oid)) k--; if (k < 0) k = lots.length - 1; const x = lots[k], d = Math.min(r, x.sz); x.sz -= d; r -= d; if (x.sz < 1e-9) lots.splice(k, 1); } };
     G.forEach(g => { if (g.long !== lg) return;
-      if (g.open) { const x = lots.find(y => y.oid && y.oid === g.ordId); if (x) { x.px = (x.px * x.sz + g.px * g.sz) / (x.sz + g.sz); x.sz += g.sz; x.sz0 += g.sz; x.ts = +g.ts; } else lots.push({ px:g.px, sz:g.sz, sz0:g.sz, ts:+g.ts, cid:g.cid, oid:g.ordId }); }
-      else { let r = g.sz; const tl = ((ii && ii.lot) || 1e-6) * 0.6, own = lots.map((x, j) => j).filter(j => Math.abs(lots[j].sz - r) < tl).pop();       // 정리 수량이 어느 묶음과 똑같으면 그 묶음의 익절·손절로 봄, 아니면 나중 묶음부터
-        if (own != null) { lots.splice(own, 1); return; }
-        while (r > 1e-9 && lots.length) { const x = lots[lots.length - 1], d = Math.min(r, x.sz); x.sz -= d; r -= d; if (x.sz < 1e-9) lots.pop(); } } });
+      const fe = g.sz ? Math.abs(g.fee) / g.sz * (g.fee > 0 ? -1 : 1) : 0;                                    // 계약 하나 살 때 실제로 낸 수수료
+      if (g.open) { const x = lots.find(y => y.oid && y.oid === g.ordId), n = x ? x.sz + g.sz : 0; if (x) { x.px = (x.px * x.sz + g.px * g.sz) / n; x.fe = (x.fe * x.sz + fe * g.sz) / n; x.sz = n; x.sz0 += g.sz; x.ts = +g.ts; } else lots.push({ px:g.px, sz:g.sz, sz0:g.sz, ts:+g.ts, cid:g.cid, oid:g.ordId, fe }); return; }
+      const same = lots.map((x, k) => k).filter(k => Math.abs(lots[k].sz - g.sz) < tl), free = same.filter(k => !keep.has(lots[k].oid)), own = free.length ? free.pop() : lots.every(x => keep.has(x.oid)) ? same.pop() : null;
+      if (own != null) lots.splice(own, 1); else cutLots(g.sz); });                                           // 정리 수량이 어느 묶음과 똑같으면 그 묶음, 아니면 나중 묶음부터
     const tot = Math.abs(+p.pos), ap = +p.avgPx, sum = lots.reduce((a, x) => a + x.sz, 0), tol = (ii && ii.lot) || 1e-6;
-    if (sum > tot + tol / 2) { let r = sum - tot; while (r > 1e-9 && lots.length) { const x = lots[lots.length - 1], d = Math.min(r, x.sz); x.sz -= d; r -= d; if (x.sz < 1e-9) lots.pop(); } }
+    if (sum > tot + tol / 2) cutLots(sum - tot);
     else if (sum < tot - tol / 2) { const rem = tot - sum, px = (tot * ap - lots.reduce((a, x) => a + x.sz * x.px, 0)) / rem; if (px > 0) lots.unshift({ px, sz:rem, sz0:rem, ts:+p.cTime, old:true }); }
     lots.forEach(x => x.sz = +x.sz.toFixed(6));
     OX.lots[k] = { sig, lots:lots.filter(x => x.sz > 1e-9) }; }
@@ -3229,7 +3234,7 @@ function lotOwn(p, j) { const T = lotTags(p), ii = OX.inst[p.instId], f = v => i
   OX.ords.forEach(x => { if (!has("o" + x.ordId)) return; (ordIntent(x).kind === "손절" ? o.sl : o.tp).push("지정가 " + f(x.px)); });
   return [o.tp.length ? '익절 <b class="up">' + o.tp.join(", ") + "</b>" : "", o.sl.length ? '손절 <b class="dn">' + o.sl.join(", ") + "</b>" : ""].filter(Boolean).join(" · "); }
 function lotsHtml(p, i) { const lots = lotsOf(p); if (!lots) return ""; const ii = OX.inst[p.instId], tk = ii ? ii.tick : 0.01, now = posNowPx(p), lg = isLongPos(p);
-  return '<div class="lots"><div class="note" style="margin:0">진입 묶음 ' + lots.length + "개 · 정리는 수량이 같은 묶음, 없으면 나중 묶음부터 빠진 걸로 계산 · 차트 선에도 같은 번호</div>" +
+  return '<div class="lots"><div class="note" style="margin:0">진입 묶음 ' + lots.length + "개 · 차트 선에도 같은 번호 · 여기 손익은 그 진입가 기준이라 위(평단 기준)와 달라요</div>" +
     lots.map((x, j) => { const own = lotOwn(p, j); const q = lotPos(p, x), b = bepPx(q), r = now > 0 ? closePnl(q, now, x.sz, true, FEE_T) : null;
       return '<div class="lot"><b>' + LOTN[j] + "</b> " + fmtTick(x.px, tk) + " × " + x.sz + (x.old ? ' <small class="note" style="margin:0">(이전 수량)</small>' : "") +
         ' · BEP ' + fmtTick(b, tk) + (r ? ' · <b class="' + (r.net >= 0 ? "up" : "dn") + '">' + (r.net >= 0 ? "+" : "") + r.net.toFixed(2) + "</b>" : "") +
@@ -3263,8 +3268,8 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
       return '<div class="pos"><div><b class="' + (lg ? "up" : "dn") + '">' + symA(p.instId) + " " + (lg ? "롱" : "숏") + " " + p.lever + "x</b> " + (p.mgnMode === "cross" ? "교차" : "격리") +
         "<br>수량 " + Math.abs(+p.pos) + "계약 · 진입 " + pxTxt(p.avgPx, p.instId) + " · 청산가 " + (p.liqPx ? (+p.liqPx).toFixed(1) : "–") +
         '<br>손익 <b class="' + (u >= 0 ? "up" : "dn") + '">' + (u >= 0 ? "+" : "") + f2(u) + " USDT" + (isFinite(+p.uplRatio) && p.uplRatio !== "" ? " (" + (+p.uplRatio * 100).toFixed(2) + "%)" : "") + '</b>' +
-        (bepPx(p) ? '<br><span class="note" style="margin:0">' + bepHtml(p) + "</span>" : "") +
-        "<br>" + posTpSlTxt(p) + ' <button class="lnk" data-pst="' + i + '">손절·익절 설정</button>' + lotsHtml(p, i) +
+        (bepPx(p) ? '<br><span class="note" style="margin:0">' + bepHtml(p) + "</span>" : "") + (posTotHtml(p) || "<br>") +
+        posTpSlTxt(p) + ' <button class="lnk" data-pst="' + i + '">손절·익절 설정</button>' + lotsHtml(p, i) +
         '<div class="pcl"><button data-plc="' + i + '">지정가로 정리…</button></div>' +
         '<div class="pcl">시장가로 ' + [25, 50, 75].map(x => '<button data-pc="' + i + ':' + x + '">' + x + "%</button>").join("") + '<button class="dang" data-close="' + i + '">전량</button></div></div></div>'; }).join("") : '<div class="note">없음</div>');
   // 체결되면 예상 손익 (수수료 뺀 값 · 괄호 = 그 수량 증거금 대비)
@@ -3678,8 +3683,15 @@ const pnlB = (r, pct) => r ? '<b class="' + (r.net >= 0 ? "up" : "dn") + '">' + 
 function bepPx(p) { const ap = +p.avgPx, ii = OX.inst[p.instId]; if (!(ap > 0)) return 0; const lg = isLongPos(p), b = lg ? ap * (1 + FEE_T) / (1 - FEE_T) : ap * (1 - FEE_T) / (1 + FEE_T);
   if (!ii) return b; const t = ii.tick, n = b / t; return (lg ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9)) * t; }
 function posNowPx(p) { return p.instId === P.sym + "-USDT-SWAP" && lastPx() > 0 ? lastPx() : +p.last || +p.markPx || 0; }
+// 이 포지션이 열린 뒤 전체 순이익 = OKX 확정 손익(정리 손익 + 낸 수수료 + 펀딩비) + 남은 수량을 지금가에 시장가로 정리한 손익 − 나갈 수수료
+//  정리한 몫 / 남은 몫으로 나눌 때, 남은 수량을 살 때 낸 수수료는 남은 몫에서 뺌 (체결 기록의 실제 수수료, 모르면 0.05%)
+function posTotal(p) { const rp = p.realizedPnl == null || p.realizedPnl === "" ? NaN : +p.realizedPnl, now = posNowPx(p), ii = OX.inst[p.instId]; if (!isFinite(rp) || !(now > 0) || !ii) return null; const c = closePnl(p, now, 0, true); if (!c) return null;
+  const q = Math.abs(+p.pos), L = ((OX.lots || {})[lotKey(p)] || {}).lots, ok = L && L.length && Math.abs(L.reduce((a, x) => a + x.sz, 0) - q) < ii.lot, est = +p.avgPx * ii.ct * FEE_T, fe = ok ? L.reduce((a, x) => a + x.sz * (x.fe != null ? x.fe : est), 0) : q * est;
+  const total = rp + c.net, rest = c.net - fe; return { total, rest, done:total - rest, fund:+p.fundingFee || 0, cut:Math.abs(+p.pnl || 0) > 1e-9 }; }
+function posTotHtml(p) { const T = posTotal(p); if (!T || (!T.cut && Math.abs(T.done) < 0.005)) return ""; const r2 = v => Math.round(v * 100) / 100, t = r2(T.total), b = r2(T.rest), a = r2(t - b), s = v => '<b class="' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "</b>";
+  return '<div class="ptot" title="이 포지션이 열린 뒤 분할로 정리한 손익까지 모두 합친 값">지금 모두 정리하면 실제 ' + s(t).replace("</b>", " USDT</b>") + "<small>" + (T.cut ? "정리한 몫 " : "펀딩비 ") + s(a) + " + 남은 몫 " + s(b) + " · 수수료" + (T.cut && Math.abs(T.fund) >= 0.005 ? "·펀딩비(" + (T.fund >= 0 ? "+" : "−") + Math.abs(T.fund).toFixed(2) + ")" : "") + " 포함</small></div>"; }
 function bepHtml(p) { const b = bepPx(p); if (!b) return ""; const ap = +p.avgPx, d = (b / ap - 1) * 100, now = posNowPx(p), ii = OX.inst[p.instId];
-  const net = now > 0 ? closePnl(p, now, 0, true, FEE_T) : null;
+  const T = posTotal(p), net = T ? { net:T.rest } : now > 0 ? closePnl(p, now, 0, true, FEE_T) : null;
   return '손익분기 <b title="시장가 진입·시장가 청산 수수료(각 0.05%)까지 뺀 본전 가격">' + (ii ? fmtTick(b, ii.tick) : b.toFixed(2)) + "</b> <small>(평단 " + (d >= 0 ? "+" : "") + d.toFixed(2) + "%)</small>" +
     (net ? ' · 수수료 빼면 지금 <b class="' + (net.net >= 0 ? "up" : "dn") + '">' + (net.net >= 0 ? "+" : "") + net.net.toFixed(2) + " USDT</b>" : ""); }
 // 코인 이름 → 누르면 차트를 그 코인으로 (지금 보는 코인이면 밑줄 없음)
