@@ -66,7 +66,7 @@
   body.emb header select { font-size:12px; padding:1px 3px; } body.emb #px { font-size:12.5px; } body.emb #st { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   body.emb #embHint { font-size:11px; color:#2962ff; margin-left:auto; white-space:nowrap; cursor:pointer; }
   body.emb main { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; }
-  body.emb #tb, body.emb aside, body.emb #qk, body.emb #ordPanel, body.emb #panel, body.emb #updBar, body.emb #alertBox, body.emb #fsBtn, body.emb #lnChips, body.emb #coPlus, body.emb #toasts, body.emb #rvBtn { display:none !important; }
+  body.emb #tb, body.emb aside, body.emb #qk, body.emb #ordPanel, body.emb #panel, body.emb #updBar, body.emb #alertBox, body.emb #fsBtn, body.emb #lnChips, body.emb #coPlus, body.emb #lnPlus, body.emb #toasts, body.emb #rvBtn { display:none !important; }
   body.emb #wrap { border-right:0; grid-row:1; }
   #lg { position:absolute; left:8px; top:6px; z-index:3; background:rgba(255,255,255,.86); padding:3px 7px; border-radius:6px; font-size:12px; pointer-events:none; font-variant-numeric:tabular-nums; }
   #lg .k { color:#6a6d78; }
@@ -177,6 +177,12 @@
   #oModal .qk { margin-bottom:2px; } #oModal .ohint { margin:0 0 4px; } .qpst { color:#2962FF; font-size:11.5px; }
   #coMenu .qb.now { box-shadow:inset 0 0 0 3px #f5a623; } #coMenu .up { color:#089981; } #coMenu .dn { color:#F23645; } #coMenu .qb.up, #coMenu .qb.dn { color:#fff; }
   .qco { display:flex; gap:6px; align-items:center; margin-top:7px; font-size:12px; cursor:pointer; }
+  #lnPlus { position:absolute; z-index:7; padding:0; display:none; align-items:center; justify-content:center; font:700 15px/1 sans-serif; border-radius:50%; background:#2962FF; color:#fff; border:2px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.35); cursor:pointer; } #lnPlus.on { display:flex; } #lnPlus:hover { background:#1e4fd6; transform:scale(1.12); }
+  #lnPop { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:58; width:min(410px, 96vw); max-height:88dvh; background:#fff; border:1px solid #d1d4dc; border-radius:12px; box-shadow:0 10px 36px rgba(0,0,0,.28); display:none; flex-direction:column; font-size:13px; } #lnPop.open { display:flex; }
+  .lnb { overflow:auto; padding:2px 12px 8px; } .lni { background:#f0f3fa; border-radius:8px; padding:7px 9px; margin:4px 0 6px; } .lnx { display:flex; align-items:center; gap:6px; margin:0 0 6px; } .lnx small, .lnh small { color:#787b86; } .lns { border-top:1px solid #eceff5; padding:7px 0 5px; } .lnh { display:flex; align-items:center; gap:7px; cursor:pointer; } .lnh b { font-size:14px; } .lnh small { margin-left:auto; font-size:11.5px; text-align:right; }
+  .lnr { display:flex; align-items:center; gap:7px; margin:7px 0 0 22px; flex-wrap:wrap; } .lnr > span { min-width:44px; color:#5d606b; } .lnr > i { font-style:normal; color:#5d606b; } .lnr input { width:76px; padding:5px 7px; } .lnr select { flex:1; min-width:0; } .lnr .seg { flex:1; min-width:120px; margin:0; } .lnr .seg button { flex:1; padding:5px 6px; } #lnPop .seg button.on.up { background:#089981; color:#fff; } #lnPop .seg button.on.dn { background:#F23645; color:#fff; }
+  .lnv { margin:8px 0 2px 22px; padding:7px 9px; background:#fafbfd; border:1px solid #eceff5; border-radius:8px; line-height:1.55; font-size:12.5px; } .lnd { margin:4px 0 0 22px; font-size:12px; color:#5d606b; } #lnPop .up { color:#089981; } #lnPop .dn { color:#F23645; } #lnPop .bad { color:#F23645; margin-top:4px; } #lnX { padding:1px 8px; } #lnO.dang { background:#F23645; color:#fff; border-color:#F23645; } #lnO.pri { background:#2962FF; color:#fff; border-color:#2962FF; } #lnO:disabled { opacity:.45; }
+  @media (max-width:900px) { #lnPop { top:auto; bottom:0; left:0; right:0; transform:none; width:100%; border-radius:14px 14px 0 0; max-height:86dvh; padding-bottom:env(safe-area-inset-bottom); } .lnr input { font-size:16px; } }
   #dset { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:65; width:min(400px, 96vw); max-height:86dvh; background:#fff; border:1px solid #d1d4dc; border-radius:12px; box-shadow:0 10px 36px rgba(0,0,0,.28); display:none; flex-direction:column; font-size:13px; }
   #dset.open { display:flex; } .dsh { display:flex; align-items:center; padding:9px 12px 5px; } .dsh b { flex:1; font-size:14px; } #dsX { padding:1px 8px; }
   .dstabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid #e0e3eb; } .dstabs span { padding:6px 12px; cursor:pointer; border-bottom:2px solid transparent; color:#6a6d78; } .dstabs span.on { border-color:#2962FF; color:#131722; font-weight:600; }
@@ -372,7 +378,7 @@
 </header>
 <main>
   <div id="tb"></div>
-  <div id="wrap"><div id="chart"></div><div id="lg"></div><div id="sum"></div><div id="prop"></div><div id="favbar"></div><div id="dbar"><span id="dbTxt"></span><button id="dbOk">완료</button><button id="dbNo">취소</button></div><button id="fsBtn"></button><button id="rvBtn" title="화면 원래대로 (Alt+R)">⟲ 원래대로</button><button id="coPlus">+</button><div id="lnGrip"></div></div>
+  <div id="wrap"><div id="chart"></div><div id="lg"></div><div id="sum"></div><div id="prop"></div><button id="lnPlus">+</button><div id="favbar"></div><div id="dbar"><span id="dbTxt"></span><button id="dbOk">완료</button><button id="dbNo">취소</button></div><button id="fsBtn"></button><button id="rvBtn" title="화면 원래대로 (Alt+R)">⟲ 원래대로</button><button id="coPlus">+</button><div id="lnGrip"></div></div>
   <aside>
     <h2><span>신호 기록</span><span><span id="nEv" style="color:#6a6d78;font-weight:400"></span> <button id="sheetX" class="mob">✕ 닫기</button></span></h2>
     <div id="list"></div>
@@ -395,7 +401,7 @@
 </main>
 <div id="fly"></div><div id="toasts"></div><div id="indMenu"><div id="indHd" title="끌어서 옮기기 · 오른쪽 아래 모서리로 크기 조절 · 머리를 두 번 누르면 원래 자리"><b>📊 지표 · 화면</b><span class="igrip">⠿ 끌어서 옮기기</span><button id="indX" title="닫기">✕</button></div><div id="indBody"></div></div>
 <div id="qk"><div id="qkHead"><b id="qkTitle">⚡ 빠른 주문</b><span class="qgrip" title="여기를 끌어서 옮기기">⠿</span><button id="qkMore">더보기 ▾</button><button id="qkSetB" title="손절·익절 설정">⚙</button><button id="qkX">✕</button></div><div id="qkBody"></div></div>
-<div id="coMenu"></div><div id="dset"></div><div id="pnlBox"></div>
+<div id="coMenu"></div><div id="dset"></div><div id="lnPop"></div><div id="pnlBox"></div>
 <div id="alertBox"><div id="alHead"></div><div id="alList"></div><button id="alOk">확인 (소리 끄기)</button></div>
 <div id="oModal"></div><input type="file" id="imgIn" accept="image/*" style="display:none">
 <script>
@@ -409,7 +415,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-26 18:09", BUILD_NOTE = "\ucc28\ud2b8\uc758 \uc9c4\uc785\uac00 \ud0dc\uadf8\ub97c \ucf1c\uace0 \ub044\uae30 (\ud83d\udcca \uc9c0\ud45c \u2192 \uc8fc\ubb38 \u00b7 \ucc98\uc74c\uc5d4 \uaebc\uc9d0, BEP \ud0dc\uadf8\ub294 \uadf8\ub300\ub85c)";
+const BUILD = "2026-12-27 05:55", BUILD_NOTE = "\uc120 \uc704 + \ub85c \uc54c\ub9bc\u00b7\uc9c4\uc785\u00b7\uc190\uc808 (\ucd94\uc138\uc120\u00b7\ucc44\ub110\u00b7\ud53c\ubcf4\ub098\uce58) \u00b7 \ucc3d\uc774 \uc5ec\ub7ec \uac1c\uc5ec\ub3c4 \uadf8\ub9b0 \uc120\uc774 \uc548 \uc0ac\ub77c\uc9d0";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -1955,17 +1961,41 @@ const DR = { list:[], sel:null, mode:"cursor", creating:null, magnet:0, stay:fal
 try { const s = JSON.parse(localStorage.getItem("okxchart_drawcfg") || "{}"); Object.assign(DR, { magnet:s.magnet || 0, stay:!!s.stay, grp:s.grp || {}, fav:s.fav || [], favBar:!!s.favBar, cursor:s.cursor || "cross" }); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem("okxchart_drawcfg", JSON.stringify({ magnet:DR.magnet, stay:DR.stay, grp:DR.grp, fav:DR.fav, favBar:DR.favBar, cursor:DR.cursor })); } catch (e) {} };
 const dKey = () => "okxchart_draw_" + P.sym;
-function loadDrawings() { DR.list = []; DR.sel = null; DR.undo = []; DR.redo = [];
-  try { DR.list = JSON.parse(localStorage.getItem(dKey()) || "[]"); } catch (e) {}
-  let mig = false; DR.list.forEach(d => { if (drMigrate(d)) mig = true; }); if (mig && !EMB) saveDrawings(); drawReq(); }
+// ---------- 그림 저장: 그림 하나하나를 따로 합침 ----------
+//  예전엔 저장할 때 목록 전체를 덮어써서, 창이 둘이거나 PC·폰을 같이 켜 두면 나중에 저장한 쪽이 다른 쪽에서 그린 선을 지웠음
+//  → 그림마다 고친 시각(u)을, 지운 그림은 지운 시각을 적어 두고, 저장·연동할 때 그림별로 나중 것을 남김 (지운 표시는 45일 뒤 정리)
+const DEADMS = 45 * 864e5, drBody = d => JSON.stringify([d.type, d.pts, d.o, !!d.lock]), drPlain = d => ({ id:d.id, type:d.type, pts:d.pts, o:d.o, lock:d.lock, u:d.u || 0 });
+const drIsDead = x => x && x.type === "_del", drParse = v => { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a.filter(x => x && x.id) : []; } catch (e) { return []; } };
+const drRead = () => { try { return drParse(localStorage.getItem(dKey())); } catch (e) { return []; } };
+const drDeads = M => [...M].filter(([, t]) => Date.now() - t < DEADMS).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([id, t]) => ({ id, type:"_del", pts:[], o:{ del:t } }));
+const drOut = () => JSON.stringify(DR.list.map(drPlain).concat(drDeads(DR.dead)));
+Object.assign(DR, { sym:"", base:new Map(), dead:new Map() });
+// 다른 창·다른 기기의 목록을 지금 목록에 합침 → 바뀐 게 있으면 true
+function drAbsorb(A) { let ch = false; const by = new Map(DR.list.map(d => [d.id, d])), hold = typeof drag !== "undefined" && drag ? drag.d.id : null;
+  for (const x of A) { const d = by.get(x.id); if (x.id === hold) continue;
+    if (drIsDead(x)) { const t = +(x.o && x.o.del) || 0; if (d && (d.u || 0) > t) continue; if (d) { DR.list = DR.list.filter(q => q !== d); DR.base.delete(d.id); if (DR.sel === d) DR.sel = null; ch = true; } DR.dead.set(x.id, Math.max(t, DR.dead.get(x.id) || 0)); continue; }
+    if (!TOOLS[x.type] || !Array.isArray(x.pts)) continue; const u = x.u || 0; if (DR.dead.has(x.id)) { if (DR.dead.get(x.id) >= u) continue; DR.dead.delete(x.id); }
+    if (!d) { const n = { id:x.id, type:x.type, pts:x.pts, o:x.o || {}, lock:!!x.lock, u }; drMigrate(n); DR.list.push(n); DR.base.set(n.id, drBody(n)); ch = true; }
+    else if (u > (d.u || 0)) { const same = drBody(x) === drBody(d); Object.assign(d, { type:x.type, pts:x.pts, o:x.o || {}, lock:!!x.lock, u }); drMigrate(d); DR.base.set(d.id, drBody(d)); if (!same) ch = true; } }
+  return ch; }
+// 지금 안 보는 코인의 목록끼리 합치기 (연동용)
+function drMergeRaw(a, b) { const M = new Map(), at = x => drIsDead(x) ? +(x.o && x.o.del) || 0 : x.u || 0; for (const x of drParse(a).concat(drParse(b))) { const y = M.get(x.id); if (!y || at(x) > at(y) || (at(x) === at(y) && drIsDead(x) && !drIsDead(y))) M.set(x.id, x); } return JSON.stringify([...M.values()]); }
+function drWrite() { try { localStorage.setItem(dKey(), drOut()); return true; } catch (e) { status("그림 저장 공간이 꽉 찼어요 (이미지를 줄이거나 지워 주세요)"); return false; } }
+function drExternal(ch) { if (!ch) return; DR.undo = []; DR.redo = []; drawReq(); if (typeof propBar === "function") propBar(); }      // 밖에서 바뀌면 되돌리기 기록을 비움 (되돌리다 다른 기기의 새 선을 지우지 않게)
+function loadDrawings() { DR.sel = null; if (DR.sym !== P.sym) { DR.sym = P.sym; DR.list = []; DR.undo = []; DR.redo = []; DR.base = new Map(); DR.dead = new Map(); }      // 봉만 바꾸면 지금 그림을 그대로 두고 합치기만 함
+  const A = drRead(), had = A.length; drAbsorb(A); if (!EMB && DR.list.some(d => A.some(x => x.id === d.id && !drIsDead(x) && drBody(x) !== drBody(d)))) drWrite(); drawReq(); if (had && typeof propBar === "function" && $("prop")) propBar(); }
+window.addEventListener("storage", e => { if (e.key !== dKey() || !e.newValue || DR.sym !== P.sym) return; drExternal(drAbsorb(drParse(e.newValue))); });      // 다른 창(분할 화면 포함)에서 그리면 바로 보이게
 // 예전 그림: 시각을 '봉 시작'으로 저장했음 → 그 봉이 차지하는 시간의 가운데(시작 + 봉 길이/2)로 한 번만 바꿈 (점마다 c:1 표시)
 //  어느 봉에서 그렸는지는 저장 안 돼 있어서, 점들이 지금 봉 경계에 맞으면 지금 봉, 아니면 점들이 맞는 가장 큰 봉으로 추정
 function drMigrate(d) { const ps = (d.pts || []).filter(p => p && p.t != null && p.fx == null && !p.c); if (!ps.length) return false;
   const cur = TFS[P.tf].ms, al = ms => ps.every(p => Math.abs(p.t % ms) < 1);
   const tf = al(cur) ? cur : (Object.values(TFS).map(x => x.ms).filter(ms => ms < cur && al(ms)).sort((a, b) => b - a)[0] || cur);
   ps.forEach(p => { p.t += tf / 2; p.c = 1; }); return true; }
-function saveDrawings() { try { localStorage.setItem(dKey(), JSON.stringify(DR.list.map(d => ({ id:d.id, type:d.type, pts:d.pts, o:d.o, lock:d.lock })))); }
-  catch (e) { status("그림 저장 공간이 꽉 찼어요 (이미지를 줄이거나 지워 주세요)"); } }
+function saveDrawings() { const now = Date.now(), cur = new Set(), chg = [], gone = [];
+  for (const d of DR.list) { cur.add(d.id); const b = drBody(d); if (DR.base.get(d.id) !== b) { d.u = now; DR.base.set(d.id, b); chg.push(d.id); } if (DR.dead.has(d.id)) { DR.dead.delete(d.id); d.u = now; } }
+  for (const id of [...DR.base.keys()]) if (!cur.has(id)) { DR.base.delete(id); DR.dead.set(id, now); gone.push(id); }
+  drExternal(drAbsorb(drRead())); drWrite();
+  if (typeof lnChanged === "function" && (chg.length || gone.length)) lnChanged(chg, gone); }
 function snapshot() { DR.undo.push(JSON.stringify(DR.list.map(d => ({ id:d.id, type:d.type, pts:d.pts, o:d.o, lock:d.lock })))); if (DR.undo.length > 60) DR.undo.shift(); DR.redo = []; }
 function undo() { if (!DR.undo.length) return; DR.redo.push(JSON.stringify(DR.list)); DR.list = JSON.parse(DR.undo.pop()); DR.sel = null; saveDrawings(); drawReq(); propBar(); }
 function redo() { if (!DR.redo.length) return; DR.undo.push(JSON.stringify(DR.list)); DR.list = JSON.parse(DR.redo.pop()); DR.sel = null; saveDrawings(); drawReq(); propBar(); }
@@ -1985,7 +2015,11 @@ function t2l0(t) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return nu
 function l2t0(l) { const B = G.bars, tf = TFS[P.tf].ms; if (!B.length) return null; const n = B.length - 1;
   if (l <= 0) return B[0].t + l * tf; if (l >= n) return B[n].t + (l - n) * tf;
   const i = Math.floor(l); return B[i].t + (l - i) * (B[i + 1].t - B[i].t); }
-const t2x = t => { const l = t2l(t); return l == null ? null : chart.timeScale().logicalToCoordinate(l); };
+// 봉 번호 → 화면 자리. 차트 라이브러리는 번호가 정수가 아니면(다른 봉에서 그린 점은 봉과 봉 사이에 옴) 0, 즉 화면 왼쪽 끝을 돌려줌
+//  → 1분봉에서 그린 선이 15분봉에선 왼쪽 끝에 세로로 뭉쳐 안 보였음. 앞뒤 정수 봉 자리로 직접 나눠서 계산
+function l2x(l) { if (l == null || !isFinite(l)) return null; const ts = chart.timeScale(), f = Math.floor(l), a = ts.logicalToCoordinate(f); if (a == null || l === f) return a; const b = ts.logicalToCoordinate(f + 1); return b == null ? a : a + (b - a) * (l - f); }
+function x2l(x) { const ts = chart.timeScale(), a = ts.logicalToCoordinate(0), b = ts.logicalToCoordinate(1000); return a == null || b == null || b === a ? null : (x - a) / (b - a) * 1000; }      // 화면 자리 → 봉 번호 (소수 그대로)
+const t2x = t => { const l = t2l(t); return l == null ? null : l2x(l); };
 const p2y = p => sC.priceToCoordinate(p);
 function x2t(x) { const l = chart.timeScale().coordinateToLogical(x); return l == null ? null : l2t(l); }
 const y2p = y => sC.coordinateToPrice(y);
@@ -2080,7 +2114,7 @@ const mid = (a, b) => ({ x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const add = (a, v) => ({ x:a.x + v.x, y:a.y + v.y });
 const sub = (a, b) => ({ x:a.x - b.x, y:a.y - b.y });
-const lx = l => chart.timeScale().logicalToCoordinate(l);
+const lx = l => l2x(l);
 const yOn = (a, b, x) => Math.abs(b.x - a.x) < 1e-9 ? a.y : a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
 const lvls = (d, def) => { const s = d.o.levels; if (!s) return def; const v = String(s).split(/[ ,]+/).map(Number).filter(x => !isNaN(x)); return v.length ? v : def; };
 // 레벨 설정 (⚙ 설정 창): o.lv = [{ v, on, c }] → 보이는 레벨만 [{ v, c }]. 없으면 예전 글자 레벨·기본값
@@ -2369,6 +2403,7 @@ function renderDrawings(cx, size) {
     if (typeof T.n === "number" && P.length < T.n) { while (P.length < T.n) P.push(P[P.length - 1]); }
     const h = mkH(cx, d, W, H); cx.save(); try { T.draw(h, d, P); } catch (e) {} cx.restore(); cx.setLineDash([]); d._hit = h.hits; d._P = P.slice(0, d.pts.length); };
   if (!DR.hideDraw) for (const d of DR.list) one(d);
+  if (typeof lnBadges === "function") lnBadges(cx, W, H);
   if (DR.creating) { const c = DR.creating, pts = c.pts.slice(); if (DR.mouse && c.cur && c.n !== "free") pts.push(c.cur);
     const d = { id:"_c", type:c.type, pts, o:c.o, _creating:true }; if (pts.length) one(d); (d._P || []).forEach(p => handle(cx, p)); }
   if (DR.sel && DR.sel._P && !DR.hideDraw) DR.sel._P.forEach(p => handle(cx, p, DR.sel.lock || DR.lockAll));
@@ -2488,6 +2523,7 @@ function propBar(focusText) {
   if (d.type === "image") h += sel("iw", [[100, "작게"], [200, "보통"], [320, "크게"], [480, "아주 크게"]]);
   if (hasText) h += (d.type === "table" ? '<textarea id="pText" data-p="text" rows="3" style="width:200px">' : '<input id="pText" data-p="text" placeholder="글자" style="width:160px" value="') + (o.text || "").replace(/"/g, "&quot;") + (d.type === "table" ? "</textarea>" : '">');
   if (d.type === "long" || d.type === "short") h += '<button data-a="order" class="pri">이 값으로 주문</button>';
+  if (typeof LNT !== "undefined" && LNT.has(d.type)) h += '<button data-a="ln" class="pri">🔔 알림·주문</button>';
   h += '<button data-a="set" title="트레이딩뷰처럼 자세히 설정 (더블클릭해도 열려요)">⚙ 설정</button><button data-a="lock">' + (d.lock ? "🔒 잠김" : "🔓 잠금") + '</button><button data-a="clone">복제</button><button data-a="del">🗑 지우기</button>';
   el.innerHTML = h; el.style.display = "flex";
   el.querySelectorAll("[data-p]").forEach(inp => { const k = inp.dataset.p; const ap = () => { let v = inp.type === "checkbox" ? (inp.dataset.inv ? !inp.checked : inp.checked) : inp.value;
@@ -2496,7 +2532,7 @@ function propBar(focusText) {
     inp.addEventListener("focus", () => snapshot(), { once:true }); });
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const a = b.dataset.a;
     if (a === "order") { if (typeof oxFill === "function") oxFill(d.type === "long" ? 1 : -1, { e:d.pts[0].p, tp:d.pts[1].p, sl:d.pts[2].p, limit:true }, (d.type === "long" ? "롱" : "숏") + " 포지션 그림"); }
-    else if (a === "del") delSel();
+    else if (a === "ln") lnOpen(d); else if (a === "del") delSel();
     else if (a === "set") openDset(d); else if (a === "lv") openDset(d, "lv");
     else if (a === "lock") { d.lock = !d.lock; saveDrawings(); propBar(); drawReq(); }
     else if (a === "clone") { snapshot(); const c = JSON.parse(JSON.stringify({ type:d.type, pts:d.pts, o:d.o })); c.id = Date.now().toString(36); const tf = TFS[P.tf].ms;
@@ -3162,7 +3198,7 @@ function fillGroups(fl) { const G = [];
     g.net = g.pnl + g.fee + g.ofee; });
   return G; }
 // 이 체결이 어디서 나온 주문인지: 봇 주문 번호(clOrdId) 앞글자 → 전략, 봇이 남긴 진입 근거(elog)·이격 신호(gsig)로 이유까지
-const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"]];
+const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"], [/^lnE/, "선 주문 진입"], [/^lnS/, "선 주문 손절"]];
 function fillSrc(g) { const c = g.cid || "", m = FSRC.find(([r]) => r.test(c)), z2_ = n => String(n).padStart(2, "0");
   const dg = /^chd([AL])(\d*)x/.exec(c); if (dg) return { bot:false, txt:"차트에서 선을 끌어 시장가 정리 — " + (dg[1] === "A" ? "포지션 전부" : (+dg[2] ? [...dg[2]].map(k => LOTN[k - 1] || "").join("") + " 묶음만" : "일부만")) };
   if (!m) return { bot:false, txt:g.open ? "봇 주문 아님 — 직접 낸 주문" : "봇 주문 아님 — 직접 정리했거나, 걸어 둔 익절·손절(또는 옮긴 선)이 닿아 체결" };
@@ -3323,7 +3359,7 @@ function oxRenderAcct() { if (typeof qkRender === "function" && !!$("qkPx") !== 
   const ords = OX.ords.map((o, i) => ({ k:"o", i, h:ordH(o) })).concat(OX.algos.map((a, i) => ({ k:"a", i, h:algoH(a) })));
   h += foldH("ord", "대기 주문 (지정가·익절·손절)", ords.length + "건") + (fo.ord ? "" : ords.length ? ords.map(o => '<div class="pos"><div>' + o.h + '</div><div class="pbt"><button data-edit="' + o.k + o.i + '">수정</button><button data-cancel="' + o.k + o.i + '">취소</button></div></div>').join("") +
     '<div class="note" style="margin:0">체결되면 예상 손익 = 수수료(지정가 0.02% · 시장가 0.05%) 뺀 값 · 괄호는 그 수량 증거금 대비</div>' : '<div class="note">없음</div>');
-  h += "</div>"; const hf = fillsHtml(fo);                             // 최근 체결은 포지션·대기 주문 바로 아래 (그다음 주문 칸)
+  h += (typeof lnListHtml === "function" ? lnListHtml(fo) : "") + "</div>"; const hf = fillsHtml(fo);                             // 최근 체결은 포지션·대기 주문 바로 아래 (그다음 주문 칸)
   A.innerHTML = h; if (AF) AF.innerHTML = hf; else A.innerHTML += hf; fillsBind();
   document.querySelectorAll("#oBal [data-fold], #oAcct [data-fold], #oFills [data-fold]").forEach(el => el.onclick = () => { const k = el.dataset.fold; OXF()[k] = !OXF()[k]; oxSave(); oxRenderAcct(); });
   const rf = $("oRef"); if (rf) rf.onclick = () => oxRefresh(true);
@@ -4274,14 +4310,14 @@ function isEntry(e) { return e.side !== 0 && !/진입 안 함|구조 반대/.tes
 function wantAlert(e) { if (EMB || !P.alOn) return false; const k = AL_KIND[e.kind]; if (!k || !P[k]) return false;
   return e.kind === "흡수" || isEntry(e) || (P.alExit && e.kind === "패트릭"); }
 function sigAlert(e) {
-  if (!wantAlert(e)) return false;
+  if (!wantAlert(e)) return false; ringAlert(e); return true; }
+function ringAlert(e) {
   AL.list.unshift({ kind:e.kind, side:e.side, text:e.text, t:e.t, at:Date.now() }); if (AL.list.length > 8) AL.list.length = 8;
   const dur = +P.alDur; AL.until = dur < 0 ? Infinity : Date.now() + dur * 1000;
   ring(); clearInterval(AL.timer);
   if (dur !== 0) AL.timer = setInterval(() => { if (Date.now() >= AL.until) { clearInterval(AL.timer); AL.timer = null; } else ring(); renderAlert(); }, 2500);
   renderAlert(); titleBlink();
-  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("단타 차트 · " + e.kind + " " + P.sym, { body:e.text, requireInteraction:+P.alDur !== 0 }); } catch (x) {}
-  return true; }
+  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("단타 차트 · " + e.kind + " " + P.sym, { body:e.text, requireInteraction:+P.alDur !== 0 }); } catch (x) {} }
 function ring() { const e = AL.list[0]; if (!e) return; playTone(e.side >= 0); if (P.alVib && navigator.vibrate) try { navigator.vibrate(e.side >= 0 ? [250, 120, 250] : [500, 150, 500]); } catch (x) {} }
 function ackAlert() { clearInterval(AL.timer); AL.timer = null; AL.list = []; AL.until = 0; clearInterval(AL.blink); document.title = "단타 차트"; renderAlert(); }
 function titleBlink() { clearInterval(AL.blink); let k = 0; const m = AL.list[0] ? AL.list[0].kind + " " + P.sym : "";
@@ -5490,7 +5526,7 @@ window.__auReady = true;
 //  연동: 차트 설정(코인·봉 빼고), 주문 설정(손절·익절 저장값 포함), 그림·그림 도구 설정
 //  안 함: API 키·PIN·서버 연결 정보·접힘 상태 (기기마다 따로)  · 나중에 바꾼 쪽이 이김
 // ====================================================================
-const SY = { re:/^okxchart_(P|ord|drawcfg|drawdef|draw_[A-Z0-9]{1,12})$/, applying:false, dirty:new Set(), timer:null, busy:false, last:0, got:0 };
+const SY = { re:/^okxchart_(P|ord|drawcfg|drawdef|draw_[A-Z0-9]{1,12})$/, applying:false, dirty:new Set(), redo:new Set(), timer:null, busy:false, last:0, got:0 };
 const _lsSet = Storage.prototype.setItem;
 const SY_POFF = ["sym", "tf"], SY_OOFF = ["pinMem", "srv", "devName", "conn", "fold", "px", "sl", "tp"];
 const syMeta = () => { try { return JSON.parse(localStorage.getItem("okxchart_sync") || "{}"); } catch (e) { return {}; } };
@@ -5503,7 +5539,11 @@ function syOut(k, v) { if (k !== "okxchart_P" && k !== "okxchart_ord") return v;
 function syIn(k, v) { if (k !== "okxchart_P" && k !== "okxchart_ord") return v;
   try { const r = JSON.parse(v), loc = JSON.parse(localStorage.getItem(k) || "{}"); (k === "okxchart_P" ? SY_POFF : SY_OOFF).forEach(x => { if (x in loc) r[x] = loc[x]; else delete r[x]; }); return JSON.stringify(r); } catch (e) { return v; } }
 function syKick() { clearTimeout(SY.timer); SY.timer = setTimeout(() => syRun(false), 2500); }
-function syApply(k, v) {
+// 그림은 덮어쓰지 않고 그림별로 합침 → 0 그대로 · 1 바뀜 · 합친 결과가 서버와 다르면 다시 올리게 표시
+function syDraw(k, v) { let out, ch; const old = localStorage.getItem(k); SY.applying = true;
+  try { if (k === "okxchart_draw_" + P.sym && DR.sym === P.sym) { ch = drAbsorb(drParse(v)); out = drOut(); _lsSet.call(localStorage, k, out); drExternal(ch); } else { out = drMergeRaw(old, v); ch = out !== old; _lsSet.call(localStorage, k, out); } } catch (e) {} finally { SY.applying = false; }
+  const key = t => JSON.stringify(drParse(t).map(x => [x.id, drIsDead(x) ? "x" : drBody(x)]).sort()); if (out && key(out) !== key(v)) SY.redo.add(k); return ch ? 1 : 0; }
+function syApply(k, v) { if (/^okxchart_draw_/.test(k)) return syDraw(k, v);
   SY.applying = true; try { _lsSet.call(localStorage, k, syIn(k, v)); } catch (e) {} SY.applying = false;
   let o; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) { return; }
   if (k === "okxchart_P") { const ch = Object.keys(o).some(x => !SY_POFF.includes(x) && JSON.stringify(P[x]) !== JSON.stringify(o[x])); if (!ch) return 0;
@@ -5511,11 +5551,11 @@ function syApply(k, v) {
   if (k === "okxchart_ord") { SY_OOFF.forEach(x => delete o[x]); Object.assign(OXS, o); if (OX.keys) { try { oxRenderForm(); oxLines(); } catch (e) {} } return 1; }
   if (k === "okxchart_drawcfg") { Object.assign(DR, { magnet:o.magnet || 0, stay:!!o.stay, grp:o.grp || {}, fav:o.fav || [], favBar:!!o.favBar, cursor:o.cursor || "cross" }); try { renderTB(); } catch (e) {} return 1; }
   if (k === "okxchart_drawdef") { Object.keys(DRDEF).forEach(x => delete DRDEF[x]); Object.assign(DRDEF, o); return 1; }
-  if (k === "okxchart_draw_" + P.sym) { try { loadDrawings(); } catch (e) {} }
   return 1; }
 async function syRun(pull) { if (EMB) return;
   if (!isSrv() || SY.busy) return; SY.busy = true;
-  try { const meta = syMeta(), items = {};
+  try { const meta = syMeta(), items = {}, dd = [...SY.dirty].filter(k => /^okxchart_draw_/.test(k));
+    if (dd.length) { const r0 = await srvApi("/api/prefs"); for (const k of dd) if (r0.items && r0.items[k]) { syDraw(k, r0.items[k].v); meta[k] = Math.max(Date.now(), r0.items[k].at + 1); } SY.redo.clear(); const m0 = syMeta(); dd.forEach(k => { if (meta[k]) m0[k] = meta[k]; }); sySetMeta(m0); }      // 그림은 올리기 전에 서버 것과 먼저 합침
     for (const k of SY.dirty) { const v = localStorage.getItem(k); if (v != null && v.length < 290000) items[k] = { v:syOut(k, v), at:meta[k] || Date.now() }; }
     const r = Object.keys(items).length ? await srvApi("/api/prefs", { items }) : pull ? await srvApi("/api/prefs") : null;
     Object.keys(items).forEach(k => SY.dirty.delete(k));
@@ -5525,6 +5565,7 @@ async function syRun(pull) { if (EMB) return;
       if (it.at > L) { if (syApply(k, it.v)) { got++; by = it.by || by; } m2[k] = it.at; } else if (L > it.at) SY.dirty.add(k); }
     // 이 기기에만 있는 설정 (처음 연동이거나 서버에 없음) → 올림
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SY.re.test(k) || r.items[k]) continue; if (!m2[k]) m2[k] = Date.now(); SY.dirty.add(k); }
+    SY.redo.forEach(k => { m2[k] = Math.max(Date.now(), ((r.items[k] || {}).at || 0) + 1); SY.dirty.add(k); }); SY.redo.clear();
     sySetMeta(m2); SY.last = Date.now();
     if (got && SY.got++ >= 0) toast("⇅ 다른 기기" + (by ? "(" + esc(by) + ")" : "") + "에서 바꾼 설정 " + got + "개를 받아왔어요", "", null, 5000);
     if (SY.dirty.size) syKick();
@@ -5698,6 +5739,155 @@ function lwBind(el, d) { const W = d.lw; if (!W) return;
       '<table class="mt"><tr><td>진입</td><td>BTC 4시간봉 마감 때 ★ 신호(조건 6개)면 시장가</td></tr><tr><td>크기</td><td>잔고 ' + o.size + "% × " + o.lev + "배 = 잔고의 <b>" + exp + "배</b></td></tr><tr><td>손절</td><td>4시간 ATR " + o.sl + "배 (주문과 같이 걸림)</td></tr><tr><td>익절</td><td>반대 ★ 신호 또는 4시간 이격 " + o.X + "% 신호 중 먼저</td></tr></table>" +
       (exp > 2 ? '<div class="note bad"><b>크기가 잔고의 ' + exp + "배예요.</b> 백테스트에서 3배 크기는 −37%, 5배 크기는 −61%까지 빠졌어요. 1배 안팎을 권해요.</div>" : "") +
       '<div class="note">10번 중 6번쯤은 손실로 끝나는 전략이에요. ' + (d.mode === "live" ? "서버가 자동 주문 모드라 <b>켠 뒤 새로 마감되는 4시간봉에서 조건이 맞으면 바로 주문이 나가요</b>." : d.mode === "confirm" ? "서버가 확인 후 진입 모드라 진입 때마다 [진입][패스] 버튼이 와요." : "지금 서버 모드가 '" + (SMODE[d.mode] || d.mode) + "'이라 켜 둬도 주문은 안 나가요. 자동으로 들어가려면 위에서 '자동 주문'을 고르세요.") + "</div>", "켜기", () => srvCfg({ on:{ lw:true } }, "래리 ★ 자동 진입을 켰어요")); }); }
+
+// ====================================================================
+// 📐 선 알림·선 주문 — 선 위에 마우스를 올리면 + → 창에서 알림·진입·손절을 켬
+//  지원: 추세선·광선·연장선·수평선·수평 광선·평행 채널·평평한 채널·피보나치 되돌림·피보나치 확장·피보나치 채널 (채널·피보나치는 선 하나하나 따로)
+//  감시와 주문은 서버 봇이 함 (앱을 꺼도 작동) · 서버에 연결돼 있지 않으면 알림만, 이 화면이 켜져 있을 때 울림
+// ====================================================================
+const LNT = new Set(["trend", "ray", "ext", "hline", "hray", "crossln", "pchan", "flat", "fibr", "fibx", "fibch"]);
+const LNX = { R:{}, srv:false, at:0, err:"", old:false, busy:false, s:{}, rung:{}, bd:[], pend:new Set(), seen:null, plus:null, pop:null };
+try { JSON.parse(localStorage.getItem("okxchart_lnpend") || "[]").forEach(x => LNX.pend.add(x)); } catch (e) {}
+const lnLocal = () => { try { return JSON.parse(localStorage.getItem("okxchart_lines") || "{}"); } catch (e) { return {}; } }, lnLocSet = o => { try { localStorage.setItem("okxchart_lines", JSON.stringify(o)); } catch (e) {} };
+const lnAct = r => !!(r && (r.al.on || r.en.on || r.st.on)), lnKo = s => s === "long" ? "롱" : "숏";
+if (!isSrv()) LNX.R = lnLocal();
+
+// ---------- 그림 → 선 (시각·가격 두 점 + 쓰는 기간) ----------
+// L·R: 첫 점·둘째 점 바깥으로 늘렸는지 → 언제부터 언제까지 있는 선인지 (null = 끝없이)
+function lnDom(a, b, L, R) { return b.t >= a.t ? { from:L ? null : a.t, to:R ? null : b.t } : { from:R ? null : b.t, to:L ? null : a.t }; }
+function lnLines(d) { if (!d || !LNT.has(d.type) || d.pts.some(p => p.t == null)) return []; const [a, b, c] = d.pts, o = d.o || {}, T = d.type, mk = (k, nm, p1, p2, D) => Object.assign({ k, nm, t1:a.t, p1, t2:b ? b.t : a.t, p2 }, D);
+  const at = t => b.t === a.t ? a.p : a.p + (b.p - a.p) * (t - a.t) / (b.t - a.t), flat = (k, nm, p, D) => Object.assign({ k, nm, t1:a.t, p1:p, t2:a.t + 6e4, p2:p }, D), INF = { from:null, to:null };
+  if (T === "hline" || T === "crossln") return [flat("m", "수평선", a.p, INF)]; if (T === "hray") return [flat("m", "수평 광선", a.p, { from:a.t, to:null })];
+  if (!b) return []; if (["trend", "ray", "ext", "pchan", "flat", "fibch"].includes(T) && a.t === b.t) return [];
+  if (T === "trend") return [mk("m", "추세선", a.p, b.p, lnDom(a, b, o.extL, o.extR))]; if (T === "ray") return [mk("m", "광선", a.p, b.p, lnDom(a, b, false, true))]; if (T === "ext") return [mk("m", "연장선", a.p, b.p, INF)];
+  if (T === "pchan" && c) { const f = c.p - at(c.t), D = lnDom(a, b, o.extL, o.extR); return [mk("a", "채널 기준선", a.p, b.p, D), mk("b", "채널 평행선", a.p + f, b.p + f, D), mk("c", "채널 가운데선", a.p + f / 2, b.p + f / 2, D)]; }
+  if (T === "flat" && c) return [mk("a", "채널 기울어진 선", a.p, b.p, lnDom(a, b, o.extL, o.extR)), flat("b", "채널 수평선", c.p, lnDom(a, b, false, o.extR))];
+  if (T === "fibr") { const [x, y] = o.rev ? [b, a] : [a, b], D = { from:o.extL ? null : Math.min(a.t, b.t), to:o.extR ? null : Math.max(a.t, b.t) }; return lvItems(d, LVDEF.fibr).map(({ v }) => flat("v" + v, "피보나치 " + v, y.p + (x.p - y.p) * v, D)); }
+  if (T === "fibx" && c) return lvItems(d, LVDEF.fibx).map(({ v }) => flat("v" + v, "피보 확장 " + v, c.p + (b.p - a.p) * v, { from:o.extL ? null : c.t, to:o.extR ? null : c.t + Math.abs(b.t - a.t) }));
+  if (T === "fibch" && c) { const f = c.p - at(c.t), D = lnDom(a, b, o.extL, o.extR !== false); return lvItems(d, LVDEF.fibch).map(({ v }) => mk("v" + v, "피보 채널 " + v, a.p + f * v, b.p + f * v, D)); }
+  return []; }
+const lnPrc = (g, t) => g.t2 === g.t1 ? g.p1 : g.p1 + (g.p2 - g.p1) * (t - g.t1) / (g.t2 - g.t1);
+const lnG = l => ({ t1:l.t1, p1:l.p1, t2:l.t2, p2:l.p2, from:l.from, to:l.to }), lnId = (d, k) => d.id + "|" + k;
+const lnGone = l => l.to != null && l.to < Date.now(), lnCanExt = d => ["trend", "pchan", "flat", "fibr", "fibx", "fibch"].includes(d.type);
+function lnExt(d, on) { const o = d.o, fw = !d.pts[1] || d.pts[1].t >= d.pts[0].t; if (["fibr", "fibx"].includes(d.type) || fw) o.extR = on; else o.extL = on; }      // 미래 쪽으로 늘림 (오른쪽→왼쪽으로 그린 선이면 첫 점 쪽)
+const lnX2t = x => { const l = x2l(x); return l == null ? null : l2t(l); };
+// 화면 자리에서 가장 가까운 선
+function lnNear(x, y, tol, only) { const t = lnX2t(x); if (t == null) return null; let best = null; const L = only ? [only] : DR.list;
+  for (const d of L) { if (!LNT.has(d.type)) continue; for (const l of lnLines(d)) { if ((l.from != null && t < l.from) || (l.to != null && t > l.to)) continue; const yy = p2y(lnPrc(l, t)); if (yy == null) continue; const t9 = lnX2t(x + 10), y9 = t9 == null ? yy : p2y(lnPrc(l, t9)), k = y9 == null ? 0 : (y9 - yy) / 10, ds = Math.abs(yy - y) / Math.sqrt(1 + k * k);
+      if (ds <= tol && (!best || ds < best.ds)) best = { d, l, y:yy, x, ds }; } }
+  return best; }
+
+// ---------- + 버튼 ----------
+//  선 위에 마우스를 올리면 커서 옆에 뜨고, 가까이 있는 동안은 움직이지 않음 (누르러 갈 수 있게) · 휴대폰은 선을 톡 누르면 뜸
+function lnPlusHide() { if (LNX.plus) { LNX.plus = null; $("lnPlus").classList.remove("on"); } }
+function lnPlusShow(n, q, touch) { const B = $("lnPlus"), s = touch ? 30 : 20, x = Math.min(q.W - s - 4, Math.max(4, n.x + (touch ? 16 : 12))), y = Math.max(4, Math.min(q.H - s - 4, n.y - s - (touch ? 14 : 8))); LNX.plus = { d:n.d, k:n.l.k, x:x + s / 2, y:y + s / 2, lx:n.x, ly:n.y, at:Date.now(), touch };
+  B.style.width = B.style.height = s + "px"; B.style.left = paneX0() + x + "px"; B.style.top = y + "px"; B.title = n.l.nm + " — 알림·주문 설정"; B.classList.add("on");
+  const m = $("prop"); if (m && m.style.display !== "none") { const r = B.getBoundingClientRect(), q2 = m.getBoundingClientRect(); if (r.left < q2.right && r.right > q2.left && r.top < q2.bottom && r.bottom > q2.top) lnPlusHide(); } }      // 그림 막대(여기에도 '알림·주문' 버튼이 있음)를 가리면 안 띄움
+if (!EMB) {
+  window.addEventListener("pointermove", e => { if (e.pointerType === "touch") return; if (DR.mode !== "cursor" || DR.creating || drag || LD.drag || e.buttons || DR.hideDraw) return lnPlusHide(); if (e.target.closest && e.target.closest("#lnPlus")) return;
+    const q = paneXY(e); if (!q.inPane || !(e.target.closest && e.target.closest("#wrap")) || e.target.closest(".lnChip, #prop, #favbar")) return lnPlusHide();
+    const p = LNX.plus, far = p ? Math.hypot(q.x - p.x, q.y - p.y) : 1e9; if (far < 46) return; const n = lnNear(q.x, q.y, 7); if (!n) { if (far > 60) lnPlusHide(); return; } if (p && p.d === n.d && p.k === n.l.k && far < 90) return; lnPlusShow(n, q, false); });
+  let tp = null; WRAP.addEventListener("pointerdown", e => { tp = e.target.closest("#chart") ? { x:e.clientX, y:e.clientY, t:Date.now() } : null; }, true);
+  window.addEventListener("pointerup", e => { const d = tp; tp = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || Date.now() - d.t > 600 || DR.mode !== "cursor" || DR.creating || DR.hideDraw) return; const q = paneXY(e); if (!q.inPane) return;
+    const b = LNX.bd.find(b => q.x >= b.x - 3 && q.x <= b.x + b.w + 3 && q.y >= b.y - 3 && q.y <= b.y + b.h + 3); if (b) return lnOpen(b.d, b.k);
+    if (e.pointerType === "touch") { const n = lnNear(q.x, q.y, 16); if (n) lnPlusShow(n, q, true); else lnPlusHide(); } });
+  $("lnPlus").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); }, true);
+  $("lnPlus").addEventListener("click", e => { e.stopPropagation(); const p = LNX.plus; lnPlusHide(); if (p && DR.list.includes(p.d)) lnOpen(p.d, p.k); });
+  // 차트를 움직여 선이 옮겨졌을 때만 숨김 (과거 봉이 붙거나 새 봉이 생겨도 선이 그 자리면 그대로)
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(() => { const p = LNX.plus; if (!p) return; const l = lnLines(p.d).find(x => x.k === p.k), y = l ? p2y(lnPrc(l, lnX2t(p.lx))) : null; if (y == null || Math.abs(y - p.ly) > 4) lnPlusHide(); })); }
+
+// ---------- 켠 선에 작은 표시 (누르면 설정 창) ----------
+const lnMark = r => [r.al.on ? "🔔" : "", r.en.on ? (r.en.side === "long" ? "▲롱" : "▼숏") + (r.en.when === "break" ? " " + (r.en.side === "long" ? "+" : "−") + r.en.pct + "%" : "") : "", r.st.on ? "손절" + (r.st.when === "away" ? " " + (r.st.side === "long" ? "−" : "+") + r.st.pct + "%" : "") : ""].filter(Boolean).join(" ");
+function lnOff(r, l) { const t = Date.now(), a = lnPrc(r.g, t), b = lnPrc(l, t); return !(Math.abs(a / b - 1) < 2e-4) || (r.g.to == null) !== (l.to == null); }      // 서버가 보는 자리와 화면의 선이 다름
+function lnBadges(cx, W, H) { LNX.bd = []; if (EMB || DR.hideDraw) return; const now = Date.now(), xn = t2x(now); if (xn == null) return;
+  for (const d of DR.list) { if (!LNT.has(d.type)) continue; let L = null; for (const r of Object.values(LNX.R)) { if (r.did !== d.id || r.sym !== P.sym || !lnAct(r)) continue; L = L || lnLines(d); const l = L.find(x => x.k === r.k); if (!l) continue; const x = Math.max(6, Math.min(W - 70, xn + 12)), t = lnX2t(x), y = p2y(lnPrc(l, l.to != null && t > l.to ? l.to : t)); if (y == null || y < 0 || y > H) continue;
+      const s = (lnOff(r, l) ? "⚠ " : "") + lnMark(r); cx.save(); cx.font = "600 11px -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif"; const w = cx.measureText(s).width + 10, h = 17; cx.fillStyle = r.en.on ? (r.en.side === "long" ? "#089981" : "#F23645") : r.st.on ? "#B22833" : "#2962FF"; cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y - h / 2, w, h, 4); else cx.rect(x, y - h / 2, w, h); cx.fill();
+      cx.strokeStyle = "#fff"; cx.lineWidth = 1; cx.setLineDash([]); cx.stroke(); cx.fillStyle = "#fff"; cx.textBaseline = "middle"; cx.textAlign = "left"; cx.fillText(s, x + 5, y + 0.5); cx.restore(); LNX.bd.push({ x, y:y - h / 2, w, h, d, k:r.k }); } } }
+
+// ---------- 서버와 주고받기 ----------
+const lnOldMsg = "서버 봇이 옛 버전이에요 — Vultr에서 dantabot update 를 먼저 해 주세요";
+function lnTake(j) { const R = {}; (j.rules || []).forEach(r => R[r.id] = r); LNX.R = R; LNX.srv = true; LNX.old = false; LNX.at = Date.now(); LNX.err = ""; lnNews(); drawReq(); }
+async function lnPost(b) { try { const j = await srvApi("/api/lines", b); lnTake(j); return j; } catch (e) { if (/not found/i.test(e.message)) { LNX.old = true; throw new Error(lnOldMsg); } throw e; } }
+async function lnPull(force) { if (EMB || LNX.busy) return; if (!isSrv()) { if (LNX.srv) { LNX.srv = false; LNX.R = lnLocal(); LNX.seen = null; drawReq(); } return; } if (!force && Date.now() - LNX.at < (LNX.old ? 300e3 : Object.values(LNX.R).some(lnAct) ? 10e3 : 40e3)) return; LNX.busy = true; LNX.at = Date.now();
+  try { lnTake(await srvApi("/api/lines")); if (LNX.pend.size) await lnPushGeo(); } catch (e) { if (/not found/i.test(e.message)) LNX.old = true; else LNX.err = e.message; } finally { LNX.busy = false; } }
+// 서버가 실행한 일 → 이 화면에도 알림
+function lnNews() { const N = {}, first = !LNX.seen; for (const r of Object.values(LNX.R)) for (const k of ["al", "en", "st", "end"]) { const D = (r.done || {})[k]; if (!D || !D.at) continue; const id = r.id + k; N[id] = D.at + (D.st || ""); if (first || LNX.seen[id] === N[id] || Date.now() - D.at > 10 * 60e3) continue; const nm = r.sym + " " + r.nm;
+      if (k === "al") { if (Date.now() - (LNX.rung[r.id] || 0) > 60e3) lnRing(r, nm + "에 닿았어요 · 가격 " + fmtP(D.px) + " · 선 " + fmtP(D.L)); } else if (k === "en") { if (D.st !== "보내는 중") toast("📐 <b>" + esc(nm) + "</b> · " + (D.st === "실패" ? "선 진입 실패 — " + esc(D.why || "") : lnKo(r.en.side) + " " + (D.sz || "") + "계약 " + esc(D.st)), D.st === "실패" ? "dn" : "up", null, 15000); if (OX.keys) oxAfter(); }
+      else if (k === "st") { toast("📐 <b>" + esc(nm) + "</b> · 선 손절로 " + lnKo(r.st.side) + " " + (D.sz || "") + "계약을 정리했어요", "dn", null, 15000); if (OX.keys) oxAfter(); } else toast("📐 <b>" + esc(nm) + "</b> · 선이 끝나서 꺼졌어요", "dn", null, 12000); }
+  LNX.seen = N; if (OX.keys && typeof oxRenderAcct === "function" && !(LNX.pop)) oxRenderAcct(); }
+function lnRing(r, t) { LNX.rung[r.id] = Date.now(); ringAlert({ kind:"선 알림", side:0, text:t, t:G.bars.length ? G.bars[G.bars.length - 1].t : Date.now() }); }
+// 이 화면에서도 0.5초마다 확인 (지금 보는 코인만): 서버 연결이면 소리만 먼저, 아니면 여기서 알림을 끝냄
+function lnLocalTick() { if (EMB || !G.bars.length || !G.lastRecv || Date.now() - G.lastRecv > 15e3) return; const px = lastPx(), now = Date.now(); if (!(px > 0)) return;
+  for (const r of Object.values(LNX.R)) { if (r.sym !== P.sym || !r.al.on) continue; const g = r.g; if ((g.from != null && now < g.from) || (g.to != null && now > g.to)) continue; const L = lnPrc(g, now), d = px / L - 1, sd = d > 0 ? 1 : -1, key = r.id + "|" + g.p1 + g.p2 + g.t1; let S = LNX.s[r.id]; if (!S || S.key !== key) S = LNX.s[r.id] = { key, a:0 };
+    if (!S.a) { if (Math.abs(d) >= 5e-4) S.a = sd; continue; } if (!(Math.abs(d) <= 1e-4 || sd !== S.a) || now < (S.wait || 0)) continue; S.a = 0; S.wait = now + 60e3; lnRing(r, r.sym + " " + r.nm + "에 닿았어요 · 가격 " + fmtP(px) + " · 선 " + fmtP(L));
+    if (isSrv()) setTimeout(() => lnPull(true), 2500); else if (!r.al.rep) { r.al.on = false; r.done = Object.assign(r.done || {}, { al:{ at:now, px, L } }); lnLocSet(LNX.R); drawReq(); } } }
+if (!EMB) { setInterval(() => { if (!document.hidden) lnPull(false); }, 2000); setInterval(lnLocalTick, 500); document.addEventListener("visibilitychange", () => { if (!document.hidden) lnPull(true); }); }
+
+// ---------- 선을 옮기거나 지웠을 때 ----------
+const lnPendSave = () => { try { localStorage.setItem("okxchart_lnpend", JSON.stringify([...LNX.pend])); } catch (e) {} };
+function lnChanged(chg, gone) { if (EMB) return; const has = id => Object.values(LNX.R).some(r => r.did === id); const G1 = gone.filter(has), C1 = chg.filter(has); if (!G1.length && !C1.length) return;
+  if (!isSrv()) { for (const id of G1) for (const k in LNX.R) if (LNX.R[k].did === id) delete LNX.R[k]; for (const id of C1) lnRegeo(id).forEach(x => { if (x.g) Object.assign(LNX.R[x.id], { g:x.g, nm:x.nm }); else delete LNX.R[x.id]; }); lnLocSet(LNX.R); return; }
+  if (G1.length) { const n = Object.values(LNX.R).filter(r => G1.includes(r.did) && lnAct(r)).length; lnPost({ op:"del", ids:G1 }).then(() => { if (n) toast("📐 지운 선에 켜 둔 알림·주문 " + n + "개도 껐어요", "", null, 5000); }).catch(e => { G1.forEach(id => LNX.pend.add("-" + id)); lnPendSave(); toast("⚠ 선은 지웠는데 서버의 알림·주문을 아직 못 껐어요 — " + esc(e.message) + " · 연결되면 다시 꺼요", "dn", null, 12000); }); }
+  if (C1.length) { C1.forEach(id => LNX.pend.add(id)); lnPendSave(); clearTimeout(LNX.gt); LNX.gt = setTimeout(() => lnPushGeo(true), 300); } }
+function lnRegeo(did) { const d = DR.list.find(x => x.id === did), L = lnLines(d); return Object.values(LNX.R).filter(r => r.did === did).map(r => { const l = L.find(x => x.k === r.k); return { id:r.id, g:l ? lnG(l) : null, nm:l ? l.nm : r.nm, on:lnAct(r) }; }); }
+async function lnPushGeo(say) { if (!isSrv() || !LNX.pend.size) return; const ids = [...LNX.pend], del = ids.filter(x => x[0] === "-").map(x => x.slice(1)), items = []; let on = 0; const mv = ids.filter(x => x[0] !== "-" && DR.list.some(d => d.id === x));
+  for (const id of mv) for (const x of lnRegeo(id)) { if (x.g) { items.push({ id:x.id, g:x.g, nm:x.nm }); if (x.on) on++; } else del.push(x.id); }
+  try { if (del.length) await lnPost({ op:"del", ids:del }); if (items.length) await lnPost({ op:"geo", items }); ids.filter(x => x[0] === "-" || mv.includes(x)).forEach(x => LNX.pend.delete(x)); lnPendSave(); if (say && on) toast("📐 옮긴 자리로 알림·주문도 바꿨어요", "", null, 3000); }
+  catch (e) { if (say && (on || del.length)) toast("⚠ <b>서버는 아직 예전 자리의 선을 보고 있어요</b> — " + esc(e.message) + " · 연결되면 다시 보내요", "dn", null, 12000); } drawReq(); }
+
+// ---------- 설정 창 ----------
+const LNDEF = Object.assign({ lev:0, mg:10, unit:"pct", tp:0, sl:2, type:"market", bp:0.3, ap:1 }, (() => { try { return JSON.parse(localStorage.getItem("okxchart_lndef") || "{}"); } catch (e) { return {}; } })());
+const lnPosOf = s => OX.pos ? OX.pos.filter(p => p.instId === P.sym + "-USDT-SWAP" && (isLongPos(p) ? "long" : "short") === s) : [];
+function lnOpen(d, k) { const L = lnLines(d); if (!L.length) return toast("이 그림에는 알림·주문을 켤 수 없어요 (세로로 곧은 선이거나 점이 모자라요)", "dn", null, 5000); const l = L.find(x => x.k === k) || L[0], old = LNX.R[lnId(d, l.k)], px = lastPx(), up = px > 0 && lnPrc(l, Date.now()) > px, D = LNDEF;
+  const guess = lnPosOf("long").length && !lnPosOf("short").length ? "long" : lnPosOf("short").length && !lnPosOf("long").length ? "short" : up ? "short" : "long", o = old ? JSON.parse(JSON.stringify(old)) : { al:{ on:true, rep:false }, en:{ on:false }, st:{ on:false }, done:{} };
+  LNX.pop = { d, k:l.k, old:!!old, done:o.done || {}, ext:lnCanExt(d), al:Object.assign({ on:false, rep:false }, o.al), en:Object.assign({ on:false, side:up ? "short" : "long", when:"touch", type:D.type, lev:D.lev || +OXS.lev || 5, unit:D.unit, mg:D.mg, tp:D.tp, sl:D.sl, pct:D.bp }, o.en, o.en.pct ? {} : { pct:D.bp }), st:Object.assign({ on:false, side:guess, when:"touch", pct:D.ap }, o.st, o.st.pct ? {} : { pct:D.ap }) };
+  if (old && lnCanExt(d)) LNX.pop.ext = l.to == null; if (isSrv()) lnPull(true); instInfo(P.sym).then(() => lnLive()).catch(() => {}); lnRender(); }
+function lnClose() { LNX.pop = null; $("lnPop").classList.remove("open"); clearInterval(LNX.lt); }
+const lnCur = () => { const p = LNX.pop; if (!p || !DR.list.includes(p.d)) return null; const L = lnLines(p.d); return L.find(x => x.k === p.k) || L[0]; };
+function lnRender() { const p = LNX.pop, d = p.d, L = lnLines(d), srv = isSrv(), seg = (k, v, opts) => '<div class="seg sm">' + opts.map(([a, t, c]) => '<button data-lk="' + k + '" data-lv="' + a + '" class="' + (c || "") + (String(v) === String(a) ? " on" : "") + '">' + t + "</button>").join("") + "</div>";
+  const num = (k, v, ph) => '<input type="number" step="any" min="0" inputmode="decimal" data-li="' + k + '" value="' + (v || "") + '" placeholder="' + (ph || "") + '">', sec = (k, ic, t, sub) => '<label class="lnh"><input type="checkbox" data-lc="' + k + '"' + (p[k].on ? " checked" : "") + (k !== "al" && !srv ? " disabled" : "") + "><b>" + ic + " " + t + "</b><small>" + sub + "</small></label>", dn = D => D ? '<div class="lnd">' + D + "</div>" : "";
+  const E = p.en, S = p.st, Q = p.done, tm = t => hm(t);
+  let h = '<div class="dsh"><b>📐 ' + esc(TOOLS[d.type].nm) + " · " + esc(P.sym) + '</b><button id="lnX">✕</button></div><div class="lnb">';
+  if (L.length > 1) h += '<div class="lnr"><span>어느 선</span><select id="lnK">' + L.map(l => { const r = LNX.R[lnId(d, l.k)]; return '<option value="' + l.k + '"' + (l.k === p.k ? " selected" : "") + ">" + esc(l.nm) + " · " + fmtP(lnPrc(l, Date.now())) + (lnAct(r) ? " · 켜짐" : "") + "</option>"; }).join("") + "</select></div>";
+  h += '<div class="lni" id="lnI"></div>'; if (lnCanExt(d)) h += '<label class="lnx"><input type="checkbox" id="lnE"' + (p.ext ? " checked" : "") + '> 선을 앞으로 계속 연장 <small id="lnEt"></small></label>';
+  h += '<div class="lns">' + sec("al", "🔔", "알림", srv ? "닿으면 텔레그램 + 소리" : "닿으면 소리 (이 화면이 켜져 있을 때)") + (Q.al && !p.al.on ? dn("✅ " + tm(Q.al.at) + " 울림") : "") + (p.al.on ? '<div class="lnr"><span>횟수</span>' + seg("al.rep", p.al.rep, [["false", "한 번만"], ["true", "닿을 때마다"]]) + "</div>" : "") + "</div>";
+  h += '<div class="lns">' + sec("en", "🚀", "진입", "선에 닿거나 넘으면 주문 (한 번)") + (Q.en && !E.on ? dn((Q.en.st === "실패" ? "⚠ " : "✅ ") + tm(Q.en.at) + " " + esc(Q.en.st) + (Q.en.why ? " — " + esc(Q.en.why) : "")) : "");
+  if (E.on) h += '<div class="lnr"><span>방향</span>' + seg("en.side", E.side, [["long", "롱 (매수)", "up"], ["short", "숏 (매도)", "dn"]]) + '</div><div class="lnr"><span>언제</span>' + seg("en.when", E.when, [["touch", "선에 닿으면"], ["break", "선을 넘으면 추격"]]) + "</div>" +
+      (E.when === "break" ? '<div class="lnr"><span>넘는 폭</span>' + num("en.pct", E.pct) + "<i>% " + (E.side === "long" ? "위로" : "아래로") + " 넘으면 시장가</i></div>" : '<div class="lnr"><span>주문</span>' + seg("en.type", E.type, [["market", "시장가"], ["limit", "지정가 (선 가격)"]]) + "</div>") +
+      '<div class="lnr"><span>증거금</span>' + num("en.mg", E.mg) + seg("en.unit", E.unit, [["pct", "% (가용)"], ["usdt", "USDT"]]) + '</div><div class="lnr"><span>배율</span>' + num("en.lev", E.lev) + '<i>배</i></div><div class="lnr"><span>익절</span>' + num("en.tp", E.tp, "없음") + "<i>%</i><span>손절</span>" + num("en.sl", E.sl, "없음") + '<i>%</i></div><div class="lnv" id="lnEv"></div>';
+  h += '</div><div class="lns">' + sec("st", "✂", "손절", "선에 닿거나 벗어나면 포지션 정리") + (Q.st && !S.on ? dn("✅ " + tm(Q.st.at) + " " + (Q.st.sz || "") + "계약 정리") : "");
+  if (S.on) h += '<div class="lnr"><span>포지션</span>' + seg("st.side", S.side, [["long", "롱 손절", "up"], ["short", "숏 손절", "dn"]]) + '</div><div class="lnr"><span>언제</span>' + seg("st.when", S.when, [["touch", "선에 닿으면"], ["away", "선에서 벗어나면"]]) + "</div>" + (S.when === "away" ? '<div class="lnr"><span>벗어나는 폭</span>' + num("st.pct", S.pct) + "<i>% " + (S.side === "long" ? "아래로" : "위로") + "</i></div>" : "") + '<div class="lnv" id="lnSv"></div>';
+  h += "</div>" + (srv ? "" : '<div class="note">진입·손절은 서버 봇에 연결해야 켤 수 있어요 (주문 창 → 서버 봇). 앱을 꺼도 작동해야 해서요.</div>') + '<div class="bad" id="lnErr"></div></div><div class="dsf">' + (p.old ? '<button id="lnD">이 선 모두 끄기</button>' : "") + '<span style="flex:1"></span><button id="lnN">닫기</button><button id="lnO"></button></div>';
+  const M = $("lnPop"); M.innerHTML = h; M.classList.add("open");
+  const set = (k, v) => { const [a, b] = k.split("."); p[a][b] = v === "true" ? true : v === "false" ? false : v; };
+  M.querySelectorAll("[data-lc]").forEach(c => c.onchange = () => { p[c.dataset.lc].on = c.checked; lnRender(); }); M.querySelectorAll("[data-lk]").forEach(b => b.onclick = () => { set(b.dataset.lk, b.dataset.lv); lnRender(); });
+  M.querySelectorAll("[data-li]").forEach(i => i.oninput = () => { const [a, b] = i.dataset.li.split("."); p[a][b] = Math.max(0, +i.value || 0); lnLive(); });
+  if ($("lnK")) $("lnK").onchange = () => lnOpen(d, $("lnK").value); if ($("lnE")) $("lnE").onchange = () => { p.ext = $("lnE").checked; lnLive(); };
+  $("lnX").onclick = $("lnN").onclick = lnClose; if ($("lnD")) $("lnD").onclick = () => lnApply(true); $("lnO").onclick = () => lnApply(false); clearInterval(LNX.lt); LNX.lt = setInterval(lnLive, 1000); lnLive(); }
+// 지금 값으로 미리 보기 (1초마다)
+function lnLive() { const p = LNX.pop, l = lnCur(); if (!p) return; if (!l) return lnClose(); const px = lastPx(), now = Date.now(), end = p.ext ? null : l.to, L = lnPrc(l, now), E = p.en, S = p.st, ii = OX.inst[P.sym + "-USDT-SWAP"], f = x => ii ? fmtTick(roundTick(x, ii.tick), ii.tick) : fmtP(x), W = [];
+  $("lnI").innerHTML = "지금 선 가격 <b>" + f(L) + "</b>" + (px > 0 ? " · 현재가 " + f(px) + " → 선까지 <b>" + ((L / px - 1) * 100 >= 0 ? "+" : "") + ((L / px - 1) * 100).toFixed(2) + "%</b>" : "");
+  if ($("lnEt")) $("lnEt").textContent = p.ext ? "" : l.to == null ? "" : l.to < now ? "— 이미 끝난 선이에요" : "— " + hm(l.to) + "에 선이 끝나면 꺼져요"; if (end != null && end < now) W.push("이미 끝난 선이라 '계속 연장'을 켜야 해요");
+  if ($("lnEv")) { const lim = E.when === "touch" && E.type === "limit", q = E.side === "long" ? 1 : -1, ref = E.when === "break" ? L * (1 + q * E.pct / 100) : L, av = OX.bal ? +OX.bal.avail || 0 : 0, mg = E.unit === "pct" ? av * E.mg / 100 : E.mg, lv = Math.min(E.lev, (ii && ii.maxLev) || 125), sz = ii ? Math.floor(mg * lv / (ref * ii.ct) / ii.lot + 1e-9) * ii.lot : 0, usd = sz * (ii ? ii.ct : 0) * ref, T = [];
+    T.push("<b class='" + (q > 0 ? "up" : "dn") + "'>" + f(ref) + (lim ? "에 지정가" : " 근처에서 시장가") + " " + lnKo(E.side) + " " + +sz.toFixed(6) + "계약</b> · 약 " + usd.toFixed(1) + " USDT (증거금 " + mg.toFixed(2) + " × " + lv + "배)"); if (E.sl) T.push("손절 " + f(ref * (1 - q * E.sl / 100)) + " → 약 −" + (usd * E.sl / 100 + usd * .001).toFixed(2) + " USDT"); if (E.tp) T.push("익절 " + f(ref * (1 + q * E.tp / 100)) + " → 약 +" + (usd * E.tp / 100 - usd * .001).toFixed(2) + " USDT");
+    const any = OX.pos && OX.pos.find(x => x.instId === P.sym + "-USDT-SWAP" && x.mgnMode === "cross"); if (any && +any.lever !== lv) T.push("지금 " + P.sym + " 포지션이 " + any.lever + "배라 배율은 그대로 두고 수량만 " + lv + "배 기준으로 넣어요"); if (!E.sl) T.push("<b class='dn'>⚠ 거래소에 거는 손절이 없어요</b>"); if (E.when === "break" && px > 0 && (q > 0 ? px >= ref : px <= ref)) T.push("지금 이미 넘어 있어요 → 바로 안 들어가고, 돌아왔다가 다시 넘을 때 들어가요"); if (E.when === "touch" && px > 0 && Math.abs(px / L - 1) < 5e-4) T.push("지금 선에 붙어 있어요 → 떨어졌다가 다시 닿을 때 들어가요");
+    if (lim) T.push("안 잡히면 대기 주문에 남아요 (직접 취소)"); if (ii && !(sz >= ii.min)) W.push("증거금이 적어서 최소 주문 " + ii.min + "계약이 안 돼요"); $("lnEv").innerHTML = T.join("<br>"); }
+  if ($("lnSv")) { const q = S.side === "long" ? -1 : 1, tr = L * (1 + (S.when === "away" ? q * S.pct / 100 : 0)), ps = lnPosOf(S.side), n = ps.reduce((a, x) => a + Math.abs(+x.pos), 0), T = ["<b class='dn'>" + f(tr) + (q < 0 ? " 아래" : " 위") + "로 가면 " + P.sym + " " + lnKo(S.side) + " 포지션을 전부 시장가로 정리</b>", n ? "지금 " + lnKo(S.side) + " " + +n.toFixed(6) + "계약" : "지금은 " + lnKo(S.side) + " 포지션이 없어요 (생기면 그때부터 지켜요)"]; if (px > 0 && (q < 0 ? px <= tr : px >= tr)) { if (n) W.push("지금 가격이 이미 이 손절 자리를 넘어 있어요 — 방향이나 선 위치를 확인해 주세요"); else T.push("지금 가격은 이미 이 자리를 넘어 있어요 → 안쪽으로 돌아온 뒤부터 지켜요"); } $("lnSv").innerHTML = T.join("<br>"); }
+  if (E.on && S.on && E.side === S.side && E.when === "touch" && S.when === "touch") W.push("'닿으면 진입'과 '닿으면 손절'을 같이 켜면 들어가자마자 정리돼요 — 손절을 '선에서 벗어나면'으로 바꿔 주세요");
+  const tr = E.on || S.on, any = p.al.on || tr, B = $("lnO"); $("lnErr").textContent = W.join(" · "); B.disabled = !!LNX.sending || (any && W.length > 0) || (!any && !p.old); B.className = tr && !OX.demo ? "dang" : "pri"; B.textContent = LNX.sending ? "보내는 중…" : !any ? "끄기" : tr ? (OX.demo ? "모의투자로 켜기" : "실거래로 켜기") : "켜기"; }
+async function lnApply(off) { const p = LNX.pop; if (!p || LNX.sending) return; const d = p.d; LNX.sending = true; lnLive();
+  try { if (off) { p.al.on = p.en.on = p.st.on = false; } const any = p.al.on || p.en.on || p.st.on;
+    if (any && lnCanExt(d)) { const l0 = lnCur(); if (p.ext !== (l0.to == null)) { snapshot(); lnExt(d, p.ext); saveDrawings(); propBar(); drawReq(); } }
+    const l = lnCur(), r = { id:lnId(d, l.k), sym:P.sym, did:d.id, k:l.k, nm:l.nm, g:lnG(l), al:p.al, en:p.en, st:p.st };
+    if (isSrv()) await lnPost({ op:"set", rule:r }); else { if (any) LNX.R[r.id] = Object.assign(r, { en:{ on:false }, st:{ on:false }, done:{} }); else delete LNX.R[r.id]; lnLocSet(LNX.R); }
+    if (p.en.on) Object.assign(LNDEF, { lev:p.en.lev, mg:p.en.mg, unit:p.en.unit, tp:p.en.tp, sl:p.en.sl, type:p.en.type }, p.en.when === "break" ? { bp:p.en.pct } : {}); if (p.st.on && p.st.when === "away") LNDEF.ap = p.st.pct; try { localStorage.setItem("okxchart_lndef", JSON.stringify(LNDEF)); } catch (e) {}
+    LNX.sending = false; lnClose(); drawReq(); toast(any ? "📐 <b>" + esc(l.nm) + "</b> 켰어요 · " + esc(lnDesc(r)) : "📐 " + esc(l.nm) + " 껐어요", "", null, 6000); if (OX.keys) oxRenderAcct(); }
+  catch (e) { LNX.sending = false; if (LNX.pop) { lnLive(); $("lnErr").textContent = e.message; } } }
+const lnDesc = r => [r.al.on ? "알림" + (r.al.rep ? "(닿을 때마다)" : "") : "", r.en.on ? (r.en.when === "break" ? r.en.pct + "% 넘으면 " + lnKo(r.en.side) + " 추격" : "닿으면 " + lnKo(r.en.side) + " " + (r.en.type === "limit" ? "지정가" : "시장가")) : "", r.st.on ? (r.st.when === "away" ? r.st.pct + "% 벗어나면 " : "닿으면 ") + lnKo(r.st.side) + " 손절" : ""].filter(Boolean).join(" · ");
+// 주문 창: 켜 둔 선 목록 (있을 때만 보임)
+function lnListHtml(fo) { const L = Object.values(LNX.R).filter(lnAct); if (!L.length || !isSrv()) return ""; const now = Date.now(); return foldH("ln", "선 알림·주문", L.length + "개") + (fo.ln ? "" : L.map(r => '<div class="pos"><div>' + symA(r.sym + "-USDT-SWAP") + " " + esc(r.nm) + " @ " + fmtP(lnPrc(r.g, now)) + '<br><small class="note" style="margin:0">' + esc(lnDesc(r)) + '</small></div><div class="pbt"><button data-lnoff="' + esc(r.id) + '">끄기</button></div></div>').join("")); }
+document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-lnoff]"); if (!b) return; const r = LNX.R[b.dataset.lnoff]; if (!r) return; b.disabled = true; try { await lnPost({ op:"del", ids:[r.id] }); toast("📐 " + esc(r.sym + " " + r.nm) + " 껐어요", "", null, 4000); } catch (x) { oxMsg(x.message, 1); } oxRenderAcct(); });
+window.addEventListener("keydown", e => { if (e.key === "Escape" && LNX.pop) { e.stopPropagation(); lnClose(); } }, true);
 
 // ====================================================================
 // ⊞ 화면 분할 — 차트를 2~4개 (📊 지표 메뉴 맨 위에서 고름)

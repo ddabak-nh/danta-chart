@@ -562,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-26 14:58";
+const VERSION = "2026-12-27 06:01";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -887,7 +887,7 @@ async function guardResumeTick() { const g = S.guard || {}, R = g.re || {}, G2 =
 async function guardTrip(why) {
   if (C.mode === "off") return; const g = S.guard = S.guard || {}; g.tripped = { at:Date.now(), why, prev:C.mode };
   C.mode = LASTMODE = "off"; saveCfg(); saveSt();
-  await note("🛑 자동매매를 멈췄어요 — " + why + "\n새 진입은 안 하고, 이미 열린 포지션의 손절·익절은 계속 관리해요." + guardResumeSet("all"), 1); }
+  await note("🛑 자동매매를 멈췄어요 — " + why + "\n새 진입은 안 하고, 이미 열린 포지션의 손절·익절은 계속 관리해요." + guardResumeSet("all") + lnMore(), 1); }
 async function guardRes(st, pnl) {                    // 자동 포지션이 끝날 때마다: 손실이면 연속 손절 +1, 이익이면 0
   if (pnl == null || !isFinite(pnl)) return; const g = S.guard = S.guard || {}; g.sst = g.sst || {}; const loss = pnl < 0;
   g.streak = loss ? (g.streak || 0) + 1 : 0; g.sst[st] = loss ? (g.sst[st] || 0) + 1 : 0;
@@ -1035,7 +1035,7 @@ let GBUSY = false;
 // ⚡ 실시간 시세 (OKX 공개 웹소켓 tickers, 0.1초 단위) — 가격이 바뀔 때마다 바로 이격 확인 (끊기면 아래 5초 확인이 대신)
 const GWS = { ws:null, ok:false, px:{}, o24:{}, at:{}, subs:new Set(), tries:0, last:0, chk:{}, since:0 };
 const WS_URL = process.env.OKX_WS || "wss://ws.okx.com:8443/ws/v5/public";
-function gWsWant() { return C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); }
+function gWsWant() { const w = C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); lnCoins().forEach(i => w.add(i)); return w; }
 function gWsSync() {                                                         // 봐야 할 코인이 바뀌면 구독 맞춤
   const W2 = GWS, want = gWsWant(); if (typeof WebSocket === "undefined") return;
   if (!want.size) { if (W2.ws) { try { W2.ws.close(); } catch (e) {} } return; }
@@ -1050,7 +1050,7 @@ function gWsOpen() {
   ws.onmessage = ev => { W2.last = Date.now(); const t = typeof ev.data === "string" ? ev.data : ""; if (t === "pong") return; let m; try { m = JSON.parse(t); } catch (e) { return; }
     if (!m.data || !m.arg || m.arg.channel !== "tickers") return;
     for (const d of m.data) { const i = d.instId, p = +d.last; if (!(p > 0)) continue; W2.px[i] = p; W2.o24[i] = +d.open24h; W2.at[i] = Date.now();
-      if (i !== INST || gCoins().includes(INST)) gFast(i); } };
+      lnFast(i, p); if (i !== INST || gCoins().includes(INST)) gFast(i); } };
   ws.onclose = () => { if (W2.ws === ws) { W2.ws = null; W2.ok = false; W2.subs = new Set(); W2.tries++; if (gWsWant().size) setTimeout(gWsSync, Math.min(30e3, 2e3 * W2.tries)); } };
   ws.onerror = () => { try { ws.close(); } catch (e) {} }; }
 setInterval(() => { const W2 = GWS; if (W2.ws && W2.ok) { try { W2.ws.send("ping"); } catch (e) {} if (Date.now() - W2.last > 60e3) { try { W2.ws.close(); } catch (e) {} } } }, 20e3).unref();   // 30초 조용하면 끊기므로 · unref: 'dantabot version' 같은 짧은 명령이 안 끝나는 일 없게
@@ -1450,7 +1450,7 @@ async function tgPoll() { if (!C.tg.token || !C.tg.chat || TGB) return; TGB = tr
     saveSt(); } catch (e) {} finally { TGB = false; } }
 async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(status|상태|s)$/.test(c)) return tg(await statusText());
-  if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; guardResumeCancel(); saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요 (자동 재시작 예약도 지움)"); }
+  if (/^\/?(off|끔|stop)$/.test(c)) { C.mode = LASTMODE = "off"; guardResumeCancel(); saveCfg(); return note("텔레그램 명령으로 자동 주문을 껐어요 (자동 재시작 예약도 지움)" + lnMore()); }
   if (/^\/?(alert|알림)$/.test(c)) { guardResumeCancel(); C.mode = LASTMODE = "alert"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 알림만 켰어요"); }
   if (/^\/?(confirm|확인)$/.test(c)) { guardResumeCancel(); if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot web"); C.mode = LASTMODE = "confirm"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 '확인 후 진입'을 켰어요 — 신호가 오면 [✅ 진입] [⏭ 패스] 버튼이 와요"); }
   if (/^\/?(live|자동|on)$/.test(c)) { guardResumeCancel(); if (!C.key) return tg("API 키가 없어요 — 서버에서 dantabot setup"); C.mode = LASTMODE = "live"; S.since = Date.now(); guardReset(); saveCfg(); markOld(); return note("텔레그램 명령으로 자동 주문을 켰어요 · " + ["bnf", "pat"].filter(s => C.on[s]).map(s => NM[s] + " " + lev(s) + "배").join(" + ") + " · " + (C.demo ? "모의투자" : "실거래")); }
@@ -1461,10 +1461,122 @@ async function tgCmd(t) { const c = t.replace(/@\S+/, "").toLowerCase();
   if (/^\/?(이격켬|gapon)$/.test(c)) { C.on.gap = true; saveCfg(); return note("텔레그램 명령으로 이격 전략을 켰어요 · " + gStatusLines()[0]); }
   if (/^\/?(기기|devices)$/.test(c)) { const L = Object.entries(C.dev || {}); return tg(L.length ? "연결된 기기:\n" + L.map(([h, v], i) => (i + 1) + ". " + v.name + " (" + kst(v.at) + " 승인)").join("\n") + "\n끊으려면: /끊기 번호" : "연결된 기기가 없어요"); }
   if ((m = /^\/?(끊기|revoke)\s+(\d+)$/.exec(c))) { const L = Object.keys(C.dev || {}), h = L[+m[2] - 1]; if (!h) return tg("그 번호의 기기가 없어요 (/기기 로 확인)"); const n = C.dev[h].name; delete C.dev[h]; saveCfg(); return note("기기 '" + n + "' 연결을 끊었어요"); }
+  if (/^\/?(선|lines)$/.test(c)) return tg(await lnList());
+  if (/^\/?(선끔|linesoff)$/.test(c)) return lnAllOff("텔레그램 명령");
   if (/^\/?(흡수|absorb)$/.test(c)) return tg(await absText());
   if (/^\/?(흡수끔|absorboff)$/.test(c)) { C.absrec = false; saveCfg(); absStop(); return note("텔레그램 명령으로 흡수 24시간 기록을 껐어요 (이미 적은 기록은 남아 있어요 · 매매와 상관없어요)"); }
   if (/^\/?(흡수켬|absorbon)$/.test(c)) { C.absrec = true; saveCfg(); ABSR.fails = 0; absStart(); return note("텔레그램 명령으로 흡수 24시간 기록을 켰어요"); }
-  return tg("명령: /상태  /끔  /알림  /확인  /자동  /이격  /이격켬  /이격끔  /흡수  /기기  /끊기 번호\n(영어도 돼요: /status /off /alert /live /gap /absorb /devices)"); }
+  return tg("명령: /상태  /끔  /알림  /확인  /자동  /이격  /이격켬  /이격끔  /선  /선끔  /흡수  /기기  /끊기 번호\n(영어도 돼요: /status /off /alert /live /gap /lines /linesoff /absorb /devices)"); }
+// ====================================================================
+// 📐 선 알림·선 주문 — 차트에 그린 추세선·채널·피보나치에 가격이 닿거나 넘으면 알림·진입·손절
+//  · 선은 (시각, 가격) 두 점 → 지금 시각의 선 가격을 계산해서 실시간 시세(0.1초)와 비교
+//  · 자동매매 모드와 따로 작동 (직접 켠 선만) · 끄기: 차트의 선 창 또는 텔레그램 /선끔
+//  · 안전: 진입은 한 번만(보내기 전에 '보냄'을 저장 → 다시 켜져도 두 번 안 들어감) · 켤 때·선을 옮길 때 이미 조건을 넘어 있으면
+//          바로 실행하지 않고, 조건 밖으로 나갔다가 다시 닿을 때 실행 · 손절은 정리될 때까지 다시 시도
+// ====================================================================
+const LNF = path.join(DIR, "lines.json"), LN = { R:{}, chk:{}, busy:new Set(), px:{}, dirty:false }, LNMAX = 80;
+try { const j = JSON.parse(fs.readFileSync(LNF, "utf8")); if (j && j.R) LN.R = j.R; } catch (e) {}
+function lnSave() { LN.dirty = false; try { fs.writeFileSync(LNF + ".tmp", JSON.stringify({ v:1, R:LN.R }), { mode:0o600 }); fs.renameSync(LNF + ".tmp", LNF); } catch (e) { out("선 주문 저장 실패 — " + e.message); } }
+const lnOn = r => !!(r.al.on || r.en.on || r.st.on), lnTrade = r => !!(r.en.on || r.st.on), lnInst = r => r.sym + "-USDT-SWAP";
+const lnCoins = () => [...new Set(Object.values(LN.R).filter(lnOn).map(lnInst))];
+const lnAt = (g, t) => g.t2 === g.t1 ? g.p1 : g.p1 + (g.p2 - g.p1) * (t - g.t1) / (g.t2 - g.t1);
+const lnP = x => { x = +x; return x >= 1000 ? x.toFixed(1) : x >= 1 ? x.toFixed(4) : x.toPrecision(5); };
+const lnKo = s => s === "long" ? "롱" : "숏";
+function lnEnTxt(E) { return (E.when === "break" ? "선을 " + E.pct + "% " + (E.side === "long" ? "위로" : "아래로") + " 넘으면 " : "닿으면 ") + lnKo(E.side) + " " + (E.when === "break" || E.type === "market" ? "시장가" : "지정가") + " 진입 (" + E.lev + "배 · 증거금 " + E.mg + (E.unit === "pct" ? "%" : " USDT") + (E.tp ? " · 익절 " + E.tp + "%" : "") + (E.sl ? " · 손절 " + E.sl + "%" : " · 거래소 손절 없음") + ")"; }
+function lnStTxt(S) { return (S.when === "away" ? "선에서 " + S.pct + "% " + (S.side === "long" ? "아래로" : "위로") + " 벗어나면 " : "닿으면 ") + lnKo(S.side) + " 전부 손절"; }
+const lnTxt = r => r.sym + " " + r.nm + " · " + [r.al.on ? "알림" + (r.al.rep ? "(닿을 때마다)" : "") : "", r.en.on ? lnEnTxt(r.en) : "", r.st.on ? lnStTxt(r.st) : ""].filter(Boolean).join(" · ");
+const lnMore = () => { const n = Object.values(LN.R).filter(lnTrade).length; return n ? "\n📐 직접 켠 선 주문 " + n + "개는 따로 켜져 있어요 — 모두 끄려면 /선끔" : ""; };
+
+// ---------- 받은 값 확인 (이상하면 저장하지 않고 이유를 알려 줌) ----------
+function lnGeo(g) { const o = {}; for (const k of ["t1", "p1", "t2", "p2"]) { o[k] = +g[k]; if (!Number.isFinite(o[k])) throw new Error("선 위치가 이상해요"); } if (!(o.p1 > 0) || !(o.p2 > 0)) throw new Error("선 가격이 이상해요");
+  for (const k of ["from", "to"]) { o[k] = g[k] == null ? null : +g[k]; if (o[k] != null && !Number.isFinite(o[k])) throw new Error("선 기간이 이상해요"); } return o; }
+function lnClean(x) {
+  if (!x || typeof x !== "object") throw new Error("값이 비어 있어요"); const id = String(x.id || ""), sym = String(x.sym || "").toUpperCase(); if (!/^[A-Za-z0-9_|.\-]{3,60}$/.test(id)) throw new Error("선 번호가 이상해요"); if (!/^[A-Z0-9]{1,12}$/.test(sym)) throw new Error("코인이 이상해요");
+  const num = (v, a, b, nm) => { v = +v; if (!(v >= a && v <= b)) throw new Error(nm + "은(는) " + a + "~" + b + " 사이여야 해요"); return v; }, side = s => { if (s !== "long" && s !== "short") throw new Error("롱·숏을 골라 주세요"); return s; };
+  const A = x.al || {}, E = x.en || {}, S1 = x.st || {}, r = { id, sym, did:String(x.did || "").slice(0, 40), k:String(x.k || "").slice(0, 20), nm:String(x.nm || "선").replace(/[<>&"]/g, "").slice(0, 40), g:lnGeo(x.g || {}), al:{ on:!!A.on, rep:!!A.rep }, en:{ on:!!E.on }, st:{ on:!!S1.on }, s:{}, done:{}, at:Date.now() };
+  if (r.en.on) { Object.assign(r.en, { side:side(E.side), when:E.when === "break" ? "break" : "touch", type:E.type === "limit" ? "limit" : "market", lev:Math.round(num(E.lev, 1, 125, "배율")), unit:E.unit === "usdt" ? "usdt" : "pct", tp:+E.tp > 0 ? num(E.tp, 0.05, 100, "익절") : 0, sl:+E.sl > 0 ? num(E.sl, 0.05, 90, "손절") : 0 });
+    r.en.mg = r.en.unit === "pct" ? num(E.mg, 1, 100, "증거금 %") : num(E.mg, 0.1, 1e6, "증거금"); r.en.pct = r.en.when === "break" ? num(E.pct, 0.01, 20, "넘는 폭 %") : 0; if (r.en.when === "break") r.en.type = "market"; }
+  if (r.st.on) { Object.assign(r.st, { side:side(S1.side), when:S1.when === "away" ? "away" : "touch" }); r.st.pct = r.st.when === "away" ? num(S1.pct, 0.01, 50, "벗어나는 폭 %") : 0; }
+  if (r.en.on && r.st.on && r.en.side === r.st.side && r.en.when === "touch" && r.st.when === "touch") throw new Error("같은 선에서 '닿으면 진입'과 '닿으면 손절'을 같이 켜면 들어가자마자 정리돼요 — 손절은 '몇 % 벗어나면'으로 바꿔 주세요");
+  if ((r.en.on || r.st.on) && !C.key) throw new Error("서버에 OKX 키가 없어서 주문은 켤 수 없어요 (알림은 돼요)");
+  if (r.g.to != null && r.g.to < Date.now()) throw new Error("이미 끝난 선이에요 — '오른쪽으로 계속 연장'을 켜 주세요"); return r; }
+
+// ---------- 가격 확인 ----------
+const LNEPS = 0.0001, LNAWAY = 0.0005;                    // 닿음: 선과 0.01% 안 · 준비: 선에서 0.05% 떨어졌을 때
+// 닿음 판정: 선 위·아래 어느 쪽에 있었는지 기억 → 선에 붙거나 반대쪽으로 넘어가면 닿은 것
+function lnTouch(s, px, L) { const d = px / L - 1, side = d > 0 ? 1 : -1; if (!s.a) { if (Math.abs(d) >= LNAWAY) s.a = side; return false; } return Math.abs(d) <= LNEPS || side !== s.a; }
+// 넘음 판정: 조건 밖에 있던 적이 있어야(arm) 넘었을 때 실행
+function lnOver(s, cond) { if (!s.a) { if (!cond) s.a = 1; return false; } return cond; }
+function lnFast(inst, p) { const now = Date.now(); if (!(p > 0) || now - (LN.chk[inst] || 0) < 100) return; LN.chk[inst] = now; try { lnCheck(inst, p, now); } catch (e) { errOnce("ln" + inst, "선 확인 중 오류 — " + e.message); } }
+const lnSay = (t, bad) => { note(t, bad).catch(() => {}); };                    // 텔레그램을 기다리지 않음 (느려도 손절이 늦지 않게)
+function lnCheck(inst, px, now) {
+  for (const r of Object.values(LN.R)) { if (!lnOn(r) || lnInst(r) !== inst || LN.busy.has(r.id)) continue; const g = r.g;
+    if (g.from != null && now < g.from) continue;
+    if (g.to != null && now > g.to) { const t = lnTxt(r), tr = lnTrade(r); r.al.on = r.en.on = r.st.on = false; r.done.end = { at:now }; lnSave(); lnSay("📐 선이 끝나는 시각이 지나서 껐어요 — " + t + (tr ? "\n계속 쓰려면 차트에서 선을 '오른쪽으로 계속 연장'으로 다시 켜 주세요" : ""), tr); continue; }
+    const L = lnAt(g, now); if (!(L > 0)) continue; const s = r.s, gap = s.seen && now - s.seen > 60e3; s.seen = now; LN.dirty = true;       // gap: 봇이 1분 넘게 못 보다가 다시 봄
+    const S = s.st = s.st || {}, E = s.en = s.en || {}, A = s.al = s.al || {}, on3 = [r.st.on, r.en.on, r.al.on];
+    if (on3[0]) { const q = r.st, k = q.pct / 100, lg = q.side === "long", cond = lg ? px <= L * (1 - k) : px >= L * (1 + k); if (!S.a && cond && !S.w && !(r.en.on && r.en.side === q.side)) { S.w = 1; lnSay("📐 " + r.sym + " " + r.nm + " — 지금 가격 " + lnP(px) + "이 이미 " + lnKo(q.side) + " 손절 자리를 넘어 있어서 바로 정리하지 않았어요 · 안쪽으로 돌아왔다가 다시 닿으면 손절해요", 1); }
+      if (lnOver(S, cond) && !(S.wait > now)) { LN.busy.add(r.id); lnStop(r, px, L).finally(() => LN.busy.delete(r.id)); } }
+    if (on3[1]) { const q = r.en, k = q.pct / 100, hit = q.when === "break" ? lnOver(E, q.side === "long" ? px >= L * (1 + k) : px <= L * (1 - k)) : lnTouch(E, px, L);
+      if (hit) { const off = q.when === "touch" ? Math.abs(px / L - 1) : 0;
+        if (gap || off > 0.005) { E.a = 0; lnSay("📐 " + r.sym + " " + r.nm + " — " + (gap ? "봇이 잠깐 멈춘 사이 가격이 선을 지나가서" : "가격이 선을 한 번에 " + (off * 100).toFixed(2) + "% 지나쳐서") + " 진입하지 않았어요 (지금 " + lnP(px) + " · 선 " + lnP(L) + ") · 선은 켜져 있고 다시 닿으면 들어가요", 1); }
+        else { q.on = false; r.done.en = { at:now, px, L, st:"보내는 중", cid:"lnE" + now.toString(36) }; lnSave(); LN.busy.add(r.id); gSerial(() => lnEnter(r, px, L)).finally(() => LN.busy.delete(r.id)); } } }
+    if (on3[2] && lnTouch(A, px, L) && !(A.wait > now)) { A.a = 0; if (r.al.rep) A.wait = now + 60e3; else r.al.on = false; r.done.al = { at:now, px, L }; lnSave();
+      lnSay("🔔 [선 알림] " + r.sym + " " + r.nm + "에 닿았어요\n가격 " + lnP(px) + " · 선 " + lnP(L) + (gap ? " (봇이 잠깐 멈춘 사이 지나감)" : "") + (r.al.rep ? "" : " · 이 알림은 꺼졌어요")); } } }
+// 실시간 시세가 끊겼을 때 5초마다 직접 물어봄 + 상태 저장
+async function lnPoll() { try { if (lnCoins().length) gWsSync(); const L = lnCoins().filter(i => !gWsFresh(i)); for (const i of L) { try { const p = +(await pub("/api/v5/market/ticker?instId=" + i))[0].last; if (p > 0) { LN.chk[i] = 0; lnFast(i, p); } } catch (e) {} } if (LN.dirty && Date.now() - (LN.sv || 0) > 20e3) { LN.sv = Date.now(); lnSave(); } } catch (e) {} }
+
+// ---------- 진입 (한 번만) ----------
+async function lnFind(inst, cid) { for (let i = 0; i < 3; i++) { try { const o = (await priv("GET", "/api/v5/trade/order?instId=" + inst + "&clOrdId=" + cid))[0]; if (o) return o; } catch (e) {} await sleep(700); } return null; }
+async function lnEnter(r, px, L) {
+  const E = r.en, D = r.done.en, inst = lnInst(r), lg = E.side === "long", nm = r.sym + " " + r.nm; let sent = false;
+  try {
+    const A = await acct(true), lsm = A.posMode === "long_short_mode"; if (A.acctLv === "1") throw new Error("현물 전용 계정 모드라 선물 주문이 안 돼요"); const ii = await gInfo(inst);
+    const pos = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).filter(p => p.instId === inst && +p.pos !== 0), isL = p => lsm ? p.posSide === "long" : +p.pos > 0;
+    if (!lsm && pos.some(p => isL(p) !== lg)) throw new Error("단방향 모드라 반대 포지션이 있으면 들어가지 않아요");
+    const now2 = gWsFresh(inst) ? GWS.px[inst] : px, far = (now2 / L - 1) * 100 * (E.when === "break" ? (lg ? 1 : -1) : 1); if (E.when === "break" ? far > E.pct + 1 || far < 0 : Math.abs(far) > 1) throw new Error("보내려는 사이 가격이 선에서 " + Math.abs(far).toFixed(2) + "% 떨어져서 들어가지 않았어요"); px = now2;
+    const same = pos.find(p => isL(p) === lg && p.mgnMode === "cross"), any = same || pos.find(p => p.mgnMode === "cross"), want = Math.min(E.lev, ii.maxLev || E.lev), lv = any ? Math.max(1, +any.lever || want) : (await crossLev(inst, want)).lv, lz = Math.min(lv, want);      // 이미 이 코인 교차 포지션이 있으면(롱·숏이 배율을 같이 씀) 배율은 건드리지 않음
+    const av = await avail(), mg = Math.min(E.unit === "pct" ? av * E.mg / 100 : E.mg, av / (1 + lz * 0.0015)); if (E.unit === "usdt" && E.mg > av * 1.0001) throw new Error("증거금이 모자라요 (정한 값 " + E.mg + " · 쓸 수 있는 돈 " + av.toFixed(2) + " USDT)");
+    const lim = E.when === "touch" && E.type === "limit", ref = lim ? L : px, f = x => fTick(rTick(x, ii.tick), ii.tick), sz = +(Math.floor(mg * lz / (ref * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
+    if (!(sz >= ii.min)) throw new Error("증거금이 적어서 최소 주문 " + ii.min + "계약이 안 돼요 (" + mg.toFixed(2) + " USDT × " + lz + "배)");
+    const b = { instId:inst, tdMode:AMGN, side:lg ? "buy" : "sell", ordType:lim ? "limit" : "market", sz:String(sz), clOrdId:D.cid }; if (lim) b.px = f(L); if (lsm) b.posSide = E.side; const q = lg ? 1 : -1;
+    if (E.tp || E.sl) { const at = {}; if (E.tp) Object.assign(at, { tpTriggerPx:f(ref * (1 + q * E.tp / 100)), tpOrdPx:"-1", tpTriggerPxType:"last" }); if (E.sl) Object.assign(at, { slTriggerPx:f(ref * (1 - q * E.sl / 100)), slOrdPx:"-1", slTriggerPxType:"last" }); b.attachAlgoOrds = [at]; }
+    try { await priv("POST", "/api/v5/trade/order", b); sent = true; } catch (e) { const o = await lnFind(inst, D.cid); if (!o || o.state === "canceled") throw e; sent = true; }      // 응답을 못 받았어도 주문이 들어갔는지 번호로 확인
+    elogAdd({ cid:D.cid, at:Date.now(), inst:r.sym, st:"line", tf:"", side:E.side, px, why:"선 주문 · " + r.nm + " · " + (E.when === "break" ? "선(" + lnP(L) + ")을 " + E.pct + "% 넘음" : "선(" + lnP(L) + ")에 닿음") + " · " + lv + "배 교차" + (E.sl ? " · 손절 " + E.sl + "%" : "") + (E.tp ? " · 익절 " + E.tp + "%" : "") });
+    D.st = lim ? "지정가 걸림" : "진입"; D.sz = sz; lnSave(); await sleep(1200); const o = await lnFind(inst, D.cid), fill = o && +o.accFillSz > 0; if (o && fill) { D.avg = +o.avgPx || px; if (lim) D.st = o.state === "filled" ? "진입" : "일부 체결"; lnSave(); }
+    const at = b.attachAlgoOrds && b.attachAlgoOrds[0] || {};
+    await note("🚀 [선 진입] " + (lg ? "🟢 롱" : "🔴 숏") + " " + nm + "\n" + (E.when === "break" ? "선 " + lnP(L) + "을(를) " + E.pct + "% 넘어서 추격" : "선 " + lnP(L) + "에 닿음") + " → " + sz + "계약 " + (lim ? "지정가 " + b.px + (fill ? (o.state === "filled" ? " 체결" : " 일부 체결") : " 걸어 둠 (안 잡히면 대기 주문에 남아요)") : "시장가" + (D.avg ? " " + lnP(D.avg) : "")) + " · " + lv + "배 교차" + (same ? " (있던 포지션에 추가)" : "") +
+      (at.slTriggerPx ? " · 손절 " + at.slTriggerPx : " · 거래소 손절 없음") + (at.tpTriggerPx ? " · 익절 " + at.tpTriggerPx : "") + (C.demo ? " · 모의투자" : ""));
+  } catch (e) { if (sent) { await note("📐 " + nm + " 진입 뒤 확인 중 오류 — " + e.message, 1); return; } D.st = "실패"; D.why = e.message; lnSave(); await note("📐 " + nm + " 선 진입 실패 — " + e.message + "\n이 선의 진입은 꺼졌어요. 다시 쓰려면 차트에서 켜 주세요", 1); } }
+
+// ---------- 손절: 그 방향 포지션을 전부 시장가로 정리, 없어질 때까지 다시 시도 ----------
+async function lnStop(r, px, L) {
+  const q = r.st, inst = lnInst(r), S = r.s.st, nm = r.sym + " " + r.nm, find = async () => { const lsm = (await acct()).posMode === "long_short_mode"; return { lsm, L:(await priv("GET", "/api/v5/account/positions?instId=" + inst)).filter(p => p.instId === inst && +p.pos !== 0 && (lsm ? p.posSide === q.side : (+p.pos > 0) === (q.side === "long"))) }; };
+  let tot = 0, err = "";
+  for (let i = 0; i < 5; i++) { try { const { lsm, L:ps } = await find();
+      if (!ps.length) { if (!tot) { S.a = 0; S.w = 1; return; }                          // 정리할 포지션이 없음 → 그대로 두고 다음에 (가격이 안쪽으로 돌아오면 다시 준비)
+        q.on = false; r.done.st = { at:Date.now(), px, L, sz:tot }; lnSave(); await note("🩸 [선 손절] " + nm + " · " + lnKo(q.side) + " " + tot + "계약을 시장가로 정리했어요\n가격 " + lnP(px) + " · 선 " + lnP(L) + (q.when === "away" ? " (" + q.pct + "% 벗어남)" : "") + " · 이 손절은 꺼졌어요"); return; }
+      if (!tot) tot = +ps.reduce((a, p) => a + Math.abs(+p.pos), 0).toFixed(6);
+      for (const p of ps) { const b = { instId:inst, mgnMode:p.mgnMode, autoCxl:true, clOrdId:"lnS" + Date.now().toString(36) + i }; if (lsm) b.posSide = p.posSide; await priv("POST", "/api/v5/trade/close-position", b); } }
+    catch (e) { err = e.message; } await sleep(1200); }
+  S.wait = Date.now() + 10e3; await errOnce("lnst" + r.id, "📐 " + nm + " 선 손절이 안 됐어요 — " + (err || "포지션이 남아 있어요") + " · 10초마다 계속 시도해요. OKX 앱에서도 확인해 주세요"); }
+
+// ---------- 차트에서 켜고 끄기 ----------
+const lnOut = () => ({ now:Date.now(), rules:Object.values(LN.R) });
+async function lnApi(d, dev) {
+  if (d.op === "set") { const r = lnClean(d.rule), old = LN.R[r.id]; if (LN.busy.has(r.id)) throw new Error("지금 이 선 주문을 처리하고 있어요 — 잠시 뒤에 다시 해 주세요"); if (!old && Object.keys(LN.R).length >= LNMAX) { const x = Object.values(LN.R).filter(q => !lnOn(q)).sort((a, b) => a.at - b.at)[0]; if (!x) throw new Error("선은 " + LNMAX + "개까지 켤 수 있어요"); delete LN.R[x.id]; }
+    if (!lnOn(r)) { delete LN.R[r.id]; lnSave(); if (old && lnTrade(old)) await note("📐 선 주문 끔 (" + dev + ") — " + lnTxt(old)); return lnOut(); }
+    await gInfo(lnInst(r)); if (old) { r.done = old.done || {}; if (r.en.on) delete r.done.en; if (r.st.on) delete r.done.st; if (r.al.on) delete r.done.al; delete r.done.end; } LN.R[r.id] = r; lnSave(); gWsSync(); const L = lnAt(r.g, Date.now());
+    if (lnTrade(r)) await note("📐 선 주문 켬 (" + dev + ") — " + lnTxt(r) + "\n지금 선 가격 " + lnP(L) + (C.mode === "off" ? " · 자동매매는 멈춰 있지만 이 선은 작동해요" : "") + (C.demo ? " · 모의투자" : "")); return lnOut(); }
+  if (d.op === "geo") { for (const x of (d.items || []).slice(0, LNMAX)) { const r = LN.R[x.id]; if (!r) continue; r.g = lnGeo(x.g || {}); if (typeof x.nm === "string") r.nm = x.nm.replace(/[<>&"]/g, "").slice(0, 40); r.s = {}; } lnSave(); return lnOut(); }       // 선을 옮김 → 처음부터 다시 준비 (옮기자마자 실행되지 않게)
+  if (d.op === "del") { const ids = (d.ids || []).slice(0, LNMAX * 2).map(String), gone = Object.values(LN.R).filter(r => ids.includes(r.id) || ids.includes(r.did)); gone.forEach(r => delete LN.R[r.id]); if (gone.length) lnSave(); const T = gone.filter(lnTrade); if (T.length) await note("📐 선 주문 끔 (" + dev + ") — " + T.map(lnTxt).join("\n")); return lnOut(); }
+  if (d.op === "off") { await lnAllOff("차트(" + dev + ")"); return lnOut(); }
+  throw new Error("모르는 요청이에요"); }
+async function lnAllOff(by) { const L = Object.values(LN.R).filter(lnOn); L.forEach(r => { r.al.on = r.en.on = r.st.on = false; }); lnSave(); await note(L.length ? "📐 " + by + " — 선 알림·주문 " + L.length + "개를 모두 껐어요" : "📐 켜 둔 선이 없어요"); }
+async function lnList() { const L = Object.values(LN.R).filter(lnOn), now = Date.now(); return L.length ? "📐 켜 둔 선 " + L.length + "개\n" + L.map((r, i) => (i + 1) + ". " + lnTxt(r) + "\n   지금 선 " + lnP(lnAt(r.g, now)) + (LN.R[r.id] && GWS.px[lnInst(r)] ? " · 가격 " + lnP(GWS.px[lnInst(r)]) : "")).join("\n") + "\n모두 끄려면 /선끔" : "📐 켜 둔 선이 없어요 — 차트에서 선 위의 + 를 눌러 켜요"; }
+// 다시 켜졌을 때: 보내는 중에 꺼진 진입은 실제로 들어갔는지 번호로 확인 (다시 보내지는 않음)
+async function lnBoot() { for (const r of Object.values(LN.R)) { const D = r.done && r.done.en; if (!D || D.st !== "보내는 중") continue; const o = C.key ? await lnFind(lnInst(r), D.cid) : null; D.st = o ? "진입" : "확인 필요"; lnSave(); await note("📐 " + r.sym + " " + r.nm + " — 진입 주문을 보내는 중에 봇이 다시 켜졌어요 · " + (o ? "주문은 들어갔어요 (" + o.state + ")" : "주문이 안 들어간 것 같아요. OKX 앱에서 확인해 주세요 (다시 보내지 않았어요)"), 1); } }
+
 function markOld() { [].concat(W.sig, W.psig, W.xsig.patx, W.xsig.fab).forEach(s => { if (s.ready && !S.done[s.id]) S.done[s.id] = "old"; }); saveSt(); }
 
 // ---------- 설정 마법사 ----------
@@ -1657,6 +1769,7 @@ function startApi() {
       if (p === "/api/lwtk" && +u.searchParams.get("from") > 0) { const a = Math.floor(+u.searchParams.get("from")), b = Math.floor(+u.searchParams.get("to")); if (!(b > a)) return send(400, { error:"기간이 이상해요" });      // 차트를 과거로 넘겼을 때
         try { const j = await (await fetch(BNF_ + "/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=1500&startTime=" + a + "&endTime=" + b, { signal:AbortSignal.timeout(8000) })).json(); if (!Array.isArray(j)) throw new Error(); return send(200, { rows:j.map(x => [+x[0], +x[5], +x[9]]) }); } catch (e) { return send(502, { error:"체결 자료(바이낸스)를 못 받았어요" }); } }
       if (p === "/api/lwtk") return send(200, { t4:LWC.t4 || 0, rows:LWC.tk });      // 차트가 바이낸스에 직접 못 붙을 때 ★ 계산용 (공개 시세)
+      if (p === "/api/lines") { if (req.method !== "POST") return send(200, lnOut()); try { return send(200, await lnApi(d, dev.name)); } catch (e) { return send(400, { error:e.message }); } }
       if (p === "/api/abs") {                     // 흡수 기록: 기록 프로그램의 답을 그대로 넘김 (여기서 읽거나 계산하지 않음)
         if (C.absrec === false) return send(200, { on:false, ev:[] });
         let r; try { r = await absAsk("/abs?sym=" + encodeURIComponent(u.searchParams.get("sym") || "") + "&sec=" + (+u.searchParams.get("sec") || 0) + "&from=" + (+u.searchParams.get("from") || 0)); } catch (e) { return send(503, { error:"서버의 흡수 기록 프로그램이 아직 안 켜졌어요" }); }
@@ -1748,7 +1861,8 @@ async function absText() { if (C.absrec === false) return "📒 흡수 24시간 
 
 // ---------- 실행 ----------
 async function run() {
-  startApi(); setTimeout(absStart, 8000);            // 매매 봇이 먼저 자리 잡은 뒤에
+  startApi(); syncTime().catch(() => {}).then(() => { lnBoot().catch(() => {}); lnPoll(); setInterval(() => lnPoll(), 5000); });       // 선 알림·주문은 다른 전략이 자료를 받는 동안에도 바로 지켜봄
+  setTimeout(absStart, 8000);            // 매매 봇이 먼저 자리 잡은 뒤에
   out("단타 자동 주문 봇 시작 (" + VERSION + ") · 모드 " + C.mode + " · " + (C.demo ? "모의투자" : "실거래"));
   if (!S.since) { S.since = Date.now(); saveSt(); }
   await syncTime(); setInterval(syncTime, 6 * 36e5);
@@ -1758,7 +1872,7 @@ async function run() {
   setInterval(() => xTick(), 30e3); setTimeout(() => xTick(), 5000);
   setInterval(() => gTick(), 5000);
   setInterval(() => lwFast(), 5000);
-  const bye = () => { out("봇 멈춤"); absStop(); try { saveSt(); } catch (e) {} process.exit(0); }; process.on("SIGTERM", bye); process.on("SIGINT", bye); }
+  const bye = () => { out("봇 멈춤"); absStop(); try { saveSt(); lnSave(); } catch (e) {} process.exit(0); }; process.on("SIGTERM", bye); process.on("SIGINT", bye); }
 function markOldIfFirst() { if (Date.now() - S.since < 120e3) markOld(); }
 async function cli() {
   const [cmd, a, b] = process.argv.slice(2);
@@ -1772,4 +1886,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };
+module.exports = { LN, lnApi, lnCheck, lnFast, lnPoll, lnList, lnBoot, lnClean, lnAt, absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };
