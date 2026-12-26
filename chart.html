@@ -409,7 +409,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-26 14:58", BUILD_NOTE = "\uc11c\ubc84 \ubd07\uc774 24\uc2dc\uac04 \uc801\uc5b4 \ub454 \ud761\uc218 \uae30\ub85d\uc744 PC\u00b7\ud3f0\uc5d0\uc11c \uac19\uc774 \ubd04 \u00b7 \ud761\uc218 \uae30\ub85d \uacc4\uc18d \ub0a8\uae40";
+const BUILD = "2026-12-26 18:09", BUILD_NOTE = "\ucc28\ud2b8\uc758 \uc9c4\uc785\uac00 \ud0dc\uadf8\ub97c \ucf1c\uace0 \ub044\uae30 (\ud83d\udcca \uc9c0\ud45c \u2192 \uc8fc\ubb38 \u00b7 \ucc98\uc74c\uc5d4 \uaebc\uc9d0, BEP \ud0dc\uadf8\ub294 \uadf8\ub300\ub85c)";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3010,9 +3010,10 @@ function oxLineSpecs(add) {
   const myPos = OX.pos.filter(p => p.instId === id), both = new Set(myPos.map(p => p.mgnMode)).size > 1;
   OX.pos.filter(p => p.instId === id).forEach(p => { const lg = p.posSide === "long" || (p.posSide === "net" && +p.pos > 0);
     const lots = lotsOf(p);
-    add(p.avgPx, lg ? "#089981" : "#F23645", (lg ? "롱" : "숏") + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : "") + (lots ? " 평단" : " 진입"), 0); add(p.liqPx, "#9C27B0", "청산가");
-    add(bepPx(p), "#5d606b", (lots ? "평단 " : "") + "BEP" + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : ""), 1);
-    if (lots) lots.forEach((x, j) => { add(x.px, lg ? "#4db6ac" : "#e57373", LOTN[j] + (lg ? "롱 " : "숏 ") + x.sz, 2); add(bepPx(lotPos(p, x)), "#9598a1", "BEP" + LOTN[j], 1); }); });   // 손익분기: 시장가 진입·청산 수수료 0.05%×2 포함
+    // 진입가·평단 태그: 📊 메뉴에서 켜고 끔 (기본 꺼짐 — BEP와 거의 같은 자리라 겹침). 꺼 두면 롱·숏은 BEP 태그에 표시
+    const ent = !!OXS.entTag; if (ent) add(p.avgPx, lg ? "#089981" : "#F23645", (lg ? "롱" : "숏") + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : "") + (lots ? " 평단" : " 진입"), 0); add(p.liqPx, "#9C27B0", "청산가");
+    add(bepPx(p), "#5d606b", (ent ? "" : lg ? "롱 " : "숏 ") + (lots ? "평단 " : "") + "BEP" + (both ? (p.mgnMode === "cross" ? " 교" : " 격") : ""), 1);
+    if (lots) lots.forEach((x, j) => { if (ent) add(x.px, lg ? "#4db6ac" : "#e57373", LOTN[j] + (lg ? "롱 " : "숏 ") + x.sz, 2); add(bepPx(lotPos(p, x)), "#9598a1", "BEP" + LOTN[j], 1); }); });   // 손익분기: 시장가 진입·청산 수수료 0.05%×2 포함
   // 이름표는 짧게: 익절·손절이 여러 개면 포지션의 몇 %인지만 (교차·격리 포지션이 같이 있을 때만 '교'/'격')
   const posOf = (ps, md, long) => myPos.find(p => (ps === "long" || ps === "short" ? p.posSide === ps : (long ? +p.pos > 0 : +p.pos < 0)) && (!md || p.mgnMode === md)) || null;
   const share = (sz, p) => { if (!(+sz > 0)) return ""; if (!p) return " " + +sz; const r = Math.round(+sz / Math.abs(+p.pos) * 100); return r >= 100 ? "" : " " + r + "%"; };
@@ -4105,7 +4106,7 @@ function indRender() {
       '<div class="note" style="margin:2px 0 4px">VWMA = 거래량 가중 이동평균 (거래가 많이 된 가격 쪽으로 끌려가는 선 · 불단왕은 MA와 거래량 가중 100선을 같이 봄)</div>' +
       '<div class="irow2">' + (maList().length < 10 ? '<button id="iMaAdd">+ 이동평균선 추가</button>' : "") + '<button id="iMaAll">' + (maList().some(m => m.on) ? "모두 끄기" : "모두 켜기") + "</button></div>" +
     '<div class="fh">아래 보조지표</div>' + row("paneRsi", "RSI 창") + row("paneDelta", "델타·CVD 창") + row("showSum", "요약 상자") +
-    '<div class="fh">주문</div><label class="irow"><input type="checkbox" id="iCo"' + (typeof OXS !== "undefined" && OXS.clickOrd ? " checked" : "") + '><span>📍 가격 눈금 옆 + 로 지정가 주문<small>오른쪽 가격 눈금에 마우스를 올리면 + 가 생겨요 (휴대폰은 눈금을 톡)</small></span></label>' +
+    '<div class="fh">주문</div><label class="irow"><input type="checkbox" id="iEnt"' + (typeof OXS !== "undefined" && OXS.entTag ? " checked" : "") + '><span>🏷 진입가 태그 보기<small>숏 평단 · ①숏 같은 진입가 표시 (꺼도 BEP 태그는 보여요)</small></span></label><label class="irow"><input type="checkbox" id="iCo"' + (typeof OXS !== "undefined" && OXS.clickOrd ? " checked" : "") + '><span>📍 가격 눈금 옆 + 로 지정가 주문<small>오른쪽 가격 눈금에 마우스를 올리면 + 가 생겨요 (휴대폰은 눈금을 톡)</small></span></label>' +
     '<div class="fh">알림</div>' + row("sound", "🔔 소리 켜기", P.sound && !audioReady() ? "화면을 한 번 누르면 소리가 준비돼요" : null) + row("alOn", "롱·숏 신호 알림", (P.sound ? "소리 켜짐" : "소리 꺼짐") + " · " + ({ 0:"한 번만", 10:"10초", 30:"30초", 60:"1분", 180:"3분", 300:"5분", "-1":"확인할 때까지" })[P.alDur] + " · 크기 " + P.alVol + "%") +
     '<div class="irow2"><button id="iAlSet">알림 설정 (어떤 신호 · 소리 크기 · 울리는 시간)…</button></div>' +
     '<div class="irow2"><button id="iAbsSet">흡수 설정 (봉 · 민감도 · 지난 체결)…</button></div>' +
@@ -4126,6 +4127,7 @@ function indRender() {
     L.push({ on:true, t:"EMA", n:[10, 50, 100, 200, 30, 90, 150, 240][L.length % 8], c:pal.find(c => !used.includes(c)) || "#2962FF" }); maCh(); };
   const mall = $("iMaAll"); if (mall) mall.onclick = () => { const on = !maList().some(m => m.on); maList().forEach(m => m.on = on); maCh(); };
   $("iCo").onchange = () => coSet($("iCo").checked);
+  $("iEnt").onchange = () => { OXS.entTag = $("iEnt").checked; oxSave(); oxLines(); };
   const dlySet = (k, v) => { P[DLYK[k]] = Math.max(0, Math.min(50, Math.round(+v || 0))); save(); buildForm(); recompute(true); indRender(); };
   if (typeof mnMenuBind === "function") mnMenuBind(M);
   M.querySelectorAll("[data-mcl]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); mcSet(b.dataset.mcl); indRender(); });
