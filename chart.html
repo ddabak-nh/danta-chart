@@ -415,7 +415,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-27 05:55", BUILD_NOTE = "\uc120 \uc704 + \ub85c \uc54c\ub9bc\u00b7\uc9c4\uc785\u00b7\uc190\uc808 (\ucd94\uc138\uc120\u00b7\ucc44\ub110\u00b7\ud53c\ubcf4\ub098\uce58) \u00b7 \ucc3d\uc774 \uc5ec\ub7ec \uac1c\uc5ec\ub3c4 \uadf8\ub9b0 \uc120\uc774 \uc548 \uc0ac\ub77c\uc9d0";
+const BUILD = "2026-12-27 06:31", BUILD_NOTE = "\uba40\ub9ac\uc11c \ubd10\ub3c4 \uce94\ub4e4 \uc774\uaca9 %\uac00 \ubcf4\uc784 (\ub9ce\uc774 \ubc8c\uc5b4\uc9c4 \uac83\ubd80\ud130, \uacb9\uce58\uc9c0 \uc54a\uac8c)";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -1516,7 +1516,7 @@ function drawLayer(ly, z, cx, size) {
   const sh = ly.get(); if (!sh) return;
   const ts = ly.chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return;
   const X = i => ts.logicalToCoordinate(i), Y = p => ly.series.priceToCoordinate(p);
-  const x0 = X(0), x1 = X(1); const bs = x0 != null && x1 != null ? x1 - x0 : 6, wide = bs < 0.7;      // wide: 아주 멀리서 볼 때는 캔들·이동평균선과 래리 ★만 (표시가 겹쳐서 안 보임)
+  const x0 = X(0), x1 = X(1); const bs = x0 != null && x1 != null ? x1 - x0 : 6, wide = bs < 0.7;      // wide: 아주 멀리서 볼 때는 캔들·이동평균선·래리 ★와 큰 이격 %만 (나머지는 겹쳐서 안 보임)
   const vis = (a, b) => Math.max(a, b) >= vr.from - 2 && Math.min(a, b) <= vr.to + 2;
   if (z === "bottom") { if (wide) return;
     if (sh.bg) { const f = Math.max(0, Math.floor(vr.from)), t = Math.min(sh.bg.length - 1, Math.ceil(vr.to));
@@ -1563,6 +1563,9 @@ function drawLayer(ly, z, cx, size) {
     cx.textAlign = "left";
   };
   if (!wide) (sh.labels || []).forEach(L => { if (!L.top) drawLab(L); });
+  else {                                                                     // 멀리서 볼 때: 이격 %는 많이 벌어진 것부터, 서로 겹치지 않는 만큼만 (전엔 모두 숨겨서 사라진 것처럼 보였음)
+    const put = []; (sh.labels || []).filter(L => L.dv && L.x >= vr.from && L.x <= vr.to).sort((a, b) => b.dv - a.dv).some(L => { const b = bars[L.x], x = X(L.x), y = b ? Y(L.yloc === "above" ? b.h : b.l) : null; if (x == null || y == null) return false; const y0 = L.yloc === "above" ? y - 30 : y + 4;
+      if (put.some(q => Math.abs(q.x - x) < 50 && Math.abs(q.y - y0) < 26)) return false; put.push({ x, y:y0 }); drawLab(L); return put.length >= 24; }); }
   if (sh.cur) drawLab(sh.cur);
   (sh.labels || []).forEach(L => { if (L.top) drawLab(L); });       // 눌러야 하는 태그(래리 ★)는 최근 봉 상자에 안 가려지게
   if (!wide) (sh.abs || []).forEach(drawLab);                                   // 흡수 태그는 맨 위에
@@ -1667,8 +1670,8 @@ function devLabs(B, E, ND, from) { const out = [], K = 3;
   for (let i = Math.max(25, from); i < B.length; i++) { const b = B[i], e = E[i]; if (!(e > 0)) continue;
     const dl = (b.l / e - 1) * 100, dh = (b.h / e - 1) * 100, dn = dl <= -ND * 0.5, up = dh >= ND * 0.5; if (!dn && !up) continue; let lo = true, hi = true;
     for (let j = Math.max(0, i - K); j <= Math.min(B.length - 1, i + K); j++) { if (j === i) continue; if (B[j].l < b.l) lo = false; if (B[j].h > b.h) hi = false; }
-    if (lo && dn) out.push({ x:i, yloc:"below", text:dl.toFixed(dl > -1 ? 2 : 1) + "%", style:"up", size:"tiny", bg:dl <= -ND ? "rgba(41,98,255,0.9)" : "rgba(41,98,255,0.13)", fg:dl <= -ND ? "#fff" : "#1e4fd6" });
-    if (hi && up) out.push({ x:i, yloc:"above", text:"+" + dh.toFixed(dh < 1 ? 2 : 1) + "%", style:"down", size:"tiny", bg:dh >= ND ? "rgba(156,39,176,0.9)" : "rgba(156,39,176,0.13)", fg:dh >= ND ? "#fff" : "#7b1fa2" }); }
+    if (lo && dn) out.push({ x:i, dv:-dl, yloc:"below", text:dl.toFixed(dl > -1 ? 2 : 1) + "%", style:"up", size:"tiny", bg:dl <= -ND ? "rgba(41,98,255,0.9)" : "rgba(41,98,255,0.13)", fg:dl <= -ND ? "#fff" : "#1e4fd6" });
+    if (hi && up) out.push({ x:i, dv:dh, yloc:"above", text:"+" + dh.toFixed(dh < 1 ? 2 : 1) + "%", style:"down", size:"tiny", bg:dh >= ND ? "rgba(156,39,176,0.9)" : "rgba(156,39,176,0.13)", fg:dh >= ND ? "#fff" : "#7b1fa2" }); }
   return out; }
 function calcR(B, nC, PP, X, ms, full, ND) { const n = B.length; let F = G.FR;
   if (n <= TAILN) { G.FR = null; const R = sigLink(calc(B, nC, PP, X, ms), B, nC); R.devLab = P.devTag ? devLabs(B, R.e25, ND, 0) : []; return R; }
