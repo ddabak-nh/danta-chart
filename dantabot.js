@@ -562,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-28 00:32";
+const VERSION = "2026-12-28 02:38";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -926,7 +926,6 @@ async function flipOpp(instId, lg, label, dry) {          // dry: 확인만 (정
   const G = S.gpos && S.gpos[instId];
   if (G && (G.side === "long") !== lg) { for (const c of [G.tpId, G.e2Id]) if (c) { try { await priv("POST", "/api/v5/trade/cancel-order", { instId, clOrdId:c }); } catch (e) {} }
     if (G.slId) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:G.slId, instId }]); } catch (e) {} } delete S.gpos[instId]; fst = fst || "gap"; }
-  const Ab = S.apos && S.apos[instId]; if (Ab && (Ab.side === "long") !== lg) Ab.why = "다른 전략의 반대 신호로 정리";      // 남은 주문 정리·기록은 aWatch 가
   saveSt(); await sleep(1500);
   let res = ""; try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + instId + "&limit=1"))[0];
     if (h && Date.now() - +h.uTime < 120e3) { phRec(h); const pnl = +(h.realizedPnl || h.pnl || 0); res = " · 실현 손익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT"; if (fst) await guardRes(fst, pnl); } } catch (e) {}
@@ -951,7 +950,7 @@ async function decide(pid, act, by) {
   if (act !== "go") { mark("passed"); await fin("⏭ 패스 (" + by + ")"); await note("⏭ 패스 (" + by + ") — " + P.text.split("\n").slice(-1)[0]); return "패스했어요"; }
   await fin("✅ 진입 (" + by + ") — 주문 보내는 중");
   if (P.kind === "bt") await enter(P.data, "go");
-  else if (P.kind === "abs") { const d = P.data, sig = (S.asig || []).find(x => x.at === d.sig.at && x.inst === d.sig.inst) || d.sig; try { await gSerial(() => aEnter(d.inst, d.sec, d.a, d.side, sig, P.text.split("\n")[0], 1)); } catch (e) { await note("🧲 흡수 진입 실패 — " + e.message, 1); } return sig.act === "진입" ? "진입했어요" : sig.act; }
+  else if (P.kind === "abs") { const d = P.data, sig = (S.asig || []).find(x => x.at === d.sig.at && x.inst === d.sig.inst) || d.sig; try { await gSerial(() => aEnter(d.inst, d.sec, d.a, d.side, sig, P.text.split("\n")[0], 1)); } catch (e) { await note("🧲 흡수 진입 실패 — " + e.message, 1); } return /^진입( \(|$)/.test(sig.act) ? "진입했어요" : sig.act; }
   else { const d = P.data; let px = d.px; try { px = +(await pub("/api/v5/market/ticker?instId=" + d.inst))[0].last || px; } catch (e) {} mark("go"); await gEnter(d.inst, d.tf, d.side, px, d.e, d.cf, d.sig, 1); }
   return "진입 주문을 보냈어요"; }
 async function pendExpire() { for (const P of Object.values(S.pend || {})) if (Date.now() > P.exp) await decide(P.pid, "exp", "시간 지남"); }
@@ -961,7 +960,8 @@ async function watch() {
   const A = S.pos; if (!A) return;
   const ac = await acct(), lsm = ac.posMode === "long_short_mode", side = A.lg ? "long" : "short";
   const ps0 = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => p.instId === INST && +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg));
-  const p = ps0.find(x => x.mgnMode === (A.mgn || "isolated")) || ps0[0];
+  let p = ps0.find(x => x.mgnMode === (A.mgn || "isolated")) || ps0[0];
+  const oq = p ? await aOthers(INST, side) : null; if (oq === -1) return; if (oq != null) p = oq > 1e-9 ? Object.assign({}, p, { pos:(+p.pos < 0 ? -1 : 1) * oq, avgPx:A.px || p.avgPx }) : null;      // 흡수 거래 수량은 빼고 봄
   if (p) {
     if (!A.tpId) {
       const ii = await inst(), avg = +p.avgPx, tp = A.tpFix || avg * (1 + (A.lg ? 1 : -1) * G), cid = "dsT" + A.id.replace(/\D/g, "").slice(0, -3) + (A.tries || 0);
@@ -1039,7 +1039,7 @@ let GBUSY = false;
 // ⚡ 실시간 시세 (OKX 공개 웹소켓 tickers, 0.1초 단위) — 가격이 바뀔 때마다 바로 이격 확인 (끊기면 아래 5초 확인이 대신)
 const GWS = { ws:null, ok:false, px:{}, o24:{}, at:{}, subs:new Set(), tries:0, last:0, chk:{}, since:0 };
 const WS_URL = process.env.OKX_WS || "wss://ws.okx.com:8443/ws/v5/public";
-function gWsWant() { const w = C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); lnCoins().forEach(i => w.add(i)); Object.keys(S.apos || {}).forEach(i => w.add(i)); if (C.on.abs && C.mode !== "off") aCoins().forEach(i => w.add(i)); return w; }
+function gWsWant() { const w = C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); lnCoins().forEach(i => w.add(i)); aL().forEach(G => w.add(G.inst)); if (C.on.abs && C.mode !== "off") aCoins().forEach(i => w.add(i)); return w; }
 function gWsSync() {                                                         // 봐야 할 코인이 바뀌면 구독 맞춤
   const W2 = GWS, want = gWsWant(); if (typeof WebSocket === "undefined") return;
   if (!want.size) { if (W2.ws) { try { W2.ws.close(); } catch (e) {} } return; }
@@ -1172,7 +1172,8 @@ async function gWatch() {
   const lsm = (await acct()).posMode === "long_short_mode";
   const all = (await priv("GET", "/api/v5/account/positions?instType=SWAP")).filter(x => +x.pos !== 0);
   for (const inst of Object.keys(S.gpos)) { const G = S.gpos[inst], up = G.side === "short";
-    const pp = all.filter(x => x.instId === inst && (lsm ? x.posSide === G.side : (+x.pos < 0) === up)), gm = G.mgn || "isolated", p = pp.find(x => x.mgnMode === gm) || pp[0];
+    const pp = all.filter(x => x.instId === inst && (lsm ? x.posSide === G.side : (+x.pos < 0) === up)), gm = G.mgn || "isolated"; let p = pp.find(x => x.mgnMode === gm) || pp[0];
+    const oq = p ? await aOthers(inst, G.side) : null; if (oq === -1) continue; if (oq != null) p = oq > 1e-9 ? Object.assign({}, p, { pos:(up ? -1 : 1) * oq, avgPx:G.E2 && oq > G.sz1 + 1e-9 ? (G.E1 * G.sz1 + G.E2 * (oq - G.sz1)) / oq : G.E1 }) : null;      // 흡수 거래 수량은 빼고 봄
     const ii = await gInfo(inst), f = x => fTick(rTick(x, ii.tick), ii.tick), cl = { side:up ? "buy" : "sell" }, posx = lsm ? { posSide:G.side } : { reduceOnly:true };
     if (p) { gSee(inst, G.side); const sz = Math.abs(+p.pos), avg = +p.avgPx, grow = sz > G.sz1 + ii.lot / 2 && sz !== G.tpSz;
       if (grow || Date.now() - (G.chkAt || 0) > 30e3) { G.chkAt = Date.now(); await gSync(G, inst, ii); }
@@ -1304,7 +1305,7 @@ async function lwEnter(s, how) {
     await note(AUTOT.in + " " + (s.lg ? "🟢 롱" : "🔴 숏") + " BTC\n" + nm + " → " + sz + "계약 시장가 (잔고 " + L.size + "% × " + L.lev + "배 크기 · 교차 " + lvx + "배)\n진입가 " + px1(S.lw.px) + "\n손절 " + f(s.sl) + " (" + lwPct(s.sl, S.lw.px) + ")\n" + (R ? lwTpTxt(s.lg, R) : "") + (C.demo ? "\n모의투자" : ""));
   } catch (e) { if (sent) S.done[s.id] = "fail"; saveSt(); if (sent) await note(nm + " 주문 실패 — " + e.message, 1); else return skip(e.message); } }
 async function lwPos(A) { const lsm = (await acct()).posMode === "long_short_mode", side = A.lg ? "long" : "short";
-  const ps = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => p.instId === INST && +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg)); return { lsm, p:ps.find(x => x.mgnMode === A.mgn) || ps[0] || null }; }
+  const ps = (await priv("GET", "/api/v5/account/positions?instId=" + INST)).filter(p => p.instId === INST && +p.pos !== 0 && (lsm ? p.posSide === side : (+p.pos > 0) === A.lg)); let p = ps.find(x => x.mgnMode === A.mgn) || ps[0] || null; const oq = p ? await aOthers(INST, side) : null; if (oq != null && oq !== -1) p = oq > 1e-9 ? Object.assign({}, p, { pos:(+p.pos < 0 ? -1 : 1) * oq }) : null; return { lsm, p }; }
 async function lwAlgo(A) { const L = (await Promise.all(["conditional", "oco"].map(t => priv("GET", "/api/v5/trade/orders-algo-pending?ordType=" + t + "&instId=" + INST)))).flat(); return L.find(a => a.algoClOrdId === A.slc) || null; }
 async function lwWatch() {                    // 손절됐거나 직접 정리했는지, 손절 주문이 남아 있는지
   const A = S.lw; if (!A || Date.now() - A.at < 60e3) return; const { lsm, p } = await lwPos(A), al = await lwAlgo(A);
@@ -1384,8 +1385,9 @@ async function closeWatch() {
   let first = false; if (!S.phStart) { S.phStart = Date.now(); S.phPos = {}; first = true; }      // 이 기능을 켠 뒤 정리된 것만 알림 (그 전 기록은 조용히 표시만)
   const R = S.phPos = S.phPos || {}; let sent = 0;
   for (const h of rows.slice().reverse()) { const k = phKey(h), pv = R[k], v = phVal(h); if (pv && pv.u === v.u) continue;
-    const auto = (S.gpos && S.gpos[h.instId]) || (S.apos && S.apos[h.instId]) || (S.pos && h.instId === INST && v.u >= S.pos.at - 60e3);
+    const auto = (S.gpos && S.gpos[h.instId]) || aL(h.instId, h.direction).length || (S.pos && h.instId === INST && v.u >= S.pos.at - 60e3);
     if (auto) continue;                                                    // 자동매매 쪽이 끝남 메시지에서 알림
+    if (v.u <= ((S.aend || {})[h.instId + "|" + h.direction] || 0) + 4000) { R[k] = v; continue; }      // 흡수 거래가 끝날 때까지의 기록은 이미 알렸음
     R[k] = v; if (first || v.u < S.phStart || Date.now() - v.u > 2 * 864e5 || sent >= 5) continue;   // 켜기 전 기록·오래된 기록은 표시만 · 한 번에 최대 5개
     const d = { pnl:v.pnl - (pv ? pv.pnl : 0), sz:v.sz - (pv ? pv.sz : 0), fee:v.fee - (pv ? pv.fee : 0), gp:v.gp - (pv ? pv.gp : 0), fund:v.fund - (pv ? pv.fund : 0) };
     if (!(d.sz > 0) && Math.abs(d.pnl) < 1e-9) continue;
@@ -1586,7 +1588,7 @@ async function lnBoot() { for (const r of Object.values(LN.R)) { const D = r.don
 // 🧲 흡수 역추세 자동 진입 — 흡수가 뜨면 반대로 (▼흡수 = 위에서 매수를 받아먹음 → 숏 · ▲흡수 → 롱)
 //  · 신호: 흡수 기록 프로그램(absrec.js)이 봉이 끝나자마자 보내 줌 (차트 태그와 같은 판정)
 //  · 익절: step%마다 나눠서 지정가 (0.3 → 0.6 → 0.9%) · 1차가 되면 손절을 본절(BEP, 수수료 포함)로, 그다음부터 한 단계씩 따라 올림
-//  · 그 코인에 포지션이 하나라도 있으면 안 들어감 (직접 연 것·다른 전략 것을 건드리지 않음) · 자동매매 모드·안전장치를 따름
+//  · 이미 포지션이 있어도 증거금이 남으면 들어감 — 자기 수량만 관리하고 직접 연 것·다른 전략 것은 건드리지 않음 · 자동매매 모드·안전장치를 따름
 // ====================================================================
 const ABXS = [15, 60, 300], abxTf = s => s === 300 ? "5m" : "1m", abxKo = s => s === 15 ? "15초" : s === 60 ? "1분" : "5분", ABEP = 2 * FT;
 const aPosM = () => (S.apos = S.apos || {}), aCoins = () => [...new Set(String(C.abx.coins || "").toUpperCase().split(/[ ,]+/).filter(x => /^[A-Z0-9]{1,12}$/.test(x)))].map(x => x + "-USDT-SWAP");
@@ -1612,60 +1614,109 @@ async function aHandle(inst, sec, a, side, sig) { const o = C.abx, sym = gSym(in
   } catch (e) { say("실패: " + e.message); await errOnce("abx" + e.message.slice(0, 30), "🧲 흡수 " + sym + " 진입 실패 — " + e.message); } }
 
 // ---------- 진입 ----------
+//  이미 포지션이 있어도 증거금이 남으면 들어감 → 거래마다 자기 수량만 따로 관리 (손절·익절·본절 모두 이 거래 수량·이 거래 진입가 기준)
+const aL = (inst, side) => Object.values(aPosM()).filter(G => (!inst || G.inst === inst) && (!side || G.side === side)), aDel = G => { const M = aPosM(); for (const k of Object.keys(M)) if (M[k] === G) delete M[k]; };
+const aN = x => +(+x).toFixed(8), aRem = G => aN(Math.max(0, G.sz - (G.out || 0))), aKey = (inst, side) => inst + "|" + side, aB = () => (S.abase = S.abase || {});
+const aMine = (p, side, lsm) => +p.pos !== 0 && (lsm && p.posSide !== "net" ? p.posSide === side : (+p.pos > 0) === (side === "long"));
 async function aEnter(inst, sec, a, side, sig, head, go) { const o = C.abx, up = side === "short", sym = gSym(inst), M = aPosM(), say = t => { sig.act = t; saveSt(); };
-  if (M[inst] || (S.gpos && S.gpos[inst])) return say("건너뜀: 이 코인 자동 포지션이 이미 있어요"); if (Object.keys(M).length >= o.maxPos) return say("건너뜀: 동시 최대 " + o.maxPos + "개"); if (!go && aDay().n >= o.maxDay) return say("건너뜀: 오늘 " + o.maxDay + "번을 다 했어요");
+  if (aL().length >= o.maxPos) return say("건너뜀: 동시 최대 " + o.maxPos + "개가 다 찼어요"); if (!go && aDay().n >= o.maxDay) return say("건너뜀: 오늘 " + o.maxDay + "번을 다 했어요");
   const A = await acct(), lsm = A.posMode === "long_short_mode"; if (A.acctLv === "1") throw new Error("현물 전용 계정 모드라 선물 주문이 안 돼요");
-  if ((await priv("GET", "/api/v5/account/positions?instId=" + inst)).some(p => p.instId === inst && +p.pos !== 0)) return say("건너뜀: 이 코인에 포지션이 있어요");
-  if (!go) { const h = await gHold(inst, side, abxTf(sec)); if (h) return say("건너뜀: 방금 정리해서 " + kst(h.until) + "까지 쉼"); }
+  const ps = (await priv("GET", "/api/v5/account/positions?instId=" + inst)).filter(p => p.instId === inst && +p.pos !== 0 && p.mgnMode === AMGN), same = ps.find(p => aMine(p, side, lsm));
+  if (!lsm && ps.length && !same) return say("건너뜀: 단방향 모드라 반대 포지션이 있으면 못 들어가요");
+  if (!go && !same) { const h = await gHold(inst, side, abxTf(sec)); if (h) return say("건너뜀: 방금 정리해서 " + kst(h.until) + "까지 쉼"); }
   const ii = await gInfo(inst), f = x => fTick(rTick(x, ii.tick), ii.tick), px = gWsFresh(inst) ? GWS.px[inst] : +((await pub("/api/v5/market/ticker?instId=" + inst))[0] || {}).last; if (!(px > 0)) throw new Error("현재가를 못 받았어요");
-  const want = Math.min(o.lev, ii.maxLev || o.lev), slOf = e => { let s = o.slm === "bar" ? (up ? Math.max(a[9], e) * (1 + o.slv / 100) : Math.min(a[10], e) * (1 - o.slv / 100)) : e * (1 + (up ? 1 : -1) * o.slv / 100); const mn = e * 0.001; if (Math.abs(s - e) < mn) s = e + (up ? mn : -mn); return s; }, sd = Math.abs(slOf(px) / px - 1);
+  const want = Math.min(o.lev, ii.maxLev || o.lev), slOf = e => aSlOf(e, up, o, a[9], a[10]), sd = Math.abs(slOf(px) / px - 1);
   if (sd >= (1 / want - 0.005) * 0.9) return say("건너뜀: " + want + "배에서는 손절(" + (sd * 100).toFixed(1) + "%)보다 강제청산이 먼저예요");
-  const lv = (await crossLev(inst, want)).lv, lz = Math.min(lv, want), av = await avail(), mg = Math.min(av * o.size / 100, av / (1 + lz * 0.0015)), tot = +(Math.floor(mg * lz / (px * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
-  if (!(tot >= ii.min)) return say("건너뜀: 증거금이 적어요 (" + mg.toFixed(2) + " USDT × " + lz + "배 < 최소 " + ii.min + "계약)");
-  const id = Date.now().toString(36), G = M[inst] = { inst, side, id, at:Date.now(), ph:0, sz:tot, E:px, lev:lv, mg:+mg.toFixed(2), sec, hl:[a[9], a[10]], o:{ step:o.step, n:o.n, trail:o.trail, slm:o.slm, slv:o.slv }, k:0, gone:0, bad:0, mv:0, parts:[], sl:+f(slOf(px)), slId:null, head }; aDay().n++; say("진입 중"); // 보내기 전에 저장 → 중간에 꺼져도 다시 켜져서 이어서 손절을 걺
+  const lv = ps.length && +ps[0].lever > 0 ? +ps[0].lever : (await crossLev(inst, want)).lv;                  // 포지션이 있으면 배율은 안 건드림 (그 포지션 증거금이 바뀌어서) · 크기는 설정 배율 기준
+  const lz = Math.min(lv, want), av = await avail(), mg = Math.min(av * o.size / 100, av / (1 + lz * 0.0015)), tot = aN(Math.floor(mg * lz / (px * ii.ct) / ii.lot + 1e-9) * ii.lot);
+  if (!(tot >= ii.min)) return say("건너뜀: 남은 증거금이 적어요 (" + mg.toFixed(2) + " USDT × " + lz + "배 < 최소 " + ii.min + "계약)");
+  const id = Date.now().toString(36), G = M[id] = { own:1, inst, side, id, at:Date.now(), ph:0, sz:tot, out:0, pnl:0, fee:0, E:px, lev:lv, mg:+(tot * ii.ct * px / lv).toFixed(2), sec, hl:[a[9], a[10]], o:{ step:o.step, n:o.n, trail:o.trail, slm:o.slm, slv:o.slv }, k:0, bad:0, mv:0, parts:[], sl:+f(slOf(px)), slId:null, head, with:same ? Math.abs(+same.pos) : 0 };
+  if (!aB()[aKey(inst, side)] || aL(inst, side).length < 2) aB()[aKey(inst, side)] = { q:same ? Math.abs(+same.pos) : 0, at:Date.now() };      // 원래 있던(이 봇의 흡수 거래가 아닌) 수량
+  aDay().n++; say("진입 중");      // 보내기 전에 저장 → 중간에 꺼져도 다시 켜져서 이어서 손절을 걺
   const b = { instId:inst, tdMode:AMGN, side:up ? "sell" : "buy", ordType:"market", sz:String(tot), clOrdId:"dae" + id }; if (lsm) b.posSide = side;
-  try { await priv("POST", "/api/v5/trade/order", b); } catch (e) { const q = await lnFind(inst, b.clOrdId); if (!q || q.state === "canceled") { delete M[inst]; aDay().n--; throw e; } }
-  elogAdd({ cid:b.clOrdId, id, at:Date.now(), inst:sym, st:"abs", tf:abxTf(sec), side, px, why:"흡수 역추세 · " + abxKo(sec) + " 판정 " + sig.k + "배" + (sig.adx != null ? " · ADX " + sig.adx : "") + (sig.gap != null ? " · 이격 " + sig.gap + "%" : "") + " · " + lv + "배 교차" }); say("진입"); await aSetup(G, lsm); }
-// 손절·익절 걸기 (진입 직후, 또는 다시 켜졌을 때 이어서)
+  try { await priv("POST", "/api/v5/trade/order", b); } catch (e) { const q = await lnFind(inst, b.clOrdId); if (!q || q.state === "canceled") { aDel(G); aDay().n--; throw e; } }
+  elogAdd({ cid:b.clOrdId, id, at:Date.now(), inst:sym, st:"abs", tf:abxTf(sec), side, px, why:"흡수 역추세 · " + abxKo(sec) + " 판정 " + sig.k + "배" + (sig.adx != null ? " · ADX " + sig.adx : "") + (sig.gap != null ? " · 이격 " + sig.gap + "%" : "") + " · " + lv + "배 교차" }); say(same ? "진입 (있던 포지션에 더함)" : "진입"); await aSetup(G, lsm); }
+// 손절가 (진입가에서 % / 흡수 봉 끝에서 %)
+function aSlOf(e, up, o, hi, lo) { const s = o.slm === "bar" ? (up ? Math.max(hi, e) * (1 + o.slv / 100) : Math.min(lo, e) * (1 - o.slv / 100)) : e * (1 + (up ? 1 : -1) * o.slv / 100), mn = e * 0.001; return Math.abs(s - e) < mn ? e + (up ? mn : -mn) : s; }
 const aSide = (G, lsm) => Object.assign({ instId:G.inst, side:G.side === "short" ? "buy" : "sell" }, lsm ? { posSide:G.side } : { reduceOnly:true });
-async function aFind(G, lsm) { return (await priv("GET", "/api/v5/account/positions?instId=" + G.inst)).find(p => p.instId === G.inst && +p.pos !== 0 && (lsm ? p.posSide === G.side : (+p.pos > 0) === (G.side === "long"))) || null; }
-async function aPutSL(G, lsm, px) { const ii = await gInfo(G.inst), d = await priv("POST", "/api/v5/trade/order-algo", Object.assign({ tdMode:AMGN, ordType:"conditional", slTriggerPx:fTick(rTick(px, ii.tick), ii.tick), slOrdPx:"-1", slTriggerPxType:"last", closeFraction:"1", algoClOrdId:"das" + G.id + (G.slN = (G.slN || 0) + 1) }, aSide(G, lsm))); G.slId = d[0] && d[0].algoId; G.sl = +fTick(rTick(px, ii.tick), ii.tick); saveSt(); }
-async function aSetup(G, lsm) { if (ABXW.set[G.inst]) return; ABXW.set[G.inst] = 1; try { await aSetup1(G, lsm); } finally { delete ABXW.set[G.inst]; } }      // 진입 직후와 3초 확인이 겹쳐도 한 번만
-async function aSetup1(G, lsm) { const up = G.side === "short", q = up ? -1 : 1, ii = await gInfo(G.inst), f = x => fTick(rTick(x, ii.tick), ii.tick); let p = null; for (let i = 0; i < 6 && !p; i++) { await sleep(400); try { p = await aFind(G, lsm); } catch (e) {} } if (!p) return;      // 못 찾으면 aWatch 가 이어서
-  if (!G.ph) { G.E = +p.avgPx || G.E; const s = G.o.slm === "bar" ? (up ? Math.max(G.hl[0], G.E) * (1 + G.o.slv / 100) : Math.min(G.hl[1], G.E) * (1 - G.o.slv / 100)) : G.E * (1 - q * G.o.slv / 100); G.sl = +f(Math.abs(s / G.E - 1) < 1e-3 ? G.E * (1 - q * 1e-3) : s); G.sl0 = G.sl; G.ph = 1; saveSt(); }
-  if (!G.slId) try { await aPutSL(G, lsm, G.sl); } catch (e) { await errOnce("absl" + G.id, "🧲 " + gSym(G.inst) + " 손절 걸기 실패 — " + e.message + " (3초마다 다시 시도)"); }
-  if (!G.parts.length) { const sz = Math.min(G.sz, Math.abs(+p.pos)), n = Math.max(1, Math.min(G.o.n, Math.floor(sz / ii.min + 1e-9))), one = Math.max(ii.min, +(Math.floor(sz / n / ii.lot + 1e-9) * ii.lot).toFixed(6)); let left = sz; for (let i = 0; i < n; i++) { const z = i === n - 1 ? +left.toFixed(6) : one; left -= z; G.parts.push({ cid:"dat" + G.id + (i + 1), px:+f(G.E * (1 + q * G.o.step * (i + 1) / 100)), sz:z, st:"" }); } saveSt(); }
-  for (const t of G.parts) if (!t.st) try { await priv("POST", "/api/v5/trade/order", Object.assign({ tdMode:AMGN, ordType:"limit", px:f(t.px), sz:String(t.sz), clOrdId:t.cid }, aSide(G, lsm))); t.st = "on"; } catch (e) { t.tr = (t.tr || 0) + 1; if (t.tr >= 5) { t.st = "fail"; await note("🧲 " + gSym(G.inst) + " 익절 " + f(t.px) + " 걸기 실패 — " + e.message, 1); } }
-  saveSt(); if (!G.said) { G.said = 1; saveSt(); await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(G.inst) + "\n" + (G.head || "흡수 역추세") + "\n" + G.sz + "계약 시장가 " + f(G.E) + " · " + G.lev + "배 교차 (증거금 약 " + G.mg + " USDT) · 손절 " + f(G.sl) + " · 익절 " + G.parts.map((t, i) => f(t.px) + "(" + t.sz + ")").join(" → ") + (G.parts.length > 1 ? " · 1차 뒤 손절은 본절로" : "") + (G.parts.length < G.o.n ? " · 수량이 적어 " + G.parts.length + "번만 나눔" : "") + (C.demo ? " · 모의투자" : "")); } }
+async function aPutSL(G, lsm, px) { const ii = await gInfo(G.inst), t = fTick(rTick(px, ii.tick), ii.tick), z = aRem(G), id = "das" + G.id + (G.slN = (G.slN || 0) + 1), d = await priv("POST", "/api/v5/trade/order-algo", Object.assign({ tdMode:AMGN, ordType:"conditional", slTriggerPx:t, slOrdPx:"-1", slTriggerPxType:"last", sz:String(z), algoClOrdId:id }, aSide(G, lsm))); G.slId = d[0] && d[0].algoId; G.sl = +t; G.slSz = z; G.slAt = Date.now(); saveSt(); }
+// 손절·익절 걸기 (진입 직후, 또는 다시 켜졌을 때 이어서) · 진입 직후와 3초 확인이 겹쳐도 한 번만
+async function aSetup(G, lsm) { if (ABXW.set[G.id]) return; ABXW.set[G.id] = 1; try { await aSetup1(G, lsm); } finally { delete ABXW.set[G.id]; } }
+async function aSetup1(G, lsm) { const up = G.side === "short", q = up ? -1 : 1, ii = await gInfo(G.inst), f = x => fTick(rTick(x, ii.tick), ii.tick);
+  if (!G.ph) { let o = null; for (let i = 0; i < 5; i++) { o = await lnFind(G.inst, "dae" + G.id); if (o && (o.state === "filled" || o.state === "canceled")) break; await sleep(400); } if (!o || (o.state !== "filled" && o.state !== "canceled")) return;      // 아직 모르면 aWatch 가 이어서
+    if (!(+o.accFillSz > 0)) { aDel(G); saveSt(); await note("🧲 " + gSym(G.inst) + " 진입 주문이 체결되지 않아서 없던 일로 했어요", 1); return; }
+    G.E = +o.avgPx || G.E; G.sz = +o.accFillSz; G.fee = +o.fee || -FT * G.E * G.sz * ii.ct; G.sl = +f(aSlOf(G.E, up, G.o, G.hl[0], G.hl[1])); G.ph = 1; saveSt(); }
+  if (!G.slId && !G.slGone) try { await aPutSL(G, lsm, G.sl); } catch (e) { await errOnce("absl" + G.id, "🧲 " + gSym(G.inst) + " 손절 걸기 실패 — " + e.message + " (3초마다 다시 시도)"); }
+  if (!G.parts.length) { const sz = aRem(G), n = Math.max(1, Math.min(G.o.n, Math.floor(sz / ii.min + 1e-9))), one = Math.max(ii.min, aN(Math.floor(sz / n / ii.lot + 1e-9) * ii.lot)); let left = sz; for (let i = 0; i < n; i++) { const z = i === n - 1 ? aN(left) : one; left -= z; G.parts.push({ cid:"dat" + G.id + (i + 1), px:+f(G.E * (1 + q * G.o.step * (i + 1) / 100)), sz:z, f:0, st:"" }); } saveSt(); }
+  for (const t of G.parts) if (!t.st) try { await priv("POST", "/api/v5/trade/order", Object.assign({ tdMode:AMGN, ordType:"limit", px:f(t.px), sz:String(t.sz), clOrdId:t.cid }, aSide(G, lsm))); t.st = "on"; } catch (e) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).then(r => r[0]).catch(() => null); if (o) { t.st = "on"; continue; } t.tr = (t.tr || 0) + 1; if (t.tr >= 5) { t.st = "fail"; await note("🧲 " + gSym(G.inst) + " 익절 " + f(t.px) + " 걸기 실패 — " + e.message, 1); } }
+  saveSt(); if (!G.said) { G.said = 1; saveSt(); await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(G.inst) + "\n" + (G.head || "흡수 역추세") + "\n" + G.sz + "계약 시장가 " + f(G.E) + " · " + G.lev + "배 교차 (증거금 약 " + G.mg + " USDT) · 손절 " + f(G.sl) + " · 익절 " + G.parts.map(t => f(t.px) + "(" + t.sz + ")").join(" → ") + (G.parts.length > 1 ? " · 1차 뒤 손절은 본절로" : "") + (G.parts.length < G.o.n ? " · 수량이 적어 " + G.parts.length + "번만 나눔" : "") + (G.with ? "\n이미 있던 " + G.with + "계약과 합쳐졌어요 — 이 손절·익절은 새로 들어간 " + G.sz + "계약만 정리해요" : "") + (C.demo ? " · 모의투자" : "")); } }
 
-// ---------- 관리: 익절될 때마다 손절을 올리고, 끝나면 남은 주문 정리 ----------
+// ---------- 관리: 거래마다 익절·손절 확인 → 1차 뒤 본절, 그다음 한 단계씩 · 직접 정리한 수량은 체결 기록으로 가려냄 ----------
 const aBeyond = (G, px, s) => G.side === "long" ? px <= s : px >= s;
-async function aClose(G, lsm, p, why) { const b = { instId:G.inst, mgnMode:p.mgnMode || AMGN, autoCxl:true }; if (lsm) b.posSide = G.side; await priv("POST", "/api/v5/trade/close-position", b); G.why = why; saveSt(); }
-async function aMove(G, lsm, p, s, why) { const ii = await gInfo(G.inst), t = fTick(rTick(s, ii.tick), ii.tick), px = gWsFresh(G.inst) ? GWS.px[G.inst] : +((await pub("/api/v5/market/ticker?instId=" + G.inst))[0] || {}).last; if (px > 0 && aBeyond(G, px, +t)) { await aClose(G, lsm, p, why + " 자리를 이미 지나 시장가로 정리"); return; }
-  let ok = false; if (G.slId) try { await priv("POST", "/api/v5/trade/amend-algos", { instId:G.inst, algoId:G.slId, newSlTriggerPx:t, newSlOrdPx:"-1", newSlTriggerPxType:"last" }); G.sl = +t; ok = true; } catch (e) {}
-  if (!ok) { if (G.slId) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:G.slId, instId:G.inst }]); } catch (e) {} G.slId = null; } G.sl = +t; saveSt(); await aPutSL(G, lsm, +t); }      // 못 바꾸면 지우고 새로 걺
-  saveSt(); await note("📌 [자동매매] 🧲 " + gSym(G.inst) + " " + G.k + "차 익절 → 손절을 " + why + " " + t + "(으)로 옮겼어요"); }
-async function aWatch() { const M = aPosM(), L = Object.values(M); if (!L.length || !C.key || ABXW.busy) return; ABXW.busy = true;
-  try { const lsm = (await acct()).posMode === "long_short_mode", all = (await priv("GET", "/api/v5/account/positions?instType=SWAP")).filter(p => +p.pos !== 0);
-    for (const G of L) { try { const p = all.find(x => x.instId === G.inst && (lsm ? x.posSide === G.side : (+x.pos > 0) === (G.side === "long"))), q = G.side === "long" ? 1 : -1;
-        if (p) { G.gone = 0; gSee(G.inst, G.side); if (Date.now() - G.at < 4000) continue; if (!G.ph || !G.slId || G.parts.some(t => !t.st) || !G.parts.length) await aSetup(G, lsm);
-          let k = 0; for (const t of G.parts) { if (t.st === "on") { const o = (await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).catch(() => []))[0]; if (o && o.state === "filled") t.st = "done"; else if (o && o.state === "canceled") t.st = "gone"; else break; } if (t.st === "done") k++; }
-          if (k > G.k) { G.k = k; saveSt(); } const s = G.k === 1 || (G.k > 1 && !G.o.trail) ? G.E * (1 + q * ABEP) : G.k > 1 ? G.E * (1 + q * G.o.step * (G.k - 1) / 100) : 0;
-          if (s && G.mv !== G.k) { await aMove(G, lsm, p, s, G.k === 1 || !G.o.trail ? "본절(수수료 포함)" : (G.k - 1) + "차 익절가"); G.mv = G.k; saveSt(); }
-          const px = gWsFresh(G.inst) ? GWS.px[G.inst] : G.slId ? 0 : +((await pub("/api/v5/market/ticker?instId=" + G.inst))[0] || {}).last; if (px > 0 && G.sl > 0 && aBeyond(G, px, G.sl * (1 - q * 5e-4))) { if (++G.bad >= 2) { await aClose(G, lsm, p, "손절가를 지났는데 안 닫혀서 시장가로 정리"); G.bad = 0; } } else G.bad = 0;      // 거래소 손절이 안 먹었을 때 대신 닫음
-          continue; }
-        if (Date.now() - G.at < 15e3 || ++G.gone < 2) continue;
-        if (!G.ph) { const o = await lnFind(G.inst, "dae" + G.id); if (!o || !(+o.accFillSz > 0)) { delete M[G.inst]; saveSt(); await note("🧲 " + gSym(G.inst) + " 진입 주문이 체결되지 않아서 없던 일로 했어요", 1); continue; } }
-        for (const t of G.parts) if (t.st === "on") { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).then(r => r[0]).catch(() => null); if (o && o.state === "filled") t.st = "done"; else if (o && o.state === "canceled") t.st = "gone"; }      // 마지막 익절로 끝났으면 횟수에 넣음
-        G.k = Math.max(G.k, G.parts.filter(t => t.st === "done").length); for (const t of G.parts) if (t.st === "on") try { await priv("POST", "/api/v5/trade/cancel-order", { instId:G.inst, clOrdId:t.cid }); } catch (e) {} if (G.slId) try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:G.slId, instId:G.inst }]); } catch (e) {}
-        let pnl = 0, got = false; try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + G.inst + "&limit=1"))[0]; if (h && +h.uTime >= G.at) { phRec(h); got = true; pnl = +(h.realizedPnl || h.pnl || 0); } } catch (e) {}
-        delete M[G.inst]; saveSt(); await note(autoEnd(got ? pnl : null) + " " + (q > 0 ? "롱" : "숏") + " " + gSym(G.inst) + " · 흡수 역추세 끝남 (익절 " + G.k + "/" + G.parts.length + "번" + (G.why ? " · " + G.why : "") + ")" + (got ? "\n순수익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT" + (G.mg ? " (증거금 대비 " + (pnl >= 0 ? "+" : "") + (pnl / G.mg * 100).toFixed(1) + "%)" : "") + " · 수수료 뺀 값" : ""), got && pnl < 0); if (got) await guardRes("abs", pnl);
-      } catch (e) { await errOnce("abw" + G.inst, "🧲 " + gSym(G.inst) + " 관리 중 오류 — " + e.message + " (3초마다 다시 시도)"); } } }
-  finally { ABXW.busy = false; } }
-function aFast(inst, p) { const G = S.apos && S.apos[inst]; if (!G || !G.ph) return; const t = G.parts[G.k]; if (!((t && (G.side === "long" ? p >= t.px : p <= t.px)) || (G.sl > 0 && aBeyond(G, p, G.sl)))) return; const now = Date.now(); if (now - (ABXW.kick[inst] || 0) < 800) return; ABXW.kick[inst] = now; setTimeout(() => aWatch().catch(() => {}), 150); }      // 익절가·손절가에 닿으면 바로 확인
-async function aLoop() { try { if (Object.keys(aPosM()).length) await aWatch(); if (C.on.abs && C.mode !== "off" && C.abx.adx) for (const i of aCoins()) { const g = AX[i]; if (!g || Date.now() >= g.t + 2 * 36e5 + 3000) { await aAdx(i).catch(() => {}); break; } } } catch (e) { await errOnce("abloop", "🧲 흡수 포지션 확인 중 오류 — " + e.message); } }
+function aBook(G, z, px, fee, ct) { z = Math.min(z, aRem(G)); if (!(z > 0)) return; G.out = aN((G.out || 0) + z); if (px > 0) G.pnl = (G.pnl || 0) + (G.side === "long" ? 1 : -1) * (px - G.E) * z * ct; G.fee = (G.fee || 0) + (fee || 0); }
+async function aRef(G, ii, al) {                                              // 이 거래의 익절·손절 주문이 어떻게 됐는지
+  for (const t of G.parts) if (t.st === "on") { const o = (await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).catch(() => []))[0]; if (!o) continue; const z = o.state === "filled" ? Math.max(+o.accFillSz || 0, t.sz) : +o.accFillSz || 0, fe = o.fee != null && o.fee !== "" ? +o.fee : -FM * t.px * z * ii.ct;
+      if (z > (t.f || 0) + 1e-9) { aBook(G, aN(z - (t.f || 0)), +o.avgPx || t.px, fe - (t.fe || 0), ii.ct); t.f = z; t.fe = fe; }
+      if (o.state === "filled") t.st = "done"; else if (/cancel/.test(o.state || "")) t.st = "gone"; else if (+o.px > 0) t.px = +o.px; }
+  if (!G.slId || aRem(G) <= 0) return; const x = al.find(z => z.algoId === G.slId);
+  if (x) { G.slMiss = 0; if (+x.slTriggerPx > 0 && Date.now() - (G.slAt || 0) > 6000 && Math.abs(+x.slTriggerPx - G.sl) > ii.tick / 2) { G.sl = +x.slTriggerPx; await note("🧲 " + gSym(G.inst) + " 손절가를 " + x.slTriggerPx + "(으)로 바꾸신 걸 확인했어요"); } return; }
+  const d = (await priv("GET", "/api/v5/trade/order-algo?algoId=" + G.slId).catch(() => []))[0]; if (!d) return;
+  if (/effective/.test(d.state || "")) { const oid = d.ordId || (d.ordIdList || [])[0], o = oid ? (await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&ordId=" + oid).catch(() => []))[0] : null; if (o && o.state === "live") return; if (oid) aSeen(oid); const z = aRem(G); aBook(G, z, (o && +o.avgPx) || +d.actualPx || G.sl, o && o.fee ? +o.fee : -FT * G.sl * z * ii.ct, ii.ct); G.slId = null; G.end = G.k ? "본절·따라간 손절" : "손절"; }
+  else if (d.state === "canceled") { if ((G.slMiss = (G.slMiss || 0) + 1) >= 3) { G.slId = null; G.slGone = 1; await note("🧲 " + gSym(G.inst) + " 손절 주문을 직접 지우신 걸 확인했어요 — 봇이 다시 걸지 않아요 (남은 " + aRem(G) + "계약 손절 없음)", 1); } }
+  else if (/fail/.test(d.state || "")) { G.slId = null; await note("🧲 " + gSym(G.inst) + " 손절 주문이 실패해서 다시 걸어요", 1); } }
+const aSeen = id => { const L = S.aseen = S.aseen || []; if (!L.includes(id)) { L.unshift(id); if (L.length > 200) L.length = 200; } };
+// 봇의 흡수 주문이 아닌 정리 체결(직접 정리·다른 전략·강제청산)을 어느 수량에서 뺄지: 이 거래 수량과 똑같으면 이 거래, 아니면 원래 있던 포지션부터
+async function aExt(inst, side, lsm, base, since, ii) { const cs = side === "long" ? "sell" : "buy", own = (S.gpos && S.gpos[inst] && S.gpos[inst].side === side) || (inst === INST && [S.pos, S.lw].some(x => x && x.lg === (side === "long")));
+  let F = (await priv("GET", "/api/v5/trade/fills?instType=SWAP&instId=" + inst + "&limit=100")).filter(x => x.instId === inst && x.side === cs && (!lsm || x.posSide === side) && +x.ts >= since - 5e3 && !/^da[tx]/.test(x.clOrdId || "") && !(S.aseen || []).includes(x.ordId)); const O = {};
+  if (F.some(x => !x.clOrdId)) { const al = await priv("GET", "/api/v5/trade/orders-algo-pending?ordType=conditional&instId=" + inst); for (const G of aL(inst, side)) await aRef(G, ii, al); F = F.filter(x => !(S.aseen || []).includes(x.ordId)); }      // 방금 닿은 이 거래의 손절일 수 있어서 한 번 더 확인
+  F.forEach(x => { const o = O[x.ordId] || (O[x.ordId] = { id:x.ordId, cid:x.clOrdId || "", sz:0, v:0, fee:0, pnl:0, ts:+x.ts }); o.sz += +x.fillSz; o.v += +x.fillSz * +x.fillPx; o.fee += +x.fee || 0; o.pnl += +x.fillPnl || 0; });
+  for (const o of Object.values(O).sort((x, y) => x.ts - y.ts)) { aSeen(o.id); let z = aN(o.sz); const px = o.v / o.sz, tl = ii.lot * 0.6, eq = (x, y) => Math.abs(x - y) < tl, bot = /^(dg|ds|dl|ln)/.test(o.cid), L = aL(inst, side).filter(G => aRem(G) > 0).sort((x, y) => y.at - x.at), take = (G, q, w) => { aBook(G, q, px, o.fee * q / o.sz, ii.ct); if (aRem(G) <= 0) G.end = w; else G.cut = 1; };
+    const hit = L.find(G => o.cid.startsWith("dam" + G.id)) || (bot ? null : L.find(G => eq(aRem(G), z) && (base < z - tl || G.slGone || G.slMiss))); if (hit) { take(hit, Math.min(z, aRem(hit)), "직접 정리"); continue; }
+    const b = Math.min(Math.max(0, base), z); base = aN(base - b); z = aN(z - b);
+    if (b > tl && !bot && !own) { const pn = (o.pnl + o.fee) * b / o.sz; await tg((pn >= 0 ? "💵" : "💸") + " [정리 손익] " + gSym(inst) + " " + (side === "long" ? "롱" : "숏") + " " + pNum(b) + "계약 정리 (" + pNum(px) + ")\n순수익 " + sg2(pn) + " USDT · 진입 수수료 빼기 전"); }
+    for (const G of L) { if (z <= tl) break; const q = Math.min(z, aRem(G)); take(G, q, bot ? "다른 전략 주문으로 정리" : "직접 정리"); z = aN(z - q); } }
+  return base; }
+async function aClose(G, lsm, why) { const ii = await gInfo(G.inst), z = aRem(G), cid = "dax" + G.id + (G.xn = (G.xn || 0) + 1);      // 이 거래 수량만 시장가로
+  for (const t of G.parts) if (t.st === "on") await aKill(G.inst, { clOrdId:t.cid });
+  await priv("POST", "/api/v5/trade/order", Object.assign({ tdMode:AMGN, ordType:"market", sz:String(z), clOrdId:cid }, aSide(G, lsm))); await sleep(500); const o = await lnFind(G.inst, cid); aBook(G, z, (o && +o.avgPx) || G.sl, o && o.fee ? +o.fee : -FT * G.sl * z * ii.ct, ii.ct); G.end = why; saveSt(); }
+async function aEnd(G, lsm) { const ii = await gInfo(G.inst); for (const t of G.parts) if (t.st === "on") await aKill(G.inst, { clOrdId:t.cid }); if (G.slId) await aKill(G.inst, { algoId:G.slId });
+  const pnl = (G.pnl || 0) + (G.fee || 0), k = G.parts.filter(t => t.st === "done").length; aDel(G); (S.aend = S.aend || {})[aKey(G.inst, G.side)] = Date.now(); saveSt(); try { (await priv("GET", "/api/v5/account/positions-history?instId=" + G.inst + "&limit=2")).filter(h => h.direction === G.side && +h.uTime >= G.at).forEach(phRec); } catch (e) {}
+  await note(autoEnd(G.est ? null : pnl) + " " + (G.side === "long" ? "롱" : "숏") + " " + gSym(G.inst) + " · 흡수 역추세 끝남 (익절 " + k + "/" + G.parts.length + "번" + (G.end && k < G.parts.length ? " · " + G.end : "") + ")" + (G.est ? "" : "\n순수익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT" + (G.mg ? " (증거금 대비 " + (pnl >= 0 ? "+" : "") + (pnl / G.mg * 100).toFixed(1) + "%)" : "") + " · 수수료 뺀 값"), !G.est && pnl < 0); if (!G.est) await guardRes("abs", pnl); }
+// 주문 취소 — 실패하면 적어 두고 없어진 게 확인될 때까지 다시 시도 (남은 주문이 나중에 다른 수량을 닫지 않게)
+const aCan = (inst, x) => x.algoId ? priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:x.algoId, instId:inst }]) : priv("POST", "/api/v5/trade/cancel-order", { instId:inst, clOrdId:x.clOrdId });
+async function aKill(inst, x) { try { await aCan(inst, x); } catch (e) { (S.aorph = S.aorph || []).push(Object.assign({ inst, n:0 }, x)); saveSt(); } }
+async function aOrph() { for (const x of (S.aorph || []).slice()) { try { const o = (await priv("GET", x.algoId ? "/api/v5/trade/order-algo?algoId=" + x.algoId : "/api/v5/trade/order?instId=" + x.inst + "&clOrdId=" + x.clOrdId))[0]; if (o && /^(live|partially_filled|pause)$/.test(o.state || "")) { await aCan(x.inst, x); continue; } } catch (e) { if (++x.n < 40) continue; } S.aorph = S.aorph.filter(y => y !== x); saveSt(); } }
+async function aFix(G, lsm, ii) {                                             // 남은 수량·단계에 맞게 손절과 익절을 고침
+  const q = G.side === "long" ? 1 : -1, rem = aRem(G), k = G.k = Math.min(G.o.n, G.parts.filter(t => t.st === "done").length), f = x => fTick(rTick(x, ii.tick), ii.tick);
+  if (G.cut) { let on = G.parts.filter(t => t.st === "on"), sum = on.reduce((a, t) => a + t.sz - (t.f || 0), 0); while (on.length && sum > rem + ii.lot / 2) { const t = on.pop(); try { await priv("POST", "/api/v5/trade/cancel-order", { instId:G.inst, clOrdId:t.cid }); } catch (e) { return; } t.st = "gone"; sum = aN(sum - (t.sz - (t.f || 0))); const left = aN(rem - sum); if (left >= ii.min && sum <= rem) { G.parts.push({ cid:"dat" + G.id + (G.parts.length + 1), px:t.px, sz:left, f:0, st:"" }); break; } } G.cut = 0; saveSt(); }
+  if (!G.slId || G.slGone) return; let s = k === 1 || (k > 1 && !G.o.trail) ? G.E * (1 + q * ABEP) : k > 1 ? G.E * (1 + q * G.o.step * (k - 1) / 100) : 0, why = k === 1 || !G.o.trail ? "본절(수수료 포함)" : (k - 1) + "차 익절가"; const mv = k > (G.mv || 0) && s && q * (+f(s) - G.sl) > ii.tick / 2;      // 직접 더 좋은 자리로 옮겨 둔 손절은 그대로
+  if (mv) { const px = gWsFresh(G.inst) ? GWS.px[G.inst] : +((await pub("/api/v5/market/ticker?instId=" + G.inst))[0] || {}).last; if (px > 0 && aBeyond(G, px, +f(s))) return aClose(G, lsm, why + " 자리를 이미 지나 시장가로 정리"); }
+  const szc = G.own && Math.abs((G.slSz || 0) - rem) > ii.lot / 2; if (!mv && !szc) { G.mv = Math.max(G.mv || 0, k); return; }
+  const b = { instId:G.inst, algoId:G.slId }; if (mv) Object.assign(b, { newSlTriggerPx:f(s), newSlOrdPx:"-1", newSlTriggerPxType:"last" }); if (szc) b.newSz = String(rem);
+  try { await priv("POST", "/api/v5/trade/amend-algos", b); if (mv) G.sl = +f(s); G.slSz = rem; G.slAt = Date.now(); } catch (e) { const old = G.slId; await aPutSL(G, lsm, mv ? s : G.sl); await aKill(G.inst, { algoId:old }); }      // 못 바꾸면 새로 걸고 옛것을 지움
+  G.mv = Math.max(G.mv || 0, k); saveSt(); if (mv) await note("📌 [자동매매] 🧲 " + gSym(G.inst) + " " + k + "차 익절 → 손절을 " + why + " " + f(s) + "(으)로 옮겼어요"); }
+async function aWatch() { if (!aL().length || !C.key || ABXW.busy) return false; ABXW.busy = true;
+  try { const lsm = (await acct()).posMode === "long_short_mode", all = await priv("GET", "/api/v5/account/positions?instType=SWAP");      // 포지션을 먼저, 주문을 나중에 읽음 (그 사이 익절돼도 '남의 수량'이 줄어 보이지 않게)
+    for (const key of new Set(aL().map(G => aKey(G.inst, G.side)))) { const [inst, side] = key.split("|"); try { const ii = await gInfo(inst), p = all.find(x => x.instId === inst && x.mgnMode === AMGN && aMine(x, side, lsm)), P = p ? Math.abs(+p.pos) : 0, tl = ii.lot * 0.6, now = Date.now(); if (p) gSee(inst, side);
+        for (const G of aL(inst, side)) if (!G.ph && now - G.at > 4000) await aSetup(G, lsm);
+        const L = aL(inst, side); L.forEach(G => { if (!G.own && G.fee == null) G.fee = -FT * G.E * G.sz * ii.ct; }); if (L.some(G => !G.ph || now - G.at < 5000 || ABXW.set[G.id])) continue;
+        const al = await priv("GET", "/api/v5/trade/orders-algo-pending?ordType=conditional&instId=" + inst); for (const G of L) await aRef(G, ii, al);
+        const T = () => aN(L.reduce((t, G) => t + aRem(G), 0)), B = aB(), pv = B[key] || (B[key] = { q:Math.max(0, aN(P - T())), at:now }); let b = aN(P - T());
+        if (b < pv.q - tl) { pv.q = await aExt(inst, side, lsm, pv.q, pv.at, ii); b = aN(P - T()); if (b < -tl) { if ((pv.neg = (pv.neg || 0) + 1) >= 4) { for (const G of L.slice().sort((x, y) => y.at - x.at)) { const z = Math.min(aRem(G), -b); if (z > tl) { aBook(G, z, 0, 0, ii.ct); G.est = 1; if (aRem(G) <= 0) G.end = "포지션이 줄어 있었어요"; else G.cut = 1; b = aN(b + z); } } pv.neg = 0; pv.q = Math.max(0, b); } } else { pv.neg = 0; pv.q = Math.max(0, b); } pv.at = now; pv.up = null; }
+        else if (b > pv.q + tl) { if (pv.up != null && Math.abs(pv.up - b) < tl) { pv.q = b; pv.up = null; } else pv.up = b; pv.at = now; }      // 늘어난 건 두 번 연속 같을 때만
+        else { pv.at = now; pv.up = null; pv.neg = 0; }
+        for (const G of L) { if (aRem(G) < tl) { await aEnd(G, lsm); continue; } if (!p) continue; await aFix(G, lsm, ii); if (aRem(G) < tl) { await aEnd(G, lsm); continue; } if ((!G.slId && !G.slGone) || G.parts.some(t => !t.st)) await aSetup(G, lsm);
+          const px = gWsFresh(inst) ? GWS.px[inst] : G.slId ? 0 : +((await pub("/api/v5/market/ticker?instId=" + inst))[0] || {}).last, q = side === "long" ? 1 : -1;
+          if (!G.slGone && px > 0 && G.sl > 0 && aBeyond(G, px, G.sl * (1 - q * 5e-4))) { if ((G.bad = (G.bad || 0) + 1) >= 2) { G.bad = 0; await aClose(G, lsm, "손절가를 지났는데 안 닫혀서 시장가로 정리"); await aEnd(G, lsm); } } else G.bad = 0; }      // 거래소 손절이 안 먹었을 때 대신 닫음
+        saveSt();
+      } catch (e) { await errOnce("abw" + key, "🧲 " + gSym(inst) + " 관리 중 오류 — " + e.message + " (3초마다 다시 시도)"); } }
+    return true; } finally { ABXW.busy = false; } }
+// 같은 코인·방향에 흡수 거래가 섞여 있을 때, 다른 전략이 볼 '자기 수량' (없으면 null = 그대로 씀, -1 = 지금은 모름 → 다음에)
+async function aOthers(inst, side) { const L = aL(inst, side); if (!L.length) return null; if (L.some(G => Date.now() - G.at < 10e3) || !(await aWatch().catch(() => false))) return -1; const b = aB()[aKey(inst, side)]; return b && !b.neg && b.up == null ? b.q : -1; }
+function aFast(inst, p) { if (!S.apos) return; const hit = aL(inst).some(G => { if (!G.ph) return false; const t = G.parts.find(x => x.st === "on"); return (t && (G.side === "long" ? p >= t.px : p <= t.px)) || (G.sl > 0 && !G.slGone && aBeyond(G, p, G.sl)); }); if (!hit) return; const now = Date.now(); if (now - (ABXW.kick[inst] || 0) < 800) return; ABXW.kick[inst] = now; setTimeout(() => aWatch().catch(() => {}), 150); }      // 익절가·손절가에 닿으면 바로 확인
+async function aLoop() { try { if ((S.aorph || []).length) await aOrph(); if (aL().length) await aWatch(); if (C.on.abs && C.mode !== "off" && C.abx.adx) for (const i of aCoins()) { const g = AX[i]; if (!g || Date.now() >= g.t + 2 * 36e5 + 3000) { await aAdx(i).catch(() => {}); break; } } } catch (e) { await errOnce("abloop", "🧲 흡수 포지션 확인 중 오류 — " + e.message); } }
 const abxStat = () => ({ cfg:C.abx, def:ABXDEF, rng:ABXR, pos:Object.values(S.apos || {}), sig:(S.asig || []).slice(0, 10), day:aDay().n, rec:!!ABSR.p, adx:Object.fromEntries(aCoins().filter(i => AX[i]).map(i => [gSym(i), +AX[i].v.toFixed(1)])) });
-const abxLine = () => "🧲 흡수 자동 진입: " + (C.on.abs ? "켜짐 · 오늘 " + aDay().n + "번 · " + abxTxt(C.abx) + "\n끄려면 /흡수진입끔" : "꺼짐 (차트 🤖 칸에서 켜요)") + Object.values(S.apos || {}).map(G => "\n  " + gSym(G.inst) + " " + (G.side === "long" ? "롱" : "숏") + " " + lnP(G.E) + " · 손절 " + lnP(G.sl) + " · 익절 " + G.k + "/" + G.parts.length).join("");
+const abxLine = () => "🧲 흡수 자동 진입: " + (C.on.abs ? "켜짐 · 오늘 " + aDay().n + "번 · " + abxTxt(C.abx) + "\n끄려면 /흡수진입끔" : "꺼짐 (차트 🤖 칸에서 켜요)") + Object.values(S.apos || {}).map(G => "\n  " + gSym(G.inst) + " " + (G.side === "long" ? "롱" : "숏") + " " + lnP(G.E) + " · 손절 " + lnP(G.sl) + " · 익절 " + G.k + "/" + G.parts.length + " · 남은 " + aRem(G) + "계약").join("");
 
 function markOld() { [].concat(W.sig, W.psig, W.xsig.patx, W.xsig.fab).forEach(s => { if (s.ready && !S.done[s.id]) S.done[s.id] = "old"; }); saveSt(); }
 
@@ -1980,4 +2031,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { aSig, aHandle, aEnter, aWatch, aLoop, aFast, aAdx, AX, abxStat, abxLine, abxClean, LN, lnApi, lnCheck, lnFast, lnPoll, lnList, lnBoot, lnClean, lnAt, absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };
+module.exports = { aOrph, aOthers, aL, aRem, closeWatchA:closeWatch, aSig, aHandle, aEnter, aWatch, aLoop, aFast, aAdx, AX, abxStat, abxLine, abxClean, LN, lnApi, lnCheck, lnFast, lnPoll, lnList, lnBoot, lnClean, lnAt, absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };

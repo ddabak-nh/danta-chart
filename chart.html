@@ -417,7 +417,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-28 00:32", BUILD_NOTE = "\ud761\uc218\uac00 \ub728\uba74 \ubc18\ub300\ub85c \uc790\ub3d9 \uc9c4\uc785 (\ud83e\udd16 \uce78 \u00b7 \ud6a1\ubcf4\ub9cc \u00b7 0.3%\uc529 \uc775\uc808 \u00b7 1\ucc28 \ub4a4 \ubcf8\uc808) \u00b7 \uba40\ub9ac\uc11c \ubd10\ub3c4 \uce94\ub4e4 \uc774\uaca9 % \ubcf4\uc784";
+const BUILD = "2026-12-28 02:41", BUILD_NOTE = "\ud761\uc218 \uc790\ub3d9 \uc9c4\uc785: \ud3ec\uc9c0\uc158\uc774 \uc788\uc5b4\ub3c4 \uc99d\uac70\uae08\uc774 \ub0a8\uc73c\uba74 \ub4e4\uc5b4\uac00\uace0, \uc0c8\ub85c \ub4e4\uc5b4\uac04 \uc218\ub7c9\ub9cc \uc190\uc808\u00b7\uc775\uc808";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3203,7 +3203,7 @@ function fillGroups(fl) { const G = [];
     g.net = g.pnl + g.fee + g.ofee; });
   return G; }
 // 이 체결이 어디서 나온 주문인지: 봇 주문 번호(clOrdId) 앞글자 → 전략, 봇이 남긴 진입 근거(elog)·이격 신호(gsig)로 이유까지
-const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"], [/^dae/, "흡수 역추세"], [/^dat/, "흡수 익절"], [/^das/, "흡수 손절"], [/^lnE/, "선 주문 진입"], [/^lnS/, "선 주문 손절"]];
+const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"], [/^dae/, "흡수 역추세"], [/^dat/, "흡수 익절"], [/^das/, "흡수 손절"], [/^dax/, "흡수 수량 시장가 정리"], [/^dam/, "흡수 묶음 정리 (차트에서 선을 끌어)"], [/^lnE/, "선 주문 진입"], [/^lnS/, "선 주문 손절"]];
 function fillSrc(g) { const c = g.cid || "", m = FSRC.find(([r]) => r.test(c)), z2_ = n => String(n).padStart(2, "0");
   const dg = /^chd([AL])(\d*)x/.exec(c); if (dg) return { bot:false, txt:"차트에서 선을 끌어 시장가 정리 — " + (dg[1] === "A" ? "포지션 전부" : (+dg[2] ? [...dg[2]].map(k => LOTN[k - 1] || "").join("") + " 묶음만" : "일부만")) };
   if (!m) return { bot:false, txt:g.open ? "봇 주문 아님 — 직접 낸 주문" : "봇 주문 아님 — 직접 정리했거나, 걸어 둔 익절·손절(또는 옮긴 선)이 닿아 체결" };
@@ -3276,10 +3276,12 @@ async function lotsLoad(p) {
     // 아직 그 진입의 익절·손절이 걸려 있으면 그 묶음은 남아 있는 것 → 정리 체결은 다른 묶음부터 뺌
     const opn = {}; G.forEach(g => { if (g.open && g.long === lg) { const o = opn[g.ordId] || (opn[g.ordId] = { sz:0, ts:0 }); o.sz += g.sz; o.ts = Math.max(o.ts, +g.ts); } });
     const keep = new Set(); posAlgos(p).filter(a => +a.sz > 0 && +a.closeFraction !== 1).forEach(a => { const c = Object.keys(opn).filter(k => Math.abs(opn[k].sz - +a.sz) < tl), n = c.filter(k => Math.abs(opn[k].ts - +a.cTime) < 20000); if (n.length) n.forEach(k => keep.add(k)); else if (c.length === 1) keep.add(c[0]); });
+    posAlgos(p).forEach(a => { const c = a.algoClOrdId || "", g = /^das/.test(c) && G.find(g => g.open && absMine(g.cid, c)); if (g) keep.add(g.ordId); });
     const cutLots = r => { while (r > 1e-9 && lots.length) { let k = lots.length - 1; while (k >= 0 && keep.has(lots[k].oid)) k--; if (k < 0) k = lots.length - 1; const x = lots[k], d = Math.min(r, x.sz); x.sz -= d; r -= d; if (x.sz < 1e-9) lots.splice(k, 1); } };
     G.forEach(g => { if (g.long !== lg) return;
       const fe = g.sz ? Math.abs(g.fee) / g.sz * (g.fee > 0 ? -1 : 1) : 0;                                    // 계약 하나 살 때 실제로 낸 수수료
       if (g.open) { const x = lots.find(y => y.oid && y.oid === g.ordId), n = x ? x.sz + g.sz : 0; if (x) { x.px = (x.px * x.sz + g.px * g.sz) / n; x.fe = (x.fe * x.sz + fe * g.sz) / n; x.sz = n; x.sz0 += g.sz; x.ts = +g.ts; } else lots.push({ px:g.px, sz:g.sz, sz0:g.sz, ts:+g.ts, t0:+g.ts, cid:g.cid, oid:g.ordId, fe }); return; }
+      const ab = /^da[txm]/.test(g.cid || "") ? lots.findIndex(x => absMine(x.cid, g.cid)) : -1; if (ab >= 0) { const x = lots[ab], d = Math.min(g.sz, x.sz); x.sz -= d; if (x.sz < 1e-9) lots.splice(ab, 1); if (g.sz - d > 1e-9) cutLots(g.sz - d); return; }
       const same = lots.map((x, k) => k).filter(k => Math.abs(lots[k].sz - g.sz) < tl), free = same.filter(k => !keep.has(lots[k].oid)), own = free.length ? free.pop() : lots.every(x => keep.has(x.oid)) ? same.pop() : null;
       if (own != null) lots.splice(own, 1); else cutLots(g.sz); });                                           // 정리 수량이 어느 묶음과 똑같으면 그 묶음, 아니면 나중 묶음부터
     const tot = Math.abs(+p.pos), ap = +p.avgPx, sum = lots.reduce((a, x) => a + x.sz, 0), tol = (ii && ii.lot) || 1e-6;
@@ -3290,11 +3292,13 @@ async function lotsLoad(p) {
   catch (e) { OX.lots[k] = { sig, lots:L0 ? L0.lots : null, err:e.message }; }
   oxLines(); oxRenderAcct(); }
 // 익절·손절·정리 지정가가 어느 묶음 것인지: 봇 주문 번호 → 수량이 같은 묶음(여럿이면 건 시각이 가까운 쪽) → 두세 묶음을 합친 수량. 포지션 전부면 "전체", 모르면 번호 없음
+const absMine = (e, c) => /^dae/.test(e || "") && String(c || "").slice(3).startsWith(e.slice(3));      // 흡수 진입(dae…)과 그 거래의 익절(dat)·손절(das)·정리(dax·dam)
 function lotTags(p) { const lots = p && lotsOf(p), M = new Map(); if (!lots) return M; const tl = ((OX.inst[p.instId] || {}).lot || 1e-6) * 0.6, tot = Math.abs(+p.pos), its = [], eq = (a, b) => Math.abs(a - b) < tl;
   posAlgos(p).forEach(a => its.push({ k:"a" + a.algoId, sz:+a.sz, ts:+a.cTime, cid:a.algoClOrdId || "", tp:+a.tpTriggerPx > 0, sl:+a.slTriggerPx > 0, all:!(+a.sz > 0) || +a.closeFraction === 1 }));
   OX.ords.forEach(o => { const x = o.instId === p.instId && +o.px > 0 ? ordIntent(o) : null; if (!x || !x.close || posFor(o.instId, o.posSide, o.tdMode, x.long) !== p) return; its.push({ k:"o" + o.ordId, sz:+o.sz, ts:+o.cTime, cid:o.clOrdId || "", tp:x.kind !== "손절", sl:x.kind === "손절", all:false }); });
   const used = { tp:new Set(), sl:new Set() }, put = (it, js) => { M.set(it.k, js.map(j => LOTN[j]).join("")); js.forEach(j => { if (it.tp) used.tp.add(j); if (it.sl) used.sl.add(j); }); }, busy = (it, j) => (it.tp && used.tp.has(j)) || (it.sl && used.sl.has(j)), cand = [];
   its.forEach(it => { if (it.all || it.sz >= tot - tl) { M.set(it.k, "전체"); return; }
+    if (/^da[ts]/.test(it.cid)) { const j = lots.findIndex(x => absMine(x.cid, it.cid)); if (j >= 0) return put(it, [j]); }
     const bot = /^dgt/.test(it.cid) ? it.cid.slice(3, -1) : "";                                               // 이격 봇: 같은 거래의 1차·2차
     lots.forEach((x, j) => { const mine = bot && (x.cid === "dg1" + bot || x.cid === "dg2" + bot), dt = Math.abs(it.ts - x.ts) || 0; if (eq(it.sz, x.sz) || eq(it.sz, x.sz0)) cand.push({ it, j, c:dt + (mine ? 0 : 1e11) }); }); });
   cand.sort((a, b) => a.c - b.c).forEach(({ it, j }) => { if (!M.has(it.k) && !busy(it, j)) put(it, [j]); });
@@ -3910,7 +3914,7 @@ async function lineClose(m, px, back) {
   if (!p || (a.tdMode && p.mgnMode !== a.tdMode)) { back(); return toast("포지션을 못 찾았어요 — 새로고침 후 다시 해 주세요", "dn", null, 6000); }
   const lots = lotsOf(p), pick = S.all && lots ? lots : null, where = nm + " 선을 지금 가격 " + f(last) + " 너머(" + f(px) + ")로 옮겼어요. 바로 닿는 자리라 <b>시장가로 정리</b>해요.";
   const send = async c => {                                            // c: { all, sz, n }
-    const lab = (c.n ? c.n + (/^.$/.test(c.n) ? "" : " ") : "") + ls + " " + r6(c.sz) + "계약" + (c.all ? " (전부)" : "만"), cid = "chd" + (c.all ? "A" : "L" + ([...c.n].map(k => LOTN.indexOf(k) + 1).filter(k => k > 0).join("") || "0")) + "x" + Date.now().toString(36);
+    let lab = (c.n ? c.n + (/^.$/.test(c.n) ? "" : " ") : "") + ls + " " + r6(c.sz) + "계약" + (c.all ? " (전부)" : "만"), cid = "chd" + (c.all ? "A" : "L" + ([...c.n].map(k => LOTN.indexOf(k) + 1).filter(k => k > 0).join("") || "0")) + "x" + Date.now().toString(36), al1 = !c.all && lots && c.n.length === 1 ? lots[LOTN.indexOf(c.n)] : null; if (al1 && /^dae/.test(al1.cid || "")) cid = "dam" + al1.cid.slice(3) + "x" + Date.now().toString(36).slice(-5);      // 흡수 묶음이면 서버 봇이 어느 거래인지 알게
     if (c.all) { const b = { instId:id, mgnMode:p.mgnMode, autoCxl:true, clOrdId:cid }; if (lsm) b.posSide = p.posSide; await priv("POST", "/api/v5/trade/close-position", b); }
     else { const tags = lotTags(p), b = { instId:id, tdMode:p.mgnMode, side:a.side, ordType:"market", sz:String(r6(c.sz)), clOrdId:cid }; if (lsm) b.posSide = p.posSide; else b.reduceOnly = true;
       await priv("POST", "/api/v5/trade/order", b);
@@ -5755,6 +5759,7 @@ const ABXSN = { 15:"15초", 60:"1분", 300:"5분" }, ABXNM = { lev:"배율", siz
 const ABXU = { lev:"배", size:"%", K:"배", adxv:"", gap:"%", slv:"%", step:"%", n:"번", maxPos:"개", maxDay:"번" };
 // 프리셋: a = 요청한 방식 / b = 3년 백테스트에서 해마다 플러스였던 유일한 조건
 const ABXP = { a:{ sec:300, K:3, loc:true, adx:true, adxv:20, gap:0, slm:"pct", slv:1.5, step:0.3, n:3, trail:true }, b:{ sec:60, K:3, loc:true, adx:false, gap:2.5, slm:"pct", slv:1.5, step:1.5, n:1, coins:ABXC.join(" ") } };
+const abxRo = v => ABXSN[v] + (+v === 15 ? "로" : "으로");
 const abxIs = (o, p) => Object.keys(p).every(k => String(o[k]) === String(p[k]));
 const abxTps = o => Array.from({ length:o.n }, (_, i) => +(o.step * (i + 1)).toFixed(2) + "%").join(" → ");
 function srvAbxCard(d) { const W = d.abx; if (!W) return '<div class="aucard"><b>🧲 흡수 역추세</b><div class="note" style="margin:0">흡수가 뜨면 반대로 자동 진입해요. 쓰려면 서버에서 dantabot update를 해 주세요.</div></div>';
@@ -5764,8 +5769,8 @@ function srvAbxCard(d) { const W = d.abx; if (!W) return '<div class="aucard"><b
   const sel = (k, L) => '<select data-abx="' + k + '">' + (L.some(x => String(x[0]) === String(o[k])) ? L : L.concat([[o[k], o[k] + (ABXU[k] || "")]])).map(([v, t]) => '<option value="' + v + '"' + (String(o[k]) === String(v) ? " selected" : "") + ">" + t + "</option>").join("") + "</select>";
   const ck = (k, t) => '<label class="cb"><input type="checkbox" data-abx="' + k + '"' + (o[k] ? " checked" : "") + "> " + t + "</label>" + rs(k), row = (t, h) => '<div class="abxr"><b>' + t + "</b><div>" + h + "</div></div>";
   let h = '<div class="aucard' + (on ? " on" : "") + '" id="abxCard"><label class="cb auon"><input type="checkbox" data-abxon="1"' + (on ? " checked" : "") + '> <b>🧲 흡수 역추세</b> <small class="xopt">자동 진입 ' + (on ? "켜짐 · 오늘 " + W.day + "번" : "꺼짐") + "</small></label>" +
-    '<div class="note" style="margin:0">흡수 봉이 끝나는 순간 반대로 시장가 진입 — <b class="dn">▼흡수 → 숏</b> · <b class="up">▲흡수 → 롱</b>. 그 코인에 포지션이 있으면(직접 연 것 포함) 안 들어가요.</div>' + (on && !W.rec ? '<div class="note bad" style="margin:0">⚠ 서버의 흡수 기록이 꺼져 있어서 신호를 못 받아요 — 텔레그램에 /흡수켬</div>' : "");
-  W.pos.forEach(G => { const lg = G.side === "long"; h += '<div class="aupos"><b>🤖 ' + esc(G.inst.replace("-USDT-SWAP", "")) + "</b> " + (lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + G.sz + "계약 · 진입 " + auPx(G.E) + " · 손절 " + auPx(G.sl) + (G.k ? " <b>(" + (G.k > 1 && G.o.trail ? G.k - 1 + "차 익절가" : "본절") + ")</b>" : "") + " · 익절 " + (G.parts || []).map(t => (t.st === "done" ? "✓" : "") + auPx(t.px)).join(" → ") + "</div>"; });
+    '<div class="note" style="margin:0">흡수 봉이 끝나는 순간 반대로 시장가 진입 — <b class="dn">▼흡수 → 숏</b> · <b class="up">▲흡수 → 롱</b>. 포지션이 있어도 증거금이 남으면 들어가고, 손절·익절은 <b>새로 들어간 수량만</b> 정리해요.</div>' + (on && !W.rec ? '<div class="note bad" style="margin:0">⚠ 서버의 흡수 기록이 꺼져 있어서 신호를 못 받아요 — 텔레그램에 /흡수켬</div>' : "");
+  W.pos.forEach(G => { const lg = G.side === "long"; h += '<div class="aupos"><b>🤖 ' + esc(G.inst.replace("-USDT-SWAP", "")) + "</b> " + (lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + (G.out > 0 ? "남은 " + +(G.sz - G.out).toFixed(6) + "/" : "") + G.sz + "계약 · 진입 " + auPx(G.E) + " · 손절 " + (G.slGone ? '<b class="bad">없음 (직접 지움)</b>' : auPx(G.sl)) + (G.k && !G.slGone ? " <b>(" + (G.k > 1 && G.o.trail ? G.k - 1 + "차 익절가" : "본절") + ")</b>" : "") + " · 익절 " + (G.parts || []).map(t => (t.st === "done" ? "✓" : "") + auPx(t.px)).join(" → ") + "</div>"; });
   h += '<div class="orow abxp" style="gap:4px"><button data-abxp="a" class="' + (abxIs(o, ABXP.a) ? "on" : "") + '">횡보 + 0.3%씩 (기본)</button><button data-abxp="b" class="' + (abxIs(o, ABXP.b) ? "on" : "") + '">이격 2.5%↑ + 1.5% (백테스트에서 버틴 조건)</button></div>' +
     row("신호", "판정 " + sel("sec", [[15, "15초"], [60, "1분"], [300, "5분"]]) + rs("sec") + " 평소의 " + num("K", 44, 0.5) + "배↑" + rs("K") + " " + ck("loc", "신고·신저 자리만")) +
     row("횡보", ck("adx", "1시간 ADX") + num("adxv", 46) + " 이하일 때만" + rs("adxv") + (Object.keys(W.adx || {}).length ? '<br><small class="note" style="margin:0">지금 ' + cs.filter(c => W.adx[c] != null).map(c => c + " " + Math.round(W.adx[c]) + (W.adx[c] <= o.adxv ? ' <span class="up">횡보</span>' : ' <span class="dn">추세</span>')).join(" · ") + "</small>" : "")) +
@@ -5774,12 +5779,16 @@ function srvAbxCard(d) { const W = d.abx; if (!W) return '<div class="aucard"><b
     row("손절", sel("slm", [["pct", "진입가에서"], ["bar", "흡수 봉 끝에서"]]) + rs("slm") + " " + num("slv", 50, 0.1) + "%" + rs("slv")) +
     row("크기", num("lev", 44) + "배" + rs("lev") + " · 잔고의 " + num("size", 46) + "%" + rs("size") + " · 동시 " + num("maxPos", 40) + "개" + rs("maxPos") + " · 하루 " + num("maxDay", 46) + "번" + rs("maxDay") + (o.slm === "pct" ? '<br><small class="note" style="margin:0">손절 한 번 = 잔고의 약 ' + (o.size * o.lev * (o.slv + 0.1) / 100).toFixed(2) + "% (1차 익절 전)</small>" : "")) +
     row("코인", '<button class="lnk" data-abxco="1">' + esc(cs.length > 6 ? cs.slice(0, 5).join(" ") + " 외 " + (cs.length - 5) + "개" : cs.join(" ") || "없음") + (PV ? " ▴" : " ▾") + "</button>" + rs("coins") + (PV ? '<div class="abxc">' + ABXC.map(c => '<label class="cb"><input type="checkbox" data-abxc="' + c + '"' + (cs.includes(c) ? " checked" : "") + "> " + c + "</label>").join("") + "</div>" : ""));
+  if (on && P.absOn && P.absSec !== o.sec) h += '<div class="note abxd" style="margin:0">차트의 흡수 표시는 <b>' + ABXSN[P.absSec] + "</b> 판정, 자동 진입은 <b>" + ABXSN[o.sec] + '</b> 판정이라 차트에 떠도 안 들어갈 수 있어요. <button class="lnk" data-abxsec="' + P.absSec + '">자동 진입을 ' + abxRo(P.absSec) + "</button> · <button class=\"lnk\" data-abxcs=\"" + o.sec + '">차트를 ' + abxRo(o.sec) + "</button></div>";
+  if (on && !(W.sig || []).length) h += '<div class="ausig"><b>최근 신호</b> 아직 없음 — 맞는 흡수를 기다리는 중</div>';
   if ((W.sig || []).length) h += '<div class="ausig"><b>최근 신호</b>' + W.sig.slice(0, 5).map(s => "<div>" + hm(s.at) + " " + esc(s.inst) + " " + (s.side === "long" ? '<span class="up">▲롱</span>' : '<span class="dn">▼숏</span>') + " " + s.k + "배 — " + esc(s.act || "") + "</div>").join("") + "</div>";
   return h + '<div class="aumemo">3년 백테스트(2024~26, 코인 15종, 바이낸스 1분·5분, 수수료 뺌)<br>· <b>횡보 + 0.3%씩</b>: 승률 77~83%지만 거래당 <b class="dn">−0.06~−0.10%</b>. 최근 30일(5분)만 보면 <b class="up">+0.04~+0.06%</b>, 36개월 중 플러스는 6개월<br>· <b>이격 2.5%↑ + 1.5%</b>: 승률 62%, 거래당 <b class="up">+0.27%</b>, 3년 모두 플러스. 단 15종 합쳐 259번뿐 (한 달 7번쯤, 급변동 때 몰림) · 여러 조건을 시험해 고른 거라 앞으로는 더 낮을 수 있어요<br>· 15초 판정은 자료가 없어 확인 못 했어요</div></div>'; }
 function abxBind(el, d) { const W = d.abx; if (!W) return; const o = W.cfg;
   el.querySelectorAll("[data-abx]").forEach(x => x.onchange = () => { const k = x.dataset.abx, v = x.type === "checkbox" ? x.checked : k === "slm" ? x.value : +x.value, r = W.rng[k];
     if (r && x.type === "number" && !(x.value !== "" && v >= r[0] && v <= r[1])) { x.value = o[k]; return oxMsg("흡수 " + ABXNM[k] + ": " + r[0] + "~" + r[1] + " 사이로 넣어 주세요", 1); }
-    srvCfg({ abx:{ [k]:v } }, "흡수 " + ABXNM[k] + " " + (typeof v === "boolean" ? (v ? "켰어요" : "껐어요") : (k === "sec" ? ABXSN[v] : k === "slm" ? (v === "bar" ? "흡수 봉 끝에서" : "진입가에서") : v + (ABXU[k] || "")) + "로 바꿨어요") + " (서버)"); });
+    srvCfg({ abx:{ [k]:v } }, "흡수 " + ABXNM[k] + " " + (typeof v === "boolean" ? (v ? "켰어요" : "껐어요") : (k === "sec" ? abxRo(v) : k === "slm" ? (v === "bar" ? "흡수 봉 끝 기준으로" : "진입가 기준으로") : v + (ABXU[k] || "") + "로") + " 바꿨어요") + " (서버)"); });
+  el.querySelectorAll("[data-abxsec]").forEach(b => b.onclick = () => srvCfg({ abx:{ sec:+b.dataset.abxsec } }, "흡수 자동 진입을 " + ABXSN[b.dataset.abxsec] + " 판정으로 바꿨어요 (서버)"));
+  el.querySelectorAll("[data-abxcs]").forEach(b => b.onclick = () => { P.absSec = +b.dataset.abxcs; save(); const fe = document.querySelector('#form [data-k="absSec"]'); if (fe) fe.value = P.absSec; ABS.rebuild(); recompute(true); ABS.refill(); if (typeof indRender === "function") indRender(); autoRender(); oxMsg("차트의 흡수 표시를 " + ABXSN[P.absSec] + " 판정으로 바꿨어요"); });
   el.querySelectorAll("[data-abxco]").forEach(b => b.onclick = () => { SRVA.abxOpen = !SRVA.abxOpen; autoRender(); });
   el.querySelectorAll("[data-abxc]").forEach(x => x.onchange = () => { const L = ABXC.filter(c => { const e = el.querySelector('[data-abxc="' + c + '"]'); return e && e.checked; }); if (!L.length) { x.checked = true; return oxMsg("코인을 하나는 골라 주세요", 1); } srvCfg({ abx:{ coins:L.join(" ") } }, "흡수 코인: " + L.join(" ") + " (서버)"); });
   el.querySelectorAll("[data-abxp]").forEach(b => b.onclick = () => srvCfg({ abx:ABXP[b.dataset.abxp] }, "흡수 설정을 '" + b.textContent + "'로 바꿨어요 — 배율·증거금은 그대로 (서버)"));
