@@ -333,6 +333,8 @@
   .ptot { margin:4px 0; padding:5px 8px; background:#f4f8ff; border:1px solid #d6e4ff; border-radius:6px; } .ptot small { display:block; color:#6a6d78; font-size:12px; margin-top:1px; }
   .gprv { margin:4px 0 6px; padding:6px 8px; background:#f4f8ff; border-radius:6px; } .gprvt { font-size:12px; border-collapse:collapse; margin:4px 0; } .gprvt th, .gprvt td { padding:2px 10px 2px 0; text-align:left; white-space:nowrap; } .gprvt th { color:#6a6d78; font-weight:500; }
   .lwck { font-size:12px; line-height:1.7; } .lwck div { display:flex; flex-wrap:wrap; gap:3px 8px; align-items:center; } .lwok { color:#00796b; font-weight:600; } .lwno { color:#9598a1; } .lwt td { vertical-align:top; } .lwt small { color:#6a6d78; }
+  .abxm td:first-child { white-space:nowrap; }
+  .abxr { display:flex; gap:8px; align-items:baseline; font-size:12.5px; line-height:2; border-top:1px dashed #e8eaef; padding-top:2px; } .abxr > b { flex:0 0 30px; color:#5d6673; font-weight:600; } .abxr > div { flex:1; min-width:0; } .abxr small.note { display:inline-block; line-height:1.45; } .abxr .cb { display:inline-flex; align-items:center; margin:0; width:auto; } .abxr input[type=number], .abxr select { padding:2px 4px; height:26px; } .abxp button { font-size:12px; padding:4px 8px; } .abxp button.on { background:#e8f0fe; border-color:#2962ff; color:#1a4fd0; font-weight:600; } .abxc { display:grid; grid-template-columns:repeat(auto-fill,minmax(68px,1fr)); }
   .aucard { border:1px solid #e0e3eb; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; gap:6px; } .aucard.on { border-color:#b7d3ff; background:#fbfdff; } .aucard .auon { font-size:13.5px; }
   .aug { color:#089981; } .auo { color:#e08a00; } .aur { color:#F23645; }
   .ausig, .aulog, .aupos { font-size:12px; line-height:1.55; } .aupos { background:#f4f8ff; border-radius:6px; padding:5px 8px; } .aulog { color:#6a6d78; max-height:110px; overflow:auto; } .aulog .bad { color:#F23645; }
@@ -415,7 +417,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-27 06:31", BUILD_NOTE = "\uba40\ub9ac\uc11c \ubd10\ub3c4 \uce94\ub4e4 \uc774\uaca9 %\uac00 \ubcf4\uc784 (\ub9ce\uc774 \ubc8c\uc5b4\uc9c4 \uac83\ubd80\ud130, \uacb9\uce58\uc9c0 \uc54a\uac8c)";
+const BUILD = "2026-12-28 00:32", BUILD_NOTE = "\ud761\uc218\uac00 \ub728\uba74 \ubc18\ub300\ub85c \uc790\ub3d9 \uc9c4\uc785 (\ud83e\udd16 \uce78 \u00b7 \ud6a1\ubcf4\ub9cc \u00b7 0.3%\uc529 \uc775\uc808 \u00b7 1\ucc28 \ub4a4 \ubcf8\uc808) \u00b7 \uba40\ub9ac\uc11c \ubd10\ub3c4 \uce94\ub4e4 \uc774\uaca9 % \ubcf4\uc784";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 지표 계산 (트레이딩뷰 patrick_box.pine v26을 그대로 옮김)
@@ -3201,17 +3203,17 @@ function fillGroups(fl) { const G = [];
     g.net = g.pnl + g.fee + g.ofee; });
   return G; }
 // 이 체결이 어디서 나온 주문인지: 봇 주문 번호(clOrdId) 앞글자 → 전략, 봇이 남긴 진입 근거(elog)·이격 신호(gsig)로 이유까지
-const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"], [/^lnE/, "선 주문 진입"], [/^lnS/, "선 주문 손절"]];
+const FSRC = [[/^dg1/, "이격 역추세 1차"], [/^dg2/, "이격 역추세 2차"], [/^dgt/, "이격 역추세 익절"], [/^dgs/, "이격 역추세 손절"], [/^dsA/, "BNF"], [/^dsP/, "패트릭 (BNF 반대)"], [/^dsX/, "패트릭"], [/^dsF/, "파비오"], [/^dsL/, "래리 4시간"], [/^dlc/, "래리 4시간 청산"], [/^dls/, "래리 4시간 손절"], [/^dsT/, "자동 익절"], [/^dae/, "흡수 역추세"], [/^dat/, "흡수 익절"], [/^das/, "흡수 손절"], [/^lnE/, "선 주문 진입"], [/^lnS/, "선 주문 손절"]];
 function fillSrc(g) { const c = g.cid || "", m = FSRC.find(([r]) => r.test(c)), z2_ = n => String(n).padStart(2, "0");
   const dg = /^chd([AL])(\d*)x/.exec(c); if (dg) return { bot:false, txt:"차트에서 선을 끌어 시장가 정리 — " + (dg[1] === "A" ? "포지션 전부" : (+dg[2] ? [...dg[2]].map(k => LOTN[k - 1] || "").join("") + " 묶음만" : "일부만")) };
   if (!m) return { bot:false, txt:g.open ? "봇 주문 아님 — 직접 낸 주문" : "봇 주문 아님 — 직접 정리했거나, 걸어 둔 익절·손절(또는 옮긴 선)이 닿아 체결" };
   const d = OX.srvSt || {}, L = d.elog || [], sym = g.instId.split("-")[0], hmT = t => { const x = new Date(t); return (x.getMonth() + 1) + "/" + x.getDate() + " " + z2_(x.getHours()) + ":" + z2_(x.getMinutes()); };
-  const e = L.find(x => x.cid === c) || (/^dg/.test(c) ? L.find(x => x.id && c.slice(3).startsWith(x.id)) : null);
+  const e = L.find(x => x.cid === c) || (/^d[ga]/.test(c) ? L.find(x => x.id && c.slice(3).startsWith(x.id)) : null);
   let why = e ? e.why : "";
   if (!why && /^dg/.test(c)) { const sg = (d.gsig || []).find(x => x.inst === sym && Math.abs(x.at - +g.ts) < 180e3 && /진입/.test(x.act || ""));
     if (sg) why = "이격 역추세 " + sg.tf + " " + (sg.gap > 0 ? "+" : "") + sg.gap + "% → " + (sg.side === "short" ? "숏" : "롱"); }
   if (!why && /^ds[APXFL]/.test(c)) { const t = +c.slice(3) * 1000; if (t > 1e12) why = m[1] + " 신호 (" + hmT(t) + " 봉)"; }
-  const pre = /^dg2/.test(c) ? "1차 근거: " : /^dg[ts]|^dsT/.test(c) ? "진입 근거: " : "";
+  const pre = /^dg2/.test(c) ? "1차 근거: " : /^d[ga][ts]|^dsT/.test(c) ? "진입 근거: " : "";
   return { bot:true, nm:m[1], txt:why ? pre + why : "" }; }
 function fillsHtml(fo) {
   const sg = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2), cl = v => v >= 0 ? "up" : "dn";
@@ -5141,7 +5143,7 @@ const stNm = st => (AU_ST[st] || XST[st] || { nm:st }).nm;
 const XTFS = [["5m", "5분"], ["15m", "15분"], ["1H", "1시간"], ["4H", "4시간"]];
 // ---------- 🛑 안전장치 카드 ----------
 const GUARDDEF0 = { on:true, n:3, scope:"all", lossOn:true, loss:15, re:true, reH:2, reStep:1 };
-const STKO = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파비오", gap:"이격", lw:"래리 ★" };
+const STKO = { bnf:"BNF", pat:"패트릭", patx:"패트릭(선택)", fab:"파비오", gap:"이격", lw:"래리 ★", abs:"흡수" };
 function srvGuardCard(d) {
   if (!d.guard) return "";                                               // 서버 봇이 예전 버전
   const G = d.guard, D = d.guardDef || GUARDDEF0, g = d.gst || {}, trip = d.mode === "off" && g.tripped, n2 = x => (+x).toLocaleString("en-US", { maximumFractionDigits:2 });
@@ -5414,7 +5416,7 @@ function srvRender() {
       Math.max(0, Math.round((x.exp - Date.now()) / 60e3)) + '분 남음</small><button class="pri" data-cf="go" data-pid="' + x.pid + '">✅ 진입 (손절·익절 자동)</button><button data-cf="no" data-pid="' + x.pid + '">⏭ 패스</button></div></div>').join("") + "</div>";
     h += '<div class="seg" id="auMode">' + [["off", "끔"], ["alert", "알림만"], ["confirm", "확인 후 진입"], ["live", "자동 주문"]].map(([k, t]) => '<button data-sm="' + k + '" class="' + (mode === k ? "on" : "") + '">' + t + "</button>").join("") + "</div>" +
       '<div class="note" style="margin:0">' + ({ off:"신호를 보지 않아요.", alert:"신호가 오면 텔레그램으로 알려만 줘요.", confirm:"신호가 오면 텔레그램과 여기에 <b>[✅ 진입] [⏭ 패스]</b> 버튼이 떠요. 진입을 누르면 진입·손절·익절을 서버가 알아서 걸어요.", live:"신호가 오면 서버가 바로 진입·손절·익절까지 해요." }[mode] || "") +
-      " 같은 코인에 <b>반대 방향 포지션</b>이 있으면 시장가로 정리하고 들어가요 (같은 방향이면 건너뜀).</div>" + srvGapCard(d) + srvGuardCard(d) +       // 이격 역추세를 전략 맨 위에
+      " 같은 코인에 <b>반대 방향 포지션</b>이 있으면 시장가로 정리하고 들어가요 (같은 방향이면 건너뜀).</div>" + srvGapCard(d) + srvAbxCard(d) + srvGuardCard(d) +       // 이격 역추세를 전략 맨 위에
       '<div class="aumemo"><b>지금 BTC 4시간 방향</b> ' + oscDirTxt(d.odir) + '<br><small>' + esc(oscVals(d.osc)) + "</small>" +
       "</div>" +
       '<div class="note" style="margin:0">서울 서버(dantabot)가 <b>24시간</b> 돌려요 — PC·휴대폰을 꺼도 돼요. 여기서 바꾸면 서버에 바로 적용되고 텔레그램으로도 알려 줘요. BTC 무기한 · 교차 · Trading 잔고 전부 · 한 번에 한 포지션</div>' +
@@ -5428,7 +5430,7 @@ function srvRender() {
   $("auHd").onclick = () => { AUS.fold = !AUS.fold; auSave(); autoRender(); };
   el.querySelectorAll("[data-slv]").forEach(b => b.onclick = () => srvCfg({ lev:{ [b.dataset.sst]:+b.dataset.slv } }, AU_ST[b.dataset.sst].nm + " " + b.dataset.slv + "배로 바꿨어요 (서버)"));
   el.querySelectorAll("[data-son]").forEach(c => c.onchange = () => srvCfg({ on:{ [c.dataset.son]:c.checked } }, AU_ST[c.dataset.son].nm + (c.checked ? " 켰어요" : " 껐어요") + " (서버)"));
-  el.querySelectorAll("[data-sm]").forEach(b => b.onclick = () => srvMode(b.dataset.sm)); gpBind(el, d); lwBind(el, d);
+  el.querySelectorAll("[data-sm]").forEach(b => b.onclick = () => srvMode(b.dataset.sm)); gpBind(el, d); lwBind(el, d); abxBind(el, d);
   el.querySelectorAll("[data-cf]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "보내는 중…";
     try { const r = await srvApi("/api/confirm", { pid:b.dataset.pid, act:b.dataset.cf }); oxMsg(r.msg || "처리했어요"); toast(esc(r.msg || "처리했어요"), b.dataset.cf === "go" ? "up" : "", null, 5000); } catch (e) { oxMsg(e.message, 1); }
     OX.srvAt = 0; srvPoll(true); if (b.dataset.cf === "go") oxAfter(); });
@@ -5444,6 +5446,7 @@ function srvRender() {
     else if (a[0] === "flt") body = { flt:{ [a[1]]:(d.fltDef || FLTDEF0)[a[1]] } };
     else if (a[0] === "xo") body = { xo:{ [a[1]]:{ [a[2]]:(d.xoDef || XODEF0)[a[1]][a[2]] } } };
     else if (a[0] === "xl") body = { lev:{ [a[1]]:3 } };
+    else if (a[0] === "abx") body = { abx:{ [a[1]]:d.abx.def[a[1]] } };
     else if (a[0] === "lw") body = { lw:{ [a[1]]:d.lw.def[a[1]] } };
     else if (a[0] === "gd") body = { guard:{ [a[1]]:(d.guardDef || GUARDDEF0)[a[1]] } };
     if (body) srvCfg(body, "그 칸만 기본값으로 돌렸어요 (서버)"); });
@@ -5459,13 +5462,14 @@ function srvRender() {
 async function srvMode(m) { const d = OX.srvSt || {};
   if (m === d.mode) return;
   if (m === "off") return srvCfg({ mode:"off" }, "서버 자동 주문을 껐어요");
-  if (!d.on || (!d.on.bnf && !d.on.pat && !d.on.gap && !d.on.patx && !d.on.fab && !d.on.lw)) return oxMsg("아래에서 쓸 전략을 하나 이상 체크해 주세요", 1);
+  if (!d.on || (!d.on.bnf && !d.on.pat && !d.on.gap && !d.on.patx && !d.on.fab && !d.on.lw && !d.on.abs)) return oxMsg("아래에서 쓸 전략을 하나 이상 체크해 주세요", 1);
   if (m === "alert") return srvCfg({ mode:"alert" }, "서버: 알림만 켰어요 — 진입 시점에 텔레그램으로 알려 드려요");
   if (m === "confirm") return srvCfg({ mode:"confirm" }, "서버: 확인 후 진입을 켰어요 — 신호가 오면 텔레그램·차트에 [진입][패스] 버튼이 떠요");
   try { await oxBalNow(); } catch (e) {}
   const av = OX.bal ? OX.bal.avail : 0, rows = ["bnf", "pat"].filter(st => d.on[st]).map(st => { const lev = d.lev[st], g = AU_ST[st].lev[lev] ? AU_ST[st].lev[lev][4] : "";
     return "<tr><td>" + AU_ST[st].nm + "</td><td><b>" + lev + "배</b> 교차" + (g === "rec" ? " (추천)" : g === "risk" ? ' <span class="bad">(위험 구간)</span>' : g === "warn" ? " (주의)" : "") + "</td></tr>"; }).join("") +
     (d.on.gap && d.gp ? "<tr><td>이격 역추세</td><td><b>" + d.gp.lev + "배</b> 교차 · 거래당 잔고 " + d.gp.size + "% · " + GTFN.filter(([k]) => d.gp.tf[k].on).map(([k, nm]) => nm + " " + d.gp.tf[k].X + "%").join(", ") + "</td></tr>" : "") +
+    (d.on.abs && d.abx ? "<tr><td>흡수 역추세</td><td>잔고 " + d.abx.cfg.size + "% × <b>" + d.abx.cfg.lev + "배</b> · 익절 " + abxTps(d.abx.cfg) + " · 손절 " + d.abx.cfg.slv + "%</td></tr>" : "") +
     (d.on.lw && d.lw ? "<tr><td>래리 ★ 4시간</td><td>잔고 " + d.lw.cfg.size + "% × <b>" + d.lw.cfg.lev + "배</b> · 손절 ATR " + d.lw.cfg.sl + "배 · 익절 반대 ★/이격 " + d.lw.cfg.X + "%</td></tr>" : "");
   const nx = [].concat(d.on.bnf ? d.sig || [] : [], d.on.pat ? d.psig || [] : []).filter(s => !s.ready && !s.bad && !s.skip).sort((a, b) => a.due - b.due)[0];
   oxConfirm("🤖 서버 자동 주문 켜기", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " BTC 무기한 · 🖥 서울 서버</div>" +
@@ -5742,6 +5746,48 @@ function lwBind(el, d) { const W = d.lw; if (!W) return;
       '<table class="mt"><tr><td>진입</td><td>BTC 4시간봉 마감 때 ★ 신호(조건 6개)면 시장가</td></tr><tr><td>크기</td><td>잔고 ' + o.size + "% × " + o.lev + "배 = 잔고의 <b>" + exp + "배</b></td></tr><tr><td>손절</td><td>4시간 ATR " + o.sl + "배 (주문과 같이 걸림)</td></tr><tr><td>익절</td><td>반대 ★ 신호 또는 4시간 이격 " + o.X + "% 신호 중 먼저</td></tr></table>" +
       (exp > 2 ? '<div class="note bad"><b>크기가 잔고의 ' + exp + "배예요.</b> 백테스트에서 3배 크기는 −37%, 5배 크기는 −61%까지 빠졌어요. 1배 안팎을 권해요.</div>" : "") +
       '<div class="note">10번 중 6번쯤은 손실로 끝나는 전략이에요. ' + (d.mode === "live" ? "서버가 자동 주문 모드라 <b>켠 뒤 새로 마감되는 4시간봉에서 조건이 맞으면 바로 주문이 나가요</b>." : d.mode === "confirm" ? "서버가 확인 후 진입 모드라 진입 때마다 [진입][패스] 버튼이 와요." : "지금 서버 모드가 '" + (SMODE[d.mode] || d.mode) + "'이라 켜 둬도 주문은 안 나가요. 자동으로 들어가려면 위에서 '자동 주문'을 고르세요.") + "</div>", "켜기", () => srvCfg({ on:{ lw:true } }, "래리 ★ 자동 진입을 켰어요")); }); }
+
+// ====================================================================
+// 🧲 흡수 역추세 자동 진입 카드 (실제 주문은 서버 봇이 함 — 여기는 설정·상태만)
+// ====================================================================
+const ABXC = ["BTC", "ETH", "SOL", "XRP", "DOGE", "BNB", "LTC", "LINK", "AAVE", "SUI", "NEAR", "UNI", "HYPE", "ZEC", "PEPE"];
+const ABXSN = { 15:"15초", 60:"1분", 300:"5분" }, ABXNM = { lev:"배율", size:"거래당 증거금", K:"민감도", adxv:"ADX 기준", gap:"최소 이격", slv:"손절", step:"익절 간격", n:"나눠 익절", maxPos:"동시 최대", maxDay:"하루 최대", sec:"판정 봉", slm:"손절 기준", loc:"신고·신저 자리만", adx:"횡보일 때만", trail:"손절 따라 올리기", coins:"코인" };
+const ABXU = { lev:"배", size:"%", K:"배", adxv:"", gap:"%", slv:"%", step:"%", n:"번", maxPos:"개", maxDay:"번" };
+// 프리셋: a = 요청한 방식 / b = 3년 백테스트에서 해마다 플러스였던 유일한 조건
+const ABXP = { a:{ sec:300, K:3, loc:true, adx:true, adxv:20, gap:0, slm:"pct", slv:1.5, step:0.3, n:3, trail:true }, b:{ sec:60, K:3, loc:true, adx:false, gap:2.5, slm:"pct", slv:1.5, step:1.5, n:1, coins:ABXC.join(" ") } };
+const abxIs = (o, p) => Object.keys(p).every(k => String(o[k]) === String(p[k]));
+const abxTps = o => Array.from({ length:o.n }, (_, i) => +(o.step * (i + 1)).toFixed(2) + "%").join(" → ");
+function srvAbxCard(d) { const W = d.abx; if (!W) return '<div class="aucard"><b>🧲 흡수 역추세</b><div class="note" style="margin:0">흡수가 뜨면 반대로 자동 진입해요. 쓰려면 서버에서 dantabot update를 해 주세요.</div></div>';
+  const o = W.cfg, D = W.def, R = W.rng, on = !!(d.on && d.on.abs), cs = o.coins.split(/[ ,]+/).filter(Boolean), PV = SRVA.abxOpen;
+  const rs = k => rsBtn("abx:" + k, String(o[k]) !== String(D[k]), k === "sec" ? ABXSN[D[k]] : typeof D[k] === "boolean" ? (D[k] ? "켬" : "끔") : k === "slm" ? "진입가 기준" : D[k] + (ABXU[k] || ""));
+  const num = (k, w, st) => '<input type="number" min="' + R[k][0] + '" max="' + R[k][1] + '" step="' + (st || 1) + '" data-abx="' + k + '" value="' + o[k] + '" style="width:' + (w || 46) + 'px">';
+  const sel = (k, L) => '<select data-abx="' + k + '">' + (L.some(x => String(x[0]) === String(o[k])) ? L : L.concat([[o[k], o[k] + (ABXU[k] || "")]])).map(([v, t]) => '<option value="' + v + '"' + (String(o[k]) === String(v) ? " selected" : "") + ">" + t + "</option>").join("") + "</select>";
+  const ck = (k, t) => '<label class="cb"><input type="checkbox" data-abx="' + k + '"' + (o[k] ? " checked" : "") + "> " + t + "</label>" + rs(k), row = (t, h) => '<div class="abxr"><b>' + t + "</b><div>" + h + "</div></div>";
+  let h = '<div class="aucard' + (on ? " on" : "") + '" id="abxCard"><label class="cb auon"><input type="checkbox" data-abxon="1"' + (on ? " checked" : "") + '> <b>🧲 흡수 역추세</b> <small class="xopt">자동 진입 ' + (on ? "켜짐 · 오늘 " + W.day + "번" : "꺼짐") + "</small></label>" +
+    '<div class="note" style="margin:0">흡수 봉이 끝나는 순간 반대로 시장가 진입 — <b class="dn">▼흡수 → 숏</b> · <b class="up">▲흡수 → 롱</b>. 그 코인에 포지션이 있으면(직접 연 것 포함) 안 들어가요.</div>' + (on && !W.rec ? '<div class="note bad" style="margin:0">⚠ 서버의 흡수 기록이 꺼져 있어서 신호를 못 받아요 — 텔레그램에 /흡수켬</div>' : "");
+  W.pos.forEach(G => { const lg = G.side === "long"; h += '<div class="aupos"><b>🤖 ' + esc(G.inst.replace("-USDT-SWAP", "")) + "</b> " + (lg ? '<span class="up">롱</span>' : '<span class="dn">숏</span>') + " " + G.sz + "계약 · 진입 " + auPx(G.E) + " · 손절 " + auPx(G.sl) + (G.k ? " <b>(" + (G.k > 1 && G.o.trail ? G.k - 1 + "차 익절가" : "본절") + ")</b>" : "") + " · 익절 " + (G.parts || []).map(t => (t.st === "done" ? "✓" : "") + auPx(t.px)).join(" → ") + "</div>"; });
+  h += '<div class="orow abxp" style="gap:4px"><button data-abxp="a" class="' + (abxIs(o, ABXP.a) ? "on" : "") + '">횡보 + 0.3%씩 (기본)</button><button data-abxp="b" class="' + (abxIs(o, ABXP.b) ? "on" : "") + '">이격 2.5%↑ + 1.5% (백테스트에서 버틴 조건)</button></div>' +
+    row("신호", "판정 " + sel("sec", [[15, "15초"], [60, "1분"], [300, "5분"]]) + rs("sec") + " 평소의 " + num("K", 44, 0.5) + "배↑" + rs("K") + " " + ck("loc", "신고·신저 자리만")) +
+    row("횡보", ck("adx", "1시간 ADX") + num("adxv", 46) + " 이하일 때만" + rs("adxv") + (Object.keys(W.adx || {}).length ? '<br><small class="note" style="margin:0">지금 ' + cs.filter(c => W.adx[c] != null).map(c => c + " " + Math.round(W.adx[c]) + (W.adx[c] <= o.adxv ? ' <span class="up">횡보</span>' : ' <span class="dn">추세</span>')).join(" · ") + "</small>" : "")) +
+    row("이격", "EMA25에서 " + num("gap", 50, 0.5) + "% 이상 벌어졌을 때만" + rs("gap") + ' <small class="note" style="margin:0">(0 = 안 봄)</small>') +
+    row("익절", sel("step", [0.3, 0.6, 0.9, 1.2, 1.5, 3].map(v => [v, v + "%"])) + "씩" + rs("step") + " " + sel("n", [1, 2, 3, 4, 5].map(v => [v, v + "번"])) + "에 나눠" + rs("n") + '<br><small class="note" style="margin:0">' + abxTps(o) + (o.n > 1 ? " · 1차 익절되면 손절을 본절(수수료 포함)로" : "") + "</small>" + (o.n > 2 ? "<br>" + ck("trail", "2차부터는 손절을 한 단계씩 따라 올리기") : "")) +
+    row("손절", sel("slm", [["pct", "진입가에서"], ["bar", "흡수 봉 끝에서"]]) + rs("slm") + " " + num("slv", 50, 0.1) + "%" + rs("slv")) +
+    row("크기", num("lev", 44) + "배" + rs("lev") + " · 잔고의 " + num("size", 46) + "%" + rs("size") + " · 동시 " + num("maxPos", 40) + "개" + rs("maxPos") + " · 하루 " + num("maxDay", 46) + "번" + rs("maxDay") + (o.slm === "pct" ? '<br><small class="note" style="margin:0">손절 한 번 = 잔고의 약 ' + (o.size * o.lev * (o.slv + 0.1) / 100).toFixed(2) + "% (1차 익절 전)</small>" : "")) +
+    row("코인", '<button class="lnk" data-abxco="1">' + esc(cs.length > 6 ? cs.slice(0, 5).join(" ") + " 외 " + (cs.length - 5) + "개" : cs.join(" ") || "없음") + (PV ? " ▴" : " ▾") + "</button>" + rs("coins") + (PV ? '<div class="abxc">' + ABXC.map(c => '<label class="cb"><input type="checkbox" data-abxc="' + c + '"' + (cs.includes(c) ? " checked" : "") + "> " + c + "</label>").join("") + "</div>" : ""));
+  if ((W.sig || []).length) h += '<div class="ausig"><b>최근 신호</b>' + W.sig.slice(0, 5).map(s => "<div>" + hm(s.at) + " " + esc(s.inst) + " " + (s.side === "long" ? '<span class="up">▲롱</span>' : '<span class="dn">▼숏</span>') + " " + s.k + "배 — " + esc(s.act || "") + "</div>").join("") + "</div>";
+  return h + '<div class="aumemo">3년 백테스트(2024~26, 코인 15종, 바이낸스 1분·5분, 수수료 뺌)<br>· <b>횡보 + 0.3%씩</b>: 승률 77~83%지만 거래당 <b class="dn">−0.06~−0.10%</b>. 최근 30일(5분)만 보면 <b class="up">+0.04~+0.06%</b>, 36개월 중 플러스는 6개월<br>· <b>이격 2.5%↑ + 1.5%</b>: 승률 62%, 거래당 <b class="up">+0.27%</b>, 3년 모두 플러스. 단 15종 합쳐 259번뿐 (한 달 7번쯤, 급변동 때 몰림) · 여러 조건을 시험해 고른 거라 앞으로는 더 낮을 수 있어요<br>· 15초 판정은 자료가 없어 확인 못 했어요</div></div>'; }
+function abxBind(el, d) { const W = d.abx; if (!W) return; const o = W.cfg;
+  el.querySelectorAll("[data-abx]").forEach(x => x.onchange = () => { const k = x.dataset.abx, v = x.type === "checkbox" ? x.checked : k === "slm" ? x.value : +x.value, r = W.rng[k];
+    if (r && x.type === "number" && !(x.value !== "" && v >= r[0] && v <= r[1])) { x.value = o[k]; return oxMsg("흡수 " + ABXNM[k] + ": " + r[0] + "~" + r[1] + " 사이로 넣어 주세요", 1); }
+    srvCfg({ abx:{ [k]:v } }, "흡수 " + ABXNM[k] + " " + (typeof v === "boolean" ? (v ? "켰어요" : "껐어요") : (k === "sec" ? ABXSN[v] : k === "slm" ? (v === "bar" ? "흡수 봉 끝에서" : "진입가에서") : v + (ABXU[k] || "")) + "로 바꿨어요") + " (서버)"); });
+  el.querySelectorAll("[data-abxco]").forEach(b => b.onclick = () => { SRVA.abxOpen = !SRVA.abxOpen; autoRender(); });
+  el.querySelectorAll("[data-abxc]").forEach(x => x.onchange = () => { const L = ABXC.filter(c => { const e = el.querySelector('[data-abxc="' + c + '"]'); return e && e.checked; }); if (!L.length) { x.checked = true; return oxMsg("코인을 하나는 골라 주세요", 1); } srvCfg({ abx:{ coins:L.join(" ") } }, "흡수 코인: " + L.join(" ") + " (서버)"); });
+  el.querySelectorAll("[data-abxp]").forEach(b => b.onclick = () => srvCfg({ abx:ABXP[b.dataset.abxp] }, "흡수 설정을 '" + b.textContent + "'로 바꿨어요 — 배율·증거금은 그대로 (서버)"));
+  el.querySelectorAll("[data-abxon]").forEach(c => c.onchange = () => { if (!c.checked) return srvCfg({ on:{ abs:false } }, "흡수 자동 진입을 껐어요 (열린 포지션의 손절·익절은 서버가 계속 관리)"); c.checked = false;
+    oxConfirm("🧲 흡수 역추세 자동 진입 켜기", '<div class="mrow">' + (d.demo ? '<span class="badge demo">모의투자</span>' : '<span class="badge real">실거래</span>') + " 서버 모드: <b>" + (SMODE[d.mode] || d.mode) + "</b></div>" +
+      '<table class="mt abxm"><tr><td>신호</td><td>' + ABXSN[o.sec] + " 판정 " + o.K + "배↑" + (o.adx ? " · 횡보(ADX " + o.adxv + " 이하)" : "") + (o.gap > 0 ? " · 이격 " + o.gap + "%↑" : "") + "</td></tr><tr><td>코인</td><td>" + esc(o.coins) + "</td></tr><tr><td>크기</td><td>잔고 " + o.size + "% × <b>" + o.lev + "배</b> · 동시 " + o.maxPos + "개 · 하루 " + o.maxDay + "번까지</td></tr><tr><td>익절</td><td>" + abxTps(o) + (o.n > 1 ? " (1차 뒤 손절 → 본절)" : "") + "</td></tr><tr><td>손절</td><td>" + (o.slm === "bar" ? "흡수 봉 끝에서 " : "") + o.slv + "%</td></tr></table>" +
+      (o.gap < 2.5 ? '<div class="note bad">이 설정은 자주 이기지만 3년 백테스트에서는 수수료를 빼면 거래당 0.06~0.10% 손실이었어요 (최근 30일은 플러스). 작은 금액이나 \'알림만\'으로 먼저 보는 게 안전해요.</div>' : "") +
+      '<div class="note">' + (d.mode === "live" ? "서버가 자동 주문 모드라 <b>다음 흡수부터 바로 주문이 나가요</b>." : d.mode === "confirm" ? "확인 후 진입 모드라 진입 때마다 [진입][패스] 버튼이 와요." : "지금 서버 모드가 '" + (SMODE[d.mode] || d.mode) + "'이라 주문은 안 나가요.") + "</div>", "켜기", () => srvCfg({ on:{ abs:true } }, "흡수 자동 진입을 켰어요 (서버)")); }); }
 
 // ====================================================================
 // 📐 선 알림·선 주문 — 선 위에 마우스를 올리면 + → 창에서 알림·진입·손절을 켬
