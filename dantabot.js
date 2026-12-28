@@ -562,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-28 19:03";
+const VERSION = "2026-12-28 22:37";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -599,13 +599,13 @@ const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AA
 // ====================================================================
 // ③-2 이격 역추세 3번 분할 (1차 조건·필터는 그대로, 들어간 뒤만 다름)
 //   거리는 모두 '이격 기준 X의 몇 배' → 코인마다 이격 기준이 달라도 자동으로 맞춰짐
-//   1차 시장가 → 2차·3차 지정가 · 손절 = 3번 다 들어갔을 때 평단에서 sl배 (처음부터 고정)
+//   거래당 증거금을 1차 25% · 2차 35% · 3차 40% 로 나눔 (w) · 1차 시장가 → 2차·3차 지정가 · 손절 = 3번 다 들어갔을 때 평단에서 sl배 (처음부터 고정)
 //   익절 = 들어간 횟수마다 다른 거리 · 절반을 먼저 익절하면 추가 진입 취소 · 전량 익절에 가까워지면 손절을 평단보다 살짝 이익인 자리로
 //   값은 3년 백테스트(2024~26, 코인 14종, 1분봉)에서 고름
 // ====================================================================
-const SPDEF = { on:true, w:[1, 1, 1], hf:50, h:50, be:80, bl:0.12, tf:{ "1m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "5m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "15m":{ a2:0.35, a3:2, sl:1.5, t1:0.5, t2:0.65, t3:0.3 }, "1H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 }, "4H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 } } };
+const SPDEF = { on:true, w:[25, 35, 40], wv:1, hf:50, h:50, be:80, bl:0.12, tf:{ "1m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "5m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "15m":{ a2:0.35, a3:2, sl:1.5, t1:0.5, t2:0.65, t3:0.3 }, "1H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 }, "4H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 } } };
 const SPR = { a2:[0.05, 5], a3:[0.1, 10], sl:[0.05, 10], t1:[0.05, 5], t2:[0.05, 5], t3:[0.05, 5], hf:[0, 90], h:[10, 95], be:[0, 95], bl:[0.05, 2] }, SPNM = { a2:"2차", a3:"3차", sl:"손절", t1:"익절(1차만)", t2:"익절(2차까지)", t3:"익절(3차까지)", hf:"먼저 익절할 비율", h:"먼저 익절할 자리", be:"손절 올리는 자리", bl:"평단보다 이익" };
-function spMerge(x) { x = x || {}; const o = Object.assign({}, SPDEF, x, { tf:{} }); for (const k of Object.keys(SPDEF.tf)) o.tf[k] = Object.assign({}, SPDEF.tf[k], (x.tf || {})[k]); if (!Array.isArray(o.w) || o.w.length !== 3 || !o.w.every(v => v > 0)) o.w = SPDEF.w.slice(); return o; }
+function spMerge(x) { x = x || {}; const o = Object.assign({}, SPDEF, x, { tf:{} }); for (const k of Object.keys(SPDEF.tf)) o.tf[k] = Object.assign({}, SPDEF.tf[k], (x.tf || {})[k]); if (!x.wv || !Array.isArray(o.w) || o.w.length !== 3 || !o.w.every(v => v > 0)) o.w = SPDEF.w.slice(); o.wv = 1; return o; }      // wv: 비중을 고를 수 있게 된 뒤 저장한 값인지 (그 전엔 같은 양이 저장돼 있었음)
 GDEF.sp = SPDEF;      // cx: 코인별 설정 { ETH:{ "1m":{ X:1.5, add:0.5, tp:1, slm:"price", slv:2 } } } — 비운 항목은 봉별 값
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 // 래리 4시간 (영상 기본 + RVI 우위 + 1H ADX · BTC): sig = 신호 텔레그램, on.lw = 자동 진입(기본 꺼짐) · 20% × 5배 = 잔고의 1배 크기 (백테스트와 같은 크기)
@@ -1049,13 +1049,16 @@ function gSL(side, E1, E2, w1, cf, ePrev, L) {    // 고정 손절가 (계획 �
   return up ? avg * (1 + d) : avg * (1 - d); }
 const gSlTxt = cf => cf.slm === "price" ? "평단 " + cf.slv + "%" : cf.slm === "dev" ? "이격 " + cf.slv + "%" : "증거금 " + cf.slv + "%";
 function spCheck(x) { const bad = [], chk = (v, k, nm) => { if (v == null || v === "") return; if (!(+v >= SPR[k][0] && +v <= SPR[k][1])) bad.push(nm + SPNM[k] + " " + v + " (" + SPR[k].join("~") + ")"); }; for (const k of ["hf", "h", "be", "bl"]) chk(x[k], k, "");
+  if (x.wv && x.w != null) { const w = Array.isArray(x.w) ? x.w.map(Number) : []; if (w.length !== 3 || !w.every(v => v >= 1 && v <= 98) || Math.abs(w.reduce((a, b) => a + b, 0) - 100) > 0.01) bad.push("1·2·3차 증거금 비중 " + w.join("/") + " (합이 100이어야 해요)"); }
   for (const [k, t] of Object.entries(x.tf || {})) if (GTFKO[k] && t) { for (const q of ["a2", "a3", "sl", "t1", "t2", "t3"]) chk(t[q], q, GTFKO[k] + " "); if (+t.a3 <= +t.a2) bad.push(GTFKO[k] + " 3차는 2차보다 멀어야 해요"); } return bad; }
 const g3On = () => !!(C.gp.sp && C.gp.sp.on), g3N = x => +(+x).toFixed(8), g3T = v => String(+(+v).toFixed(2));
 const g3Txt = (tf, X) => { const r = C.gp.sp.tf[tf]; return "2차 +" + g3T(r.a2 * X) + "% · 3차 +" + g3T(r.a3 * X) + "% · 손절 평단 " + g3T(r.sl * X) + "%"; };
-// 수량을 세 번으로 나눔 (너무 작으면 두 번, 한 번으로)
-function g3Split(tot, w, ii) { let n = Math.min(3, Math.floor(tot / ii.min + 1e-9)); for (; n > 1; n--) { const W = w.slice(0, n).reduce((a, b) => a + b, 0), z = w.slice(0, n).map(v => Math.max(ii.min, g3N(Math.floor(tot * v / W / ii.lot + 1e-9) * ii.lot))); z[n - 1] = g3N(tot - z.slice(0, n - 1).reduce((a, b) => a + b, 0)); if (z[n - 1] >= ii.min - 1e-9) return z; } return tot >= ii.min ? [tot] : []; }
+// 증거금(크기 nt = 증거금 × 배율)을 비중대로 나눠 각 자리 가격의 계약 수로 (너무 작으면 두 번, 한 번으로)
+function g3Split(nt, px, w, ii) { const v = i => px[i] * ii.ct, fl = x => g3N(Math.floor(x / ii.lot + 1e-9) * ii.lot);
+  for (let n = 3; n > 0; n--) { const W = w.slice(0, n).reduce((a, b) => a + b, 0), z = w.slice(0, n).map((x, i) => Math.max(ii.min, fl(nt * x / W / v(i)))), over = z.reduce((a, q, i) => a + q * v(i), 0) - nt;
+    if (over > nt * 1e-9) { let b = 0; z.forEach((q, i) => { if (q * v(i) > z[b] * v(b)) b = i; }); z[b] = g3N(z[b] - Math.ceil(over / v(b) / ii.lot - 1e-9) * ii.lot); if (z[b] < ii.min - 1e-9) continue; } return z; } return []; }
 async function g3Enter(inst, tf, side, p, cf, sig, nm, lsm, ii, lv, skip) { const up = side === "short", sg = up ? 1 : -1, sp = C.gp.sp, r = sp.tf[tf], X = cf.X / 100, f = x => fTick(rTick(x, ii.tick), ii.tick);
-  const plan = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100; return { mg, z:g3Split(g3N(Math.floor(mg * L / (p * ii.ct) / ii.lot + 1e-9) * ii.lot), sp.w, ii) }; };
+  const plan = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100; return { mg, z:g3Split(mg * L, [0, r.a2, r.a3].map(a => p * (1 + sg * a * X)), sp.w, ii) }; };
   const poor = (av, Z, L) => skip("증거금이 부족해요 (Trading " + av.toFixed(2) + " USDT의 " + C.gp.size + "% = " + Z.mg + " USDT · " + L + "배로는 최소 주문 " + ii.min + "계약이 안 돼요)", 1);
   let av = await avail(), Z = plan(av, lv); if (!Z.z.length) return poor(av, Z, lv);
   const fl = await flipOpp(inst, side === "long", nm); if (fl === "same") return skip("같은 방향 포지션이 이미 있어요");
@@ -1065,7 +1068,7 @@ async function g3Enter(inst, tf, side, p, cf, sig, nm, lsm, ii, lv, skip) { cons
   const b = { instId:inst, tdMode:AMGN, side:up ? "sell" : "buy", ordType:"market", sz:String(Z.z[0]), clOrdId:G.en[0].cid }; if (lsm) b.posSide = side;
   try { await step("1차 시장가", () => priv("POST", "/api/v5/trade/order", b)); } catch (e) { const q = await lnFind(inst, b.clOrdId); if (!q || q.state === "canceled") { delete S.gpos[inst]; saveSt(); throw e; } }
   sig.act = "진입" + (sig.n > 1 ? " (" + sig.n + "번째 시도)" : ""); sig.ok = 1;
-  elogAdd({ cid:G.en[0].cid, id, at:Date.now(), inst:gSym(inst), st:"gap", tf, side, px:p, why:"이격 역추세 " + GTFKO[tf] + " " + (sig.gap > 0 ? "+" : "") + sig.gap + "% (기준 " + cf.X + "%" + (cf.cx ? " · " + gSym(inst) + " 코인별 값" : "") + ") → " + (up ? "숏" : "롱") + " · " + Z.z.length + "번 분할 · " + g3Txt(tf, cf.X) + " · " + lvx + "배 교차" }); saveSt();
+  elogAdd({ cid:G.en[0].cid, id, at:Date.now(), inst:gSym(inst), st:"gap", tf, side, px:p, why:"이격 역추세 " + GTFKO[tf] + " " + (sig.gap > 0 ? "+" : "") + sig.gap + "% (기준 " + cf.X + "%" + (cf.cx ? " · " + gSym(inst) + " 코인별 값" : "") + ") → " + (up ? "숏" : "롱") + " · " + Z.z.length + "번 분할 (" + sp.w.join("/") + "%) · " + g3Txt(tf, cf.X) + " · " + lvx + "배 교차" }); saveSt();
   await g3Setup(G, lsm, ii); }
 const g3Side = (G, lsm, open) => Object.assign({ instId:G.inst, tdMode:G.mgn, side:(G.side === "short") === !!open ? "sell" : "buy" }, lsm ? { posSide:G.side } : open ? {} : { reduceOnly:true });
 const g3Avg = G => { const q = G.en.reduce((a, e) => a + e.f, 0); return q > 0 ? G.en.reduce((a, e) => a + e.f * e.avg, 0) / q : 0; }, g3Own = G => g3N(Math.max(0, G.en.reduce((a, e) => a + e.f, 0) - G.tp.reduce((a, t) => a + t.f, 0) - (G.cut || 0))), g3Stg = G => G.en.filter(e => e.f > 0).length;
@@ -1300,7 +1303,7 @@ async function gSync(G, inst, ii) {        // OKX에 실제로 걸려 있는 익
   saveSt(); }
 function gStatusLines() {
   const L = [], on = Object.keys(GTF).filter(k => C.gp.tf[k].on);
-  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · RVI " + (C.gp.flt.rv ? "켬" : "끔") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개" + (g3On() ? " · 3번 분할" + on.map(k => "\n  " + k + ": " + g3Txt(k, C.gp.tf[k].X)).join("") : " · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-")) : "꺼짐"));
+  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · RVI " + (C.gp.flt.rv ? "켬" : "끔") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개" + (g3On() ? " · 3번 분할 " + C.gp.sp.w.join("/") + "%" + on.map(k => "\n  " + k + ": " + g3Txt(k, C.gp.tf[k].X)).join("") : " · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-")) : "꺼짐"));
   if (C.on.gap && Object.keys(C.gp.cx || {}).length) L.push("  코인별: " + cxTxt(C.gp.cx));
   for (const G of Object.values(S.gpos || {})) L.push("  " + G.tf + " " + gSym(G.inst) + " " + (G.side === "short" ? "숏" : "롱") + " " + (G.ph > 1 ? G.ph + "차까지 " : "1차 ") + "· 손절 " + G.sl + (G.tpPx ? " · 익절 " + G.tpPx : "") + " · " + kst(G.at));
   return L; }
@@ -2056,8 +2059,8 @@ function startApi() {
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, GPR.X[0], GPR.X[1]) != null) q.X = +t.X; if (num(t.add, GPR.add[0], GPR.add[1]) != null) q.add = +t.add; if (num(t.tp, GPR.tp[0], GPR.tp[1]) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, GPR.slv[0], GPR.slv[1]) != null) q.slv = +t.slv; }
           if (g.cx && typeof g.cx === "object") o.cx = cxClean(g.cx);
-          if (g.sp && typeof g.sp === "object") { const w0 = o.sp, n = {}; if (typeof g.sp.on === "boolean") n.on = g.sp.on; for (const k of ["hf", "h", "be", "bl"]) if (g.sp[k] != null && g.sp[k] !== "") n[k] = +g.sp[k]; n.tf = {}; for (const k of Object.keys(GTF)) { n.tf[k] = Object.assign({}, w0.tf[k]); for (const q of ["a2", "a3", "sl", "t1", "t2", "t3"]) if (g.sp.tf && g.sp.tf[k] && g.sp.tf[k][q] != null && g.sp.tf[k][q] !== "") n.tf[k][q] = +g.sp.tf[k][q]; } o.sp = spMerge(Object.assign({}, w0, n)); }
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + (o.sp.on ? "3번 분할(" + g3Txt(k, o.tf[k].X) + ")" : gSlTxt(o.tf[k]))).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + (o.flt.rv ? ["btc", "slow"] : ["trend", "btc", "slow"]).filter(k => o.flt[k]).length + "/" + (o.flt.rv ? 2 : 3) + " · RVI " + (o.flt.rv ? "켬" : "끔") + (o.flt.anyTrend && !o.flt.rv ? " · 추세 방향 상관없이" : "") + ")"); }
+          if (g.sp && typeof g.sp === "object") { const w0 = o.sp, n = {}; if (typeof g.sp.on === "boolean") n.on = g.sp.on; if (g.sp.wv && Array.isArray(g.sp.w)) { n.w = g.sp.w.map(Number); n.wv = 1; } for (const k of ["hf", "h", "be", "bl"]) if (g.sp[k] != null && g.sp[k] !== "") n[k] = +g.sp[k]; n.tf = {}; for (const k of Object.keys(GTF)) { n.tf[k] = Object.assign({}, w0.tf[k]); for (const q of ["a2", "a3", "sl", "t1", "t2", "t3"]) if (g.sp.tf && g.sp.tf[k] && g.sp.tf[k][q] != null && g.sp.tf[k][q] !== "") n.tf[k][q] = +g.sp.tf[k][q]; } o.sp = spMerge(Object.assign({}, w0, n)); }
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + (o.sp.on ? "3번 분할(" + o.sp.w.join("/") + "% · " + g3Txt(k, o.tf[k].X) + ")" : gSlTxt(o.tf[k]))).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + (o.flt.rv ? ["btc", "slow"] : ["trend", "btc", "slow"]).filter(k => o.flt[k]).length + "/" + (o.flt.rv ? 2 : 3) + " · RVI " + (o.flt.rv ? "켬" : "끔") + (o.flt.anyTrend && !o.flt.rv ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
