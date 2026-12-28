@@ -562,7 +562,7 @@ const DEF = {
   sound:false, initBars:600, chgBase:"24h",
   alOn:true, alPat:true, alBnf:true, alFb:true, alLw:true, alAbs:false, alExit:false, alVol:70, alTone:"beep", alDur:"30", alVib:true, alWake:false
 };
-const VERSION = "2026-12-28 02:38";
+const VERSION = "2026-12-28 19:03";
 
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), readline = require("readline");
 // 서버에 IPv6 길이 없으면 텔레그램(IPv6 주소도 있음) 연결이 멈춤 → 항상 IPv4 먼저
@@ -595,7 +595,18 @@ const GTF = { "1m":60e3, "5m":300e3, "15m":900e3, "1H":3600e3, "4H":14400e3 };
 const GDEF = { lev:5, size:20, maxPos:5, coins:"ETH SOL XRP DOGE BNB LTC LINK AAVE SUI NEAR UNI HYPE ZEC PEPE", flt:{ trend:true, btc:true, slow:true, anyTrend:false, rv:true },      // rv = RVI 우위와 같은 방향만 (켜고 끄기만 · 봉마다 보는 RVI는 GRVI로 고정)
   tf:{ "1m":{ on:false, X:3, add:0.75, tp:1.5, slm:"margin", slv:10 }, "5m":{ on:false, X:4, add:1, tp:2, slm:"margin", slv:10 },
        "15m":{ on:true, X:6, add:1.5, tp:3, slm:"margin", slv:10 }, "1H":{ on:false, X:8, add:2, tp:4, slm:"margin", slv:10 }, "4H":{ on:false, X:10, add:2.5, tp:5, slm:"margin", slv:10 } },
-  cx:{} };      // cx: 코인별 설정 { ETH:{ "1m":{ X:1.5, add:0.5, tp:1, slm:"price", slv:2 } } } — 비운 항목은 봉별 값
+  cx:{} };
+// ====================================================================
+// ③-2 이격 역추세 3번 분할 (1차 조건·필터는 그대로, 들어간 뒤만 다름)
+//   거리는 모두 '이격 기준 X의 몇 배' → 코인마다 이격 기준이 달라도 자동으로 맞춰짐
+//   1차 시장가 → 2차·3차 지정가 · 손절 = 3번 다 들어갔을 때 평단에서 sl배 (처음부터 고정)
+//   익절 = 들어간 횟수마다 다른 거리 · 절반을 먼저 익절하면 추가 진입 취소 · 전량 익절에 가까워지면 손절을 평단보다 살짝 이익인 자리로
+//   값은 3년 백테스트(2024~26, 코인 14종, 1분봉)에서 고름
+// ====================================================================
+const SPDEF = { on:true, w:[1, 1, 1], hf:50, h:50, be:80, bl:0.12, tf:{ "1m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "5m":{ a2:0.35, a3:1.5, sl:1.4, t1:0.5, t2:0.65, t3:0.6 }, "15m":{ a2:0.35, a3:2, sl:1.5, t1:0.5, t2:0.65, t3:0.3 }, "1H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 }, "4H":{ a2:0.5, a3:0.75, sl:0.65, t1:1, t2:0.5, t3:0.3 } } };
+const SPR = { a2:[0.05, 5], a3:[0.1, 10], sl:[0.05, 10], t1:[0.05, 5], t2:[0.05, 5], t3:[0.05, 5], hf:[0, 90], h:[10, 95], be:[0, 95], bl:[0.05, 2] }, SPNM = { a2:"2차", a3:"3차", sl:"손절", t1:"익절(1차만)", t2:"익절(2차까지)", t3:"익절(3차까지)", hf:"먼저 익절할 비율", h:"먼저 익절할 자리", be:"손절 올리는 자리", bl:"평단보다 이익" };
+function spMerge(x) { x = x || {}; const o = Object.assign({}, SPDEF, x, { tf:{} }); for (const k of Object.keys(SPDEF.tf)) o.tf[k] = Object.assign({}, SPDEF.tf[k], (x.tf || {})[k]); if (!Array.isArray(o.w) || o.w.length !== 3 || !o.w.every(v => v > 0)) o.w = SPDEF.w.slice(); return o; }
+GDEF.sp = SPDEF;      // cx: 코인별 설정 { ETH:{ "1m":{ X:1.5, add:0.5, tp:1, slm:"price", slv:2 } } } — 비운 항목은 봉별 값
 const FDEF = { bnfCci:true, patRvi:"sig", patAdx:false, rviAlert:false };   // 신호 강도 필터 (백테스트: 4H CCI·RVI가 같은 방향일 때 승률↑)
 // 래리 4시간 (영상 기본 + RVI 우위 + 1H ADX · BTC): sig = 신호 텔레그램, on.lw = 자동 진입(기본 꺼짐) · 20% × 5배 = 잔고의 1배 크기 (백테스트와 같은 크기)
 const LWD = { sig:true, lev:5, size:20, N:5, sl:2, X:10 }, LWR = { lev:[1, 50], size:[1, 100], N:[1, 20], sl:[0.5, 6], X:[2, 50] };
@@ -611,6 +622,7 @@ function gpCheck(g) { const bad = [], chk = (v, k, nm) => { if (v == null || v =
     chk(t.X, "X", nm + " 이격%"); chk(t.add, "add", nm + " 2차 +%"); chk(t.tp, "tp", nm + " 익절%"); chk(t.slv, "slv", nm + " 손절 값"); }
   if (g.cx && typeof g.cx === "object") for (const [c, m] of Object.entries(g.cx)) if (m && typeof m === "object") for (const [k, v0] of Object.entries(m)) if (GTF[k]) {
     const v = typeof v0 === "object" && v0 ? v0 : { X:v0 }, nm = c + " " + GTFKO[k]; chk(v.X, "X", nm + " 이격%"); chk(v.add, "add", nm + " 2차 +%"); chk(v.tp, "tp", nm + " 익절%"); chk(v.slv, "slv", nm + " 손절 값"); }
+  if (g.sp && typeof g.sp === "object") bad.push(...spCheck(g.sp));
   return bad; }
 function cxClean(x) { const o = {}; if (!x || typeof x !== "object") return o;      // 코인별 설정: 이름·봉·범위가 맞는 항목만 (예전 형식 숫자 = 이격%)
   for (const [c0, m] of Object.entries(x)) { const c = String(c0).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); if (!c || !m || typeof m !== "object") continue;
@@ -627,7 +639,7 @@ const cxTxt = cx => Object.entries(cx || {}).map(([c, m]) => c + " " + Object.en
 const GRVI = { "1m":"4H", "5m":"4H", "15m":"1H", "1H":"4H", "4H":"4H" };
 function mergeGp(g) { g = g || {}; const o = Object.assign({}, GDEF, g, { tf:{}, flt:Object.assign({}, GDEF.flt, g.flt) });
   delete o.flt.rvm; delete o.flt.rvi;      // 예전 RVI 설정은 버리고 rv(기본 켬) 하나로
-  for (const k of Object.keys(GTF)) { o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); delete o.tf[k].rest; } o.cx = cxClean(g.cx); return o; }
+  for (const k of Object.keys(GTF)) { o.tf[k] = Object.assign({}, GDEF.tf[k], (g.tf || {})[k]); delete o.tf[k].rest; } o.cx = cxClean(g.cx); o.sp = spMerge(g.sp); return o; }
 let C = loadCfg(), S = loadSt();
 function loadCfg() { try { const c = JSON.parse(fs.readFileSync(CFG_F, "utf8")); return Object.assign({}, CDEF, c, { on:Object.assign({}, CDEF.on, c.on), lev:Object.assign({}, CDEF.lev, c.lev), tg:Object.assign({}, CDEF.tg, c.tg), dev:Object.assign({}, c.dev), gp:mergeGp(c.gp), flt:Object.assign({}, FDEF, c.flt), dly:Object.assign({}, DLYDEF, c.dly), guard:Object.assign({}, GUARDDEF, c.guard),
     lw:Object.assign({}, LWD, c.lw), abx:Object.assign({}, ABXDEF, c.abx), xo:{ patx:Object.assign({}, XODEF.patx, (c.xo || {}).patx), fab:Object.assign({}, XODEF.fab, (c.xo || {}).fab) } }); } catch (e) { return JSON.parse(JSON.stringify(CDEF)); } }
@@ -924,7 +936,8 @@ async function flipOpp(instId, lg, label, dry) {          // dry: 확인만 (정
     if (A.tpId && A.tpId !== "manual") { try { await priv("POST", "/api/v5/trade/cancel-order", { instId:INST, clOrdId:A.tpId }); } catch (e) {} }
     S.pos = null; }
   const G = S.gpos && S.gpos[instId];
-  if (G && (G.side === "long") !== lg) { for (const c of [G.tpId, G.e2Id]) if (c) { try { await priv("POST", "/api/v5/trade/cancel-order", { instId, clOrdId:c }); } catch (e) {} }
+  if (G && G.v === 3 && (G.side === "long") !== lg) { await g3Kill(G); delete S.gpos[instId]; fst = fst || "gap"; }
+  else if (G && (G.side === "long") !== lg) { for (const c of [G.tpId, G.e2Id]) if (c) { try { await priv("POST", "/api/v5/trade/cancel-order", { instId, clOrdId:c }); } catch (e) {} }
     if (G.slId) { try { await priv("POST", "/api/v5/trade/cancel-algos", [{ algoId:G.slId, instId }]); } catch (e) {} } delete S.gpos[instId]; fst = fst || "gap"; }
   saveSt(); await sleep(1500);
   let res = ""; try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + instId + "&limit=1"))[0];
@@ -1035,11 +1048,87 @@ function gSL(side, E1, E2, w1, cf, ePrev, L) {    // 고정 손절가 (계획 �
   const d = cf.slm === "price" ? cf.slv / 100 : cf.slv / 100 / (L || C.gp.lev);
   return up ? avg * (1 + d) : avg * (1 - d); }
 const gSlTxt = cf => cf.slm === "price" ? "평단 " + cf.slv + "%" : cf.slm === "dev" ? "이격 " + cf.slv + "%" : "증거금 " + cf.slv + "%";
+function spCheck(x) { const bad = [], chk = (v, k, nm) => { if (v == null || v === "") return; if (!(+v >= SPR[k][0] && +v <= SPR[k][1])) bad.push(nm + SPNM[k] + " " + v + " (" + SPR[k].join("~") + ")"); }; for (const k of ["hf", "h", "be", "bl"]) chk(x[k], k, "");
+  for (const [k, t] of Object.entries(x.tf || {})) if (GTFKO[k] && t) { for (const q of ["a2", "a3", "sl", "t1", "t2", "t3"]) chk(t[q], q, GTFKO[k] + " "); if (+t.a3 <= +t.a2) bad.push(GTFKO[k] + " 3차는 2차보다 멀어야 해요"); } return bad; }
+const g3On = () => !!(C.gp.sp && C.gp.sp.on), g3N = x => +(+x).toFixed(8), g3T = v => String(+(+v).toFixed(2));
+const g3Txt = (tf, X) => { const r = C.gp.sp.tf[tf]; return "2차 +" + g3T(r.a2 * X) + "% · 3차 +" + g3T(r.a3 * X) + "% · 손절 평단 " + g3T(r.sl * X) + "%"; };
+// 수량을 세 번으로 나눔 (너무 작으면 두 번, 한 번으로)
+function g3Split(tot, w, ii) { let n = Math.min(3, Math.floor(tot / ii.min + 1e-9)); for (; n > 1; n--) { const W = w.slice(0, n).reduce((a, b) => a + b, 0), z = w.slice(0, n).map(v => Math.max(ii.min, g3N(Math.floor(tot * v / W / ii.lot + 1e-9) * ii.lot))); z[n - 1] = g3N(tot - z.slice(0, n - 1).reduce((a, b) => a + b, 0)); if (z[n - 1] >= ii.min - 1e-9) return z; } return tot >= ii.min ? [tot] : []; }
+async function g3Enter(inst, tf, side, p, cf, sig, nm, lsm, ii, lv, skip) { const up = side === "short", sg = up ? 1 : -1, sp = C.gp.sp, r = sp.tf[tf], X = cf.X / 100, f = x => fTick(rTick(x, ii.tick), ii.tick);
+  const plan = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100; return { mg, z:g3Split(g3N(Math.floor(mg * L / (p * ii.ct) / ii.lot + 1e-9) * ii.lot), sp.w, ii) }; };
+  const poor = (av, Z, L) => skip("증거금이 부족해요 (Trading " + av.toFixed(2) + " USDT의 " + C.gp.size + "% = " + Z.mg + " USDT · " + L + "배로는 최소 주문 " + ii.min + "계약이 안 돼요)", 1);
+  let av = await avail(), Z = plan(av, lv); if (!Z.z.length) return poor(av, Z, lv);
+  const fl = await flipOpp(inst, side === "long", nm); if (fl === "same") return skip("같은 방향 포지션이 이미 있어요");
+  const LV = await crossLev(inst, lv), lvx = LV.lv; if (fl !== "none") av = await avail(); Z = plan(av, Math.min(lv, lvx)); if (!Z.z.length) return poor(av, Z, Math.min(lv, lvx));
+  const id = Date.now().toString(36), a = [0, r.a2, r.a3], G = { v:3, tf, side, inst, id, at:Date.now(), lev:lvx, mgn:AMGN, mg:Z.mg, X:cf.X, sp:{ sl:r.sl, t:[r.t1, r.t2, r.t3], a, hf:sp.hf, h:sp.h, be:sp.be, bl:sp.bl }, en:Z.z.map((z, i) => ({ cid:"dg" + (i + 1) + id, sz:z, px:p * (1 + sg * a[i] * X), f:0, avg:0, fee:0, st:i ? "" : "on" })), tp:[], tpN:0, slId:null, sl:0, ph:1, half:0, be:0, pk:0, cut:0, gap:sig.gap, kept:LV.kept, str:sig.str || "" };
+  S.gpos[inst] = G; saveSt();                                                     // 보내기 전에 저장 → 중간에 꺼져도 다시 켜져서 이어서 손절을 걺
+  const b = { instId:inst, tdMode:AMGN, side:up ? "sell" : "buy", ordType:"market", sz:String(Z.z[0]), clOrdId:G.en[0].cid }; if (lsm) b.posSide = side;
+  try { await step("1차 시장가", () => priv("POST", "/api/v5/trade/order", b)); } catch (e) { const q = await lnFind(inst, b.clOrdId); if (!q || q.state === "canceled") { delete S.gpos[inst]; saveSt(); throw e; } }
+  sig.act = "진입" + (sig.n > 1 ? " (" + sig.n + "번째 시도)" : ""); sig.ok = 1;
+  elogAdd({ cid:G.en[0].cid, id, at:Date.now(), inst:gSym(inst), st:"gap", tf, side, px:p, why:"이격 역추세 " + GTFKO[tf] + " " + (sig.gap > 0 ? "+" : "") + sig.gap + "% (기준 " + cf.X + "%" + (cf.cx ? " · " + gSym(inst) + " 코인별 값" : "") + ") → " + (up ? "숏" : "롱") + " · " + Z.z.length + "번 분할 · " + g3Txt(tf, cf.X) + " · " + lvx + "배 교차" }); saveSt();
+  await g3Setup(G, lsm, ii); }
+const g3Side = (G, lsm, open) => Object.assign({ instId:G.inst, tdMode:G.mgn, side:(G.side === "short") === !!open ? "sell" : "buy" }, lsm ? { posSide:G.side } : open ? {} : { reduceOnly:true });
+const g3Avg = G => { const q = G.en.reduce((a, e) => a + e.f, 0); return q > 0 ? G.en.reduce((a, e) => a + e.f * e.avg, 0) / q : 0; }, g3Own = G => g3N(Math.max(0, G.en.reduce((a, e) => a + e.f, 0) - G.tp.reduce((a, t) => a + t.f, 0) - (G.cut || 0))), g3Stg = G => G.en.filter(e => e.f > 0).length;
+async function g3SetSL(G, lsm, ii, px, sized) { const t = fTick(rTick(px, ii.tick), ii.tick), d = await priv("POST", "/api/v5/trade/order-algo", Object.assign({ ordType:"conditional", slTriggerPx:t, slOrdPx:"-1", slTriggerPxType:"last", algoClOrdId:"dgs" + G.id + (G.slN = (G.slN || 0) + 1) }, sized ? { sz:String(g3Own(G)) } : { closeFraction:"1" }, g3Side(G, lsm))); G.slId = d[0] && d[0].algoId; G.sl = +t; G.slSz = sized ? g3Own(G) : 0; G.slAt = Date.now(); saveSt(); }
+// 1차 체결 확인 → 손절 → 2·3차 지정가 → 익절 (중간에 실패하면 gWatch 가 이어서)
+async function g3Setup(G, lsm, ii) { const up = G.side === "short", sg = up ? 1 : -1, f = x => fTick(rTick(x, ii.tick), ii.tick), X = G.X / 100, e1 = G.en[0];
+  if (!(e1.f > 0)) { let o = null; for (let i = 0; i < 5; i++) { o = await lnFind(G.inst, e1.cid); if (o && /filled|canceled/.test(o.state) && o.state !== "partially_filled") break; await sleep(400); } if ((!o || !/^(filled|canceled)$/.test(o.state)) && G.fb) o = { state:"filled", accFillSz:G.fb.f, avgPx:G.fb.px }; if (!o || !/^(filled|canceled)$/.test(o.state)) return;
+    if (!(+o.accFillSz > 0)) { delete S.gpos[G.inst]; saveSt(); return note("이격 " + gSym(G.inst) + " 1차 주문이 체결되지 않아서 없던 일로 했어요", 1); }
+    e1.f = +o.accFillSz; e1.avg = +o.avgPx || e1.px; e1.fee = +o.fee || -FT * e1.avg * e1.f * ii.ct; e1.st = "done"; const E1 = e1.avg; G.en.forEach((e, i) => { if (i) e.px = +f(E1 * (1 + sg * G.sp.a[i] * X)); });
+    const q = G.en.reduce((a, e) => a + e.sz, 0), pa = G.en.reduce((a, e, i) => a + e.sz * (i ? e.px : E1), 0) / q, last = G.en[G.en.length - 1], lp = G.en.length > 1 ? last.px : E1; let sl = pa * (1 + sg * G.sp.sl * X); if (sg * (sl - lp) < lp * 0.003) sl = lp * (1 + sg * 0.003); G.sl = +f(sl); G.pa = pa; G.E1 = E1; saveSt(); }
+  if (!G.slId && !G.slGone) try { await g3SetSL(G, lsm, ii, G.sl, G.slSz > 0); } catch (e) { await errOnce("gsl" + G.id, "이격 " + gSym(G.inst) + " 손절 걸기 실패 — " + e.message + " (5초마다 다시 시도)"); }
+  if (!G.half && !G.be) for (const e of G.en) if (!e.st) try { await priv("POST", "/api/v5/trade/order", Object.assign({ ordType:"limit", px:f(e.px), sz:String(e.sz), clOrdId:e.cid }, g3Side(G, lsm, 1))); e.st = "on"; } catch (er) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + e.cid).then(r => r[0]).catch(() => null); if (o) { e.st = "on"; continue; } if ((e.tr = (e.tr || 0) + 1) >= 3) { e.st = "gone"; await note("이격 " + gSym(G.inst) + " " + (G.en.indexOf(e) + 1) + "차 지정가 " + f(e.px) + " 걸기 실패 — " + er.message, 1); } }
+  if (!G.tp.length && !G.tpGone) await g3Tp(G, lsm, ii); saveSt();
+  if (!G.said) { G.said = 1; saveSt(); const n = G.en.length, tq = G.tp.filter(t => t.st === "on"); await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(G.inst) + "\n" + (G.str ? G.str + "\n" : "") + "이격 " + GTFKO[G.tf] + " " + (G.gap > 0 ? "+" : "") + G.gap + "% · 1차 " + e1.f + "계약 시장가 " + f(G.E1) + " (" + G.lev + "배 교차" + (G.kept ? ", 배율 못 바꿔 그대로" : "") + ")" + G.en.slice(1).map((e, i) => "\n" + (i + 2) + "차 " + e.sz + "계약 " + f(e.px)).join("") + (n < 3 ? "\n증거금이 작아 " + n + "번만 나눠요" : "") + "\n손절 " + f(G.sl) + " · 익절 " + tq.map(t => f(t.px) + "(" + t.sz + ")").join(" → ") + (C.demo ? " · 모의투자" : "")); } }
+// 지금 단계(몇 차까지 들어갔는지)에 맞는 익절 두 개: 절반 먼저 + 나머지 전량
+async function g3Tp(G, lsm, ii) { const sg = G.side === "short" ? 1 : -1, f = x => fTick(rTick(x, ii.tick), ii.tick), avg = g3Avg(G), D = G.sp.t[g3Stg(G) - 1] * G.X / 100, old = G.tp.filter(t => t.st === "on"), user = old.find(t => t.k === "f" && t.user);
+  for (const t of old) { try { await aCan(G.inst, { clOrdId:t.cid }); t.st = "x"; } catch (e) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).then(r => r[0]).catch(() => null); if (!o || /^(live|partially_filled|filled)$/.test(o.state)) { G.re = 1; return; } t.st = "x"; } }      // 취소가 안 되면(이미 체결됐을 수도) 다음에 다시
+  for (const t of old) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).then(r => r[0]).catch(() => null); if (o && +o.accFillSz > t.f) { t.f = +o.accFillSz; t.avg = +o.avgPx || t.px; t.fee = +o.fee || 0; } }
+  const own = g3Own(G), hz = !G.half && G.sp.hf > 0 ? g3N(Math.floor(own * G.sp.hf / 100 / ii.lot + 1e-9) * ii.lot) : 0, two = hz >= ii.min && own - hz >= ii.min - 1e-9; let full = avg * (1 - sg * D); if (user && sg * (avg - user.px) > 0) full = user.px; const L = two ? [["h", avg * (1 - sg * D * G.sp.h / 100), hz], ["f", full, g3N(own - hz)]] : [["f", full, own]]; G.D = Math.abs(full / avg - 1);
+  for (const [k, px, z] of L) if (z >= ii.min - 1e-9) { const t = { k, cid:"dgt" + G.id + (G.tpN = (G.tpN || 0) + 1), px:+f(px), sz:z, f:0, avg:0, fee:0, st:"", user:k === "f" && !!user }; G.tp.push(t); try { await priv("POST", "/api/v5/trade/order", Object.assign({ ordType:"limit", px:f(px), sz:String(z), clOrdId:t.cid }, g3Side(G, lsm))); t.st = "on"; } catch (e) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + t.cid).then(r => r[0]).catch(() => null); if (o) t.st = "on"; else { G.tp.pop(); G.re = 1; await errOnce("gtp" + G.id + k, "이격 " + gSym(G.inst) + " 익절 " + f(px) + " 걸기 실패 — " + e.message + " (5초마다 다시 시도)"); } } }
+  G.tpPx = +f(full); saveSt(); }
+async function g3NoAdd(G) { for (const e of G.en) if (e.st === "on") { try { await aCan(G.inst, { clOrdId:e.cid }); } catch (er) { const o = await priv("GET", "/api/v5/trade/order?instId=" + G.inst + "&clOrdId=" + e.cid).then(r => r[0]).catch(() => null); if (!o || /^(live|partially_filled|filled)$/.test(o.state)) { G.na = 1; continue; } } e.st = "gone"; e.off = 1; } else if (!e.st) { e.st = "gone"; e.off = 1; } saveSt(); }
+async function g3Kill(G) { for (const o of G.en.slice(1).concat(G.tp)) if (o.st === "on") await aKill(G.inst, { clOrdId:o.cid }); if (G.slId) await aKill(G.inst, { algoId:G.slId }); }
+async function g3Close(G, lsm, ii, why) { const z = g3Own(G), cid = "dgx" + G.id + (G.xn = (G.xn || 0) + 1); for (const t of G.tp) if (t.st === "on") await aKill(G.inst, { clOrdId:t.cid }); await priv("POST", "/api/v5/trade/order", Object.assign({ ordType:"market", sz:String(z), clOrdId:cid }, g3Side(G, lsm))); await sleep(500); const o = await lnFind(G.inst, cid); G.tp.push({ k:"x", cid, px:G.sl, sz:z, f:z, avg:(o && +o.avgPx) || G.sl, fee:(o && +o.fee) || 0, st:"done" }); G.end = why; saveSt(); }
+async function g3End(G, P, mix, ii) { await g3Kill(G); try { const l = (await acct()).posMode === "long_short_mode", x = (await priv("GET", "/api/v5/account/positions?instId=" + G.inst)).find(x => x.instId === G.inst && x.mgnMode === G.mgn && aMine(x, G.side, l)); P = x ? Math.abs(+x.pos) : 0; } catch (e) {} const q = G.side === "short" ? -1 : 1, avg = g3Avg(G), inn = G.en.reduce((a, e) => a + e.f, 0), out = G.tp.reduce((a, t) => a + t.f, 0); let pnl = null;
+  if (!P && !mix && !G.mix) for (let i = 0; i < 3 && pnl == null; i++) { try { const h = (await priv("GET", "/api/v5/account/positions-history?instId=" + G.inst + "&limit=3")).find(h => +h.uTime >= G.at && (!h.direction || h.direction === G.side)); if (h) { phRec(h); pnl = +(h.realizedPnl || h.pnl || 0); } } catch (e) {} if (pnl == null) await sleep(700); }
+  if (pnl == null && Math.abs(inn - out - (G.cut || 0)) < ii.lot * 0.6 && !G.cut) pnl = q * G.tp.reduce((a, t) => a + t.f * (t.avg - avg), 0) * ii.ct + G.en.concat(G.tp).reduce((a, x) => a + (x.fee || 0), 0);
+  const k = g3Stg(G); delete S.gpos[G.inst]; (S.aend = S.aend || {})[G.inst + "|" + G.side] = Date.now(); saveSt(); await note(autoEnd(pnl) + " " + (G.side === "short" ? "숏" : "롱") + " " + gSym(G.inst) + " · 이격 " + G.tf + " 끝남 (" + k + "차까지" + (G.half ? " · 절반 먼저 익절" : "") + (G.end ? " · " + G.end : "") + ")" + (pnl != null ? "\n순수익 " + (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " USDT" + (G.mg ? " (증거금 대비 " + (pnl >= 0 ? "+" : "") + (pnl / G.mg * 100).toFixed(1) + "%)" : "") + " · 수수료·펀딩비 뺀 값" : ""), pnl != null && pnl < 0); if (pnl != null) await guardRes("gap", pnl); }
+async function g3Watch(G, all, lsm) { const inst = G.inst, up = G.side === "short", sg = up ? 1 : -1, ii = await gInfo(inst), tl = ii.lot * 0.6, f = x => fTick(rTick(x, ii.tick), ii.tick), sym = gSym(inst), now = Date.now();
+  if (!(G.en[0].f > 0)) { const x = all.find(x => x.instId === inst && x.mgnMode === G.mgn && aMine(x, G.side, lsm)); if (now - G.at > 20e3 && x && Math.abs(+x.pos) >= G.en[0].sz - tl) G.fb = { f:G.en[0].sz, px:+x.avgPx }; return g3Setup(G, lsm, ii); }      // fb: 주문 조회가 계속 안 돼도 포지션이 보이면 체결된 것으로 보고 손절부터 검
+  const p = all.find(x => x.instId === inst && x.mgnMode === G.mgn && aMine(x, G.side, lsm)), P = p ? Math.abs(+p.pos) : 0, mix = aL(inst, G.side).length > 0; if (p) gSee(inst, G.side); if (mix) G.mix = 1;
+  let grow; const get = c => priv("GET", "/api/v5/trade/order?instId=" + inst + "&clOrdId=" + c).then(r => r[0]).catch(() => null);
+  for (const e of G.en) if (e.st === "on") { const o = await get(e.cid); if (!o) continue; if (+o.accFillSz > e.f + 1e-9) { if (!e.f) G.gr = G.en.indexOf(e) + 1; else G.re = 1; e.f = +o.accFillSz; e.avg = +o.avgPx || e.px; e.fee = +o.fee || 0; } if (o.state === "filled") e.st = "done"; else if (/cancel/.test(o.state)) { e.st = "gone"; if (!e.off && p) await note("이격 " + sym + " " + (G.en.indexOf(e) + 1) + "차 지정가가 지워진 걸 확인했어요 — 다시 걸지 않아요"); } else if (+o.px > 0) e.px = +o.px; }
+  for (const t of G.tp) if (t.st === "on") { const o = await get(t.cid); if (!o) continue; if (+o.accFillSz > t.f) { t.f = +o.accFillSz; t.avg = +o.avgPx || t.px; t.fee = +o.fee || 0; } if (o.state === "filled") t.st = "done"; else if (/cancel/.test(o.state)) { t.st = "gone"; if (!G.tpGone) G.tpMiss = 1; } else if (+o.px > 0 && Math.abs(+o.px - t.px) > ii.tick / 2) { t.px = +o.px; t.user = 1; if (t.k === "f") { G.tpPx = t.px; G.D = Math.abs(t.px / g3Avg(G) - 1); } await note("이격 " + sym + " 익절가를 " + o.px + "(으)로 바꾸신 걸 확인했어요 — 그대로 둘게요"); } }
+  if (G.slId) { const x = (await priv("GET", "/api/v5/trade/orders-algo-pending?ordType=conditional&instId=" + inst)).find(z => z.algoId === G.slId);
+    if (x) { G.slMiss = 0; if (+x.slTriggerPx > 0 && now - (G.slAt || 0) > 6000 && Math.abs(+x.slTriggerPx - G.sl) > ii.tick / 2) { G.sl = +x.slTriggerPx; G.slUser = 1; await note("이격 " + sym + " 손절가를 " + x.slTriggerPx + "(으)로 바꾸신 걸 확인했어요 — 그대로 둘게요"); } }
+    else { const d = (await priv("GET", "/api/v5/trade/order-algo?algoId=" + G.slId).catch(() => []))[0]; if (d && /effective/.test(d.state || "")) { const oid = d.ordId || (d.ordIdList || [])[0], o = oid ? (await priv("GET", "/api/v5/trade/order?instId=" + inst + "&ordId=" + oid).catch(() => []))[0] : null; if (!o || o.state !== "live") { const z = g3Own(G); if (z > 0) G.tp.push({ k:"s", cid:"", px:G.sl, sz:z, f:z, avg:(o && +o.avgPx) || G.sl, fee:(o && +o.fee ? +o.fee * Math.min(1, z / (+o.accFillSz || z)) : 0), st:"done" }); G.slId = null; G.end = G.be ? "평단 위 손절" : "손절"; } }
+      else if (d && d.state === "canceled" && P > tl) { if ((G.slMiss = (G.slMiss || 0) + 1) >= 3) { G.slId = null; G.slGone = 1; await note("이격 " + sym + " 손절 주문이 지워진 걸 확인했어요 — 봇이 다시 걸지 않아요 (주의: 손절 없음)", 1); } } else if (d && /fail/.test(d.state || "")) { G.slId = null; await note("이격 " + sym + " 손절 주문이 실패해서 다시 걸어요", 1); } } }
+  let own = g3Own(G), base = P; if (own < tl) return g3End(G, P, mix, ii); if (mix) { const b = await aOthers(inst, G.side); if (b === -1) return saveSt(); base = b == null ? P : b; }
+  if (base < tl) { if (now - G.at > 10e3 && (G.gone = (G.gone || 0) + 1) >= 2) return g3End(G, P, mix, ii); return saveSt(); } G.gone = 0;
+  if (base < own - tl) { if ((G.less = (G.less || 0) + 1) >= 2) { G.cut = g3N((G.cut || 0) + own - base); own = g3Own(G); G.less = 0; G.re = 1; if (own < tl) return g3End(G, P, mix, ii); } } else G.less = 0;      // 직접 일부 정리 → 남은 만큼만
+  grow = G.gr || 0; G.gr = 0; const stg = g3Stg(G), avg = g3Avg(G); G.ph = stg; G.E2 = (G.en.find(e => e.st === "on") || {}).px || null; if (grow) { G.pk = 0; G.half = 0; G.re = 1; }
+  if (G.tpMiss && !G.re && ++G.tpMiss > 4) { G.tpMiss = 0; G.tpGone = 1; await note("이격 " + sym + " 익절 주문이 지워진 걸 확인했어요 — 봇이 다시 걸지 않아요"); }      // 포지션이 줄거나 끝나면서 같이 취소된 게 아닌지 몇 번 더 보고 판단
+  if (G.re && !G.tpGone) { G.re = 0; G.tpMiss = 0; try { await g3Tp(G, lsm, ii); } catch (e) { G.re = 1; saveSt(); throw e; } }
+  if (grow) await note(AUTOT.add + " " + sym + " · 이격 " + grow + "차 체결 · 평단 " + f(avg) + " · 익절 " + (G.tpGone ? "직접 지우신 상태" : G.tp.filter(t => t.st === "on").map(t => f(t.px)).join(" → ")) + " · 손절 " + (G.slGone ? "직접 지우신 상태" : f(G.sl)));
+  if (!G.half && G.tp.some(t => t.k === "h" && t.st === "done")) { G.half = 1; await g3NoAdd(G); await note(AUTOT.set + " 이격 " + sym + " 절반을 먼저 익절했어요 (" + f(G.tp.filter(t => t.k === "h" && t.st === "done").pop().px) + ") — 추가 진입은 취소, 남은 " + g3Own(G) + "계약은 " + f(G.tpPx) + "까지 기다려요"); }
+  if (G.na) { G.na = 0; await g3NoAdd(G); }
+  const px = gWsFresh(inst) ? GWS.px[inst] : +((await pub("/api/v5/market/ticker?instId=" + inst))[0] || {}).last; if (px > 0) G.pk = Math.max(G.pk || 0, sg * (avg - px) / avg);
+  if (px > 0 && G.sp.be > 0 && !G.be && !G.slGone && G.pk >= G.D * G.sp.be / 100 && G.pk >= G.sp.bl / 100 + 5e-4) { const s = avg * (1 - sg * G.sp.bl / 100);      // 전량 익절에 가까이 감 → 손절을 평단보다 살짝 이익인 자리로
+    await g3NoAdd(G); if (sg * (s - px) <= px * 1e-4) { await g3Close(G, lsm, ii, "평단 근처까지 되돌아와 시장가로 정리"); return g3End(G, P > own + tl ? P : 0, mix || P > own + tl, ii); }
+    if (sg * (G.sl - +f(s)) > ii.tick / 2) { const mixQ = P > own + tl; if (mixQ) { const o = G.slId; await g3SetSL(G, lsm, ii, s, 1); if (o) await aKill(inst, { algoId:o }); } else if (G.slId) { try { await priv("POST", "/api/v5/trade/amend-algos", { instId:inst, algoId:G.slId, newSlTriggerPx:f(s), newSlOrdPx:"-1", newSlTriggerPxType:"last" }); G.sl = +f(s); G.slAt = now; } catch (e) { const o = G.slId; await g3SetSL(G, lsm, ii, s); await aKill(inst, { algoId:o }); } } else G.sl = +f(s); await note(AUTOT.set + " 이격 " + sym + " 익절에 가까워져서 손절을 평단보다 이익인 " + f(s) + "(으)로 옮겼어요"); } G.be = 1; saveSt(); }
+  if (G.slId && G.slSz > 0 && Math.abs(G.slSz - g3Own(G)) > tl) { try { await priv("POST", "/api/v5/trade/amend-algos", { instId:inst, algoId:G.slId, newSz:String(g3Own(G)) }); G.slSz = g3Own(G); } catch (e) { const o = G.slId; await g3SetSL(G, lsm, ii, G.sl, 1); await aKill(inst, { algoId:o }); } }
+  if (!G.slId && !G.slGone || G.en.some(e => !e.st)) await g3Setup(G, lsm, ii);
+  if (!G.slGone && px > 0 && G.sl > 0 && sg * (px - G.sl * (1 + sg * 5e-4)) > 0) { if ((G.bad = (G.bad || 0) + 1) >= 2) { G.bad = 0; await g3Close(G, lsm, ii, "손절가를 지났는데 안 닫혀서 시장가로 정리"); return g3End(G, P > own + tl ? P : 0, mix || P > own + tl, ii); } } else G.bad = 0;      // 거래소 손절이 안 먹었을 때 대신 닫음
+  saveSt(); }
+const G3K = {}; function g3Fast(inst, p) { const G = S.gpos && S.gpos[inst]; if (!G || G.v !== 3 || !(G.en[0].f > 0)) return; const sg = G.side === "short" ? 1 : -1, avg = g3Avg(G), m = sg * (avg - p) / avg; if (m > (G.pk || 0)) G.pk = m;
+  const hit = G.en.some(e => e.st === "on" && sg * (p - e.px) >= 0) || G.tp.some(t => t.st === "on" && sg * (t.px - p) >= 0) || (G.sp.be > 0 && !G.be && G.D > 0 && G.pk >= G.D * G.sp.be / 100 && G.pk >= G.sp.bl / 100 + 5e-4) || (G.sl > 0 && !G.slGone && sg * (p - G.sl) >= 0); if (!hit) return; const now = Date.now(); if (now - (G3K[inst] || 0) < 1000) return; G3K[inst] = now; setTimeout(() => gSerial(() => gWatch()), 150); }      // 체결될 자리에 닿으면 5초를 기다리지 않고 바로 확인
+
 let GBUSY = false;
 // ⚡ 실시간 시세 (OKX 공개 웹소켓 tickers, 0.1초 단위) — 가격이 바뀔 때마다 바로 이격 확인 (끊기면 아래 5초 확인이 대신)
 const GWS = { ws:null, ok:false, px:{}, o24:{}, at:{}, subs:new Set(), tries:0, last:0, chk:{}, since:0 };
 const WS_URL = process.env.OKX_WS || "wss://ws.okx.com:8443/ws/v5/public";
-function gWsWant() { const w = C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); lnCoins().forEach(i => w.add(i)); aL().forEach(G => w.add(G.inst)); if (C.on.abs && C.mode !== "off") aCoins().forEach(i => w.add(i)); return w; }
+function gWsWant() { const w = C.on.gap && C.mode !== "off" ? new Set(gCoins().concat([INST])) : S.lw || (C.lw.sig && LWC.R && LWC.R.cur) ? new Set([INST]) : new Set(); lnCoins().forEach(i => w.add(i)); aL().forEach(G => w.add(G.inst)); Object.keys(S.gpos || {}).forEach(i => w.add(i)); if (C.on.abs && C.mode !== "off") aCoins().forEach(i => w.add(i)); return w; }
 function gWsSync() {                                                         // 봐야 할 코인이 바뀌면 구독 맞춤
   const W2 = GWS, want = gWsWant(); if (typeof WebSocket === "undefined") return;
   if (!want.size) { if (W2.ws) { try { W2.ws.close(); } catch (e) {} } return; }
@@ -1054,7 +1143,7 @@ function gWsOpen() {
   ws.onmessage = ev => { W2.last = Date.now(); const t = typeof ev.data === "string" ? ev.data : ""; if (t === "pong") return; let m; try { m = JSON.parse(t); } catch (e) { return; }
     if (!m.data || !m.arg || m.arg.channel !== "tickers") return;
     for (const d of m.data) { const i = d.instId, p = +d.last; if (!(p > 0)) continue; W2.px[i] = p; W2.o24[i] = +d.open24h; W2.at[i] = Date.now();
-      lnFast(i, p); aFast(i, p); if (i !== INST || gCoins().includes(INST)) gFast(i); } };
+      lnFast(i, p); aFast(i, p); g3Fast(i, p); if (i !== INST || gCoins().includes(INST)) gFast(i); } };
   ws.onclose = () => { if (W2.ws === ws) { W2.ws = null; W2.ok = false; W2.subs = new Set(); W2.tries++; if (gWsWant().size) setTimeout(gWsSync, Math.min(30e3, 2e3 * W2.tries)); } };
   ws.onerror = () => { try { ws.close(); } catch (e) {} }; }
 setInterval(() => { const W2 = GWS; if (W2.ws && W2.ok) { try { W2.ws.send("ping"); } catch (e) {} if (Date.now() - W2.last > 60e3) { try { W2.ws.close(); } catch (e) {} } } }, 20e3).unref();   // 30초 조용하면 끊기므로 · unref: 'dantabot version' 같은 짧은 명령이 안 끝나는 일 없게
@@ -1101,7 +1190,7 @@ async function gCheck(inst, p0, btc24) {                                     // 
         sig.str = (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호") + (sig.rv ? " (" + sig.rv + ")" : "");
         if (C.mode === "confirm") { GARM[k] = false; delete GTRY[k]; sig.act = "확인 기다림"; saveSt();
           await ask("gap", { inst, tf, side, px:p, e:g.e, cf, sig }, (sig.str || (side === "long" ? "🟢 롱 신호" : "🔴 숏 신호")) + "\n이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") +
-            " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · " + C.gp.lev + "배", 10 * 60e3); continue; }
+            (g3On() ? " · 1차 시장가 + " + g3Txt(tf, cf.X) + " · " : " · 1차 50% 시장가 + 2차 " + cf.add + "% 더 밀리면 · 손절 " + gSlTxt(cf) + " · 익절 " + cf.tp + "% · ") + C.gp.lev + "배", 10 * 60e3); continue; }
         if (C.mode === "alert") { GARM[k] = false; delete GTRY[k]; sig.act = "알림"; saveSt(); await note((sig.str ? sig.str + " · " : "") + "이격 " + tf + " " + gSym(inst) + " " + (gap > 0 ? "+" : "") + sig.gap + "% → " + (side === "short" ? "숏" : "롱") + " 자리 (알림만) · 지금 " + p); continue; }
         sig.via = gWsFresh(inst) ? "ws" : "5s";
         await gSerial(() => gEnter(inst, tf, side, p, g.e, cf, sig));
@@ -1127,6 +1216,7 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig, go) {      // go: 텔�
         return rep ? null : note("⏸ " + nm + " 건너뜀 — 방금(" + kst(h.at) + ") " + (up ? "숏" : "롱") + "을 정리해서, 이 " + GTFKO[tf] + "봉이 끝나는 " + kst(h.until) + "까지 다시 안 들어가요 · 그 뒤에도 이격이 기준을 넘어 있으면 들어가요"); } }
     if (fl0 === "lw") return skip("래리 4시간 포지션(반대 방향)을 들고 있어요 (단방향 모드라 같이 못 들어감)");
     if (Object.keys(S.gpos).length >= C.gp.maxPos) return skip("동시 최대 " + C.gp.maxPos + "개 다 찼어요");
+    if (g3On()) { await g3Enter(inst, tf, side, p, cf, sig, nm, lsm, ii, lv, skip); return; }                       // 3번 분할
     const szOf = (av, L) => { const mg = Math.floor(av * Math.min(100, Math.max(1, +C.gp.size || 20)) / 100 * 100) / 100, tot = +(Math.floor(mg * L / (p * ii.ct) / ii.lot + 1e-9) * ii.lot).toFixed(6);
       let s1 = +(Math.floor(tot / 2 / ii.lot + 1e-9) * ii.lot).toFixed(6), s2 = +(Math.round((tot - s1) / ii.lot) * ii.lot).toFixed(6);
       if (!(s1 >= ii.min) && tot >= ii.min) { s1 = tot; s2 = 0; }                                       // 반으로 나누면 최소 주문보다 작으면 1차로 전부 (2차 없음)
@@ -1165,13 +1255,14 @@ async function gEnter(inst, tf, side, p, ePrev, cf, sig, go) {      // go: 텔�
     saveSt();
     await note(AUTOT.in + " " + (up ? "🔴 숏" : "🟢 롱") + " " + gSym(inst) + "\n" + (sig.str ? sig.str + "\n" : "") + nm + " 1차 " + sz1 + "계약 시장가 (" + lvx + "배 교차" + (LV.kept ? "(배율 못 바꿔 그대로)" : "") + ", 이격 " + sig.gap + "%) · 평단 " + f(E1) + (no2 ? " · 2차 없음 (" + (sz2 ? "손절가가 2차 자리보다 안쪽" : "증거금이 작아 1차로 전부") + ")" : " · 2차 " + G.sz2 + "계약 " + f(E2)) +
       " · 손절 " + f(SL) + " (" + gSlTxt(cf) + ") · 익절 " + f(tp1) + (C.demo ? " · 모의투자" : ""));
-  } catch (e) { if (S.gpos[inst] && !S.gpos[inst].E1) delete S.gpos[inst];
+  } catch (e) { if (S.gpos[inst] && !S.gpos[inst].E1 && S.gpos[inst].v !== 3) delete S.gpos[inst];
     if (!sig.ok) { const a = "실패: " + e.message, rep = gNorm(sig.why) === gNorm(a); sig.why = a; sig.act = "실패" + (sig.n > 1 ? " · " + sig.n + "번째 시도" : ""); saveSt(); if (!rep) await note(nm + " 주문 실패 — " + e.message + " · 기준 넘어 있는 동안 1분마다 다시 시도해요", 1); }
     else { saveSt(); await note(nm + " 진입 뒤 처리 중 오류 — " + e.message, 1); } } }
 async function gWatch() {
   const lsm = (await acct()).posMode === "long_short_mode";
   const all = (await priv("GET", "/api/v5/account/positions?instType=SWAP")).filter(x => +x.pos !== 0);
   for (const inst of Object.keys(S.gpos)) { const G = S.gpos[inst], up = G.side === "short";
+    if (G.v === 3) { try { await g3Watch(G, all, lsm); } catch (e) { await errOnce("g3w" + inst, "이격 " + gSym(inst) + " 관리 중 오류 — " + e.message + " (5초마다 다시 시도)"); } continue; }
     const pp = all.filter(x => x.instId === inst && (lsm ? x.posSide === G.side : (+x.pos < 0) === up)), gm = G.mgn || "isolated"; let p = pp.find(x => x.mgnMode === gm) || pp[0];
     const oq = p ? await aOthers(inst, G.side) : null; if (oq === -1) continue; if (oq != null) p = oq > 1e-9 ? Object.assign({}, p, { pos:(up ? -1 : 1) * oq, avgPx:G.E2 && oq > G.sz1 + 1e-9 ? (G.E1 * G.sz1 + G.E2 * (oq - G.sz1)) / oq : G.E1 }) : null;      // 흡수 거래 수량은 빼고 봄
     const ii = await gInfo(inst), f = x => fTick(rTick(x, ii.tick), ii.tick), cl = { side:up ? "buy" : "sell" }, posx = lsm ? { posSide:G.side } : { reduceOnly:true };
@@ -1209,9 +1300,9 @@ async function gSync(G, inst, ii) {        // OKX에 실제로 걸려 있는 익
   saveSt(); }
 function gStatusLines() {
   const L = [], on = Object.keys(GTF).filter(k => C.gp.tf[k].on);
-  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · RVI " + (C.gp.flt.rv ? "켬" : "끔") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개 · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-") : "꺼짐"));
+  L.push("이격 역추세: " + (C.on.gap ? (GWS.ok ? "⚡실시간 · " : "⏱5초 확인 · ") + on.map(k => k + " " + C.gp.tf[k].X + "%").join(", ") + " · RVI " + (C.gp.flt.rv ? "켬" : "끔") + " · " + C.gp.lev + "배 · 잔고의 " + C.gp.size + "% · 동시 " + C.gp.maxPos + "개" + (g3On() ? " · 3번 분할" + on.map(k => "\n  " + k + ": " + g3Txt(k, C.gp.tf[k].X)).join("") : " · 손절 " + (on[0] ? gSlTxt(C.gp.tf[on[0]]) : "-")) : "꺼짐"));
   if (C.on.gap && Object.keys(C.gp.cx || {}).length) L.push("  코인별: " + cxTxt(C.gp.cx));
-  for (const G of Object.values(S.gpos || {})) L.push("  " + G.tf + " " + gSym(G.inst) + " " + (G.side === "short" ? "숏" : "롱") + " " + (G.ph === 2 ? "2차까지 " : "1차 ") + "· 손절 " + G.sl + (G.tpPx ? " · 익절 " + G.tpPx : "") + " · " + kst(G.at));
+  for (const G of Object.values(S.gpos || {})) L.push("  " + G.tf + " " + gSym(G.inst) + " " + (G.side === "short" ? "숏" : "롱") + " " + (G.ph > 1 ? G.ph + "차까지 " : "1차 ") + "· 손절 " + G.sl + (G.tpPx ? " · 익절 " + G.tpPx : "") + " · " + kst(G.at));
   return L; }
 
 // ====================================================================
@@ -1871,7 +1962,7 @@ function lwStat() { const R = LWC.R, T = x => ({ star:true, side:x.side, t:x.t, 
 function apiStatus() {
   const sl = s => ({ st:s.st, lg:s.lg, sl:s.sl, t:s.tSig + (s.ms || (s.st === "pat" ? M15 : H4)), due:s.due, ready:s.ready, bad:s.bad || null, skip:s.skip || null, done:S.done[s.id] || null, tag:s.tag || "", tp:s.tp || null, tf:s.tf || "" });
   const b = bnfDir(Date.now());
-  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR, gRvi:GRVI, guard:C.guard, guardDef:GUARDDEF,
+  return { ver:VERSION, mode:C.mode, demo:!!C.demo, on:C.on, lev:{ bnf:lev("bnf"), pat:lev("pat"), patx:lev("patx"), fab:lev("fab") }, dly:C.dly, dlyDef:DLYDEF, xo:C.xo, xoDef:XODEF, gpDef:GDEF, fltDef:FDEF, gpR:GPR, spR:SPR, gRvi:GRVI, guard:C.guard, guardDef:GUARDDEF,
     gst:(g => ({ streak:g.streak || 0, sst:g.sst || {}, base:g.base || null, baseAt:g.baseAt || 0, tin:g.tin || 0, eq:g.eq || null, eqAt:g.eqAt || 0, dd:g.dd == null ? null : g.dd, tripped:g.tripped || null, re:g.re || {}, last:(g.last || []).slice(0, 6) }))(S.guard || {}),
     xsig:{ patx:W.xsig.patx.slice(0, 5).map(sl), fab:W.xsig.fab.slice(0, 5).map(sl) }, xat:W.xat || 0, xprefs:UPF.at > 0, tg:!!(C.tg.token && C.tg.chat), pos:S.pos, chk:W.chk,
     bnf:b ? { t:b.t, side:b.side } : null, sig:W.sig.slice(0, 4).map(sl), psig:W.psig.filter(s => !s.skip).slice(0, 4).map(sl), log:S.log.slice(0, 15), now:Date.now(),
@@ -1965,7 +2056,8 @@ function startApi() {
             if (typeof t.on === "boolean") q.on = t.on; if (num(t.X, GPR.X[0], GPR.X[1]) != null) q.X = +t.X; if (num(t.add, GPR.add[0], GPR.add[1]) != null) q.add = +t.add; if (num(t.tp, GPR.tp[0], GPR.tp[1]) != null) q.tp = +t.tp;
             if (["margin", "price", "dev"].includes(t.slm)) q.slm = t.slm; if (num(t.slv, GPR.slv[0], GPR.slv[1]) != null) q.slv = +t.slv; }
           if (g.cx && typeof g.cx === "object") o.cx = cxClean(g.cx);
-          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + gSlTxt(o.tf[k])).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + (o.flt.rv ? ["btc", "slow"] : ["trend", "btc", "slow"]).filter(k => o.flt[k]).length + "/" + (o.flt.rv ? 2 : 3) + " · RVI " + (o.flt.rv ? "켬" : "끔") + (o.flt.anyTrend && !o.flt.rv ? " · 추세 방향 상관없이" : "") + ")"); }
+          if (g.sp && typeof g.sp === "object") { const w0 = o.sp, n = {}; if (typeof g.sp.on === "boolean") n.on = g.sp.on; for (const k of ["hf", "h", "be", "bl"]) if (g.sp[k] != null && g.sp[k] !== "") n[k] = +g.sp[k]; n.tf = {}; for (const k of Object.keys(GTF)) { n.tf[k] = Object.assign({}, w0.tf[k]); for (const q of ["a2", "a3", "sl", "t1", "t2", "t3"]) if (g.sp.tf && g.sp.tf[k] && g.sp.tf[k][q] != null && g.sp.tf[k][q] !== "") n.tf[k][q] = +g.sp.tf[k][q]; } o.sp = spMerge(Object.assign({}, w0, n)); }
+          if (JSON.stringify(o) !== bf) ch.push("이격 설정 (" + Object.keys(GTF).filter(k => o.tf[k].on).map(k => k + " " + o.tf[k].X + "%·" + (o.sp.on ? "3번 분할(" + g3Txt(k, o.tf[k].X) + ")" : gSlTxt(o.tf[k]))).join(", ") + " · " + o.lev + "배 · 잔고 " + o.size + "% · 동시 " + o.maxPos + " · 코인 " + gCoins().length + "개" + (Object.keys(o.cx || {}).length ? " (코인별: " + cxTxt(o.cx) + ")" : "") + " · 필터 " + (o.flt.rv ? ["btc", "slow"] : ["trend", "btc", "slow"]).filter(k => o.flt[k]).length + "/" + (o.flt.rv ? 2 : 3) + " · RVI " + (o.flt.rv ? "켬" : "끔") + (o.flt.anyTrend && !o.flt.rv ? " · 추세 방향 상관없이" : "") + ")"); }
         if (ch.length) { saveCfg(); await note("차트(" + dev.name + ")에서 바꿈: " + ch.join(" · ")); }
         return send(200, apiStatus()); }
       if (p === "/api/okx" && req.method === "POST") {
@@ -2031,4 +2123,4 @@ async function cli() {
   if (cmd === "version") { console.log("dantabot " + VERSION); return; }
   console.log(T("사용법: ", "Usage: ") + "dantabot status | mode off|alert|confirm|live | lev bnf|pat N | on bnf|pat y|n | setup | web | tg | log | watch | update | restart"); }
 if (require.main === module) cli().catch(e => { console.error("오류:", e.message); process.exit(1); });
-module.exports = { aOrph, aOthers, aL, aRem, closeWatchA:closeWatch, aSig, aHandle, aEnter, aWatch, aLoop, aFast, aAdx, AX, abxStat, abxLine, abxClean, LN, lnApi, lnCheck, lnFast, lnPoll, lnList, lnBoot, lnClean, lnAt, absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };
+module.exports = { g3Enter, g3Watch, g3Split, g3Fast, SPDEF, spCheck, spMerge, g3On, aOrph, aOthers, aL, aRem, closeWatchA:closeWatch, aSig, aHandle, aEnter, aWatch, aLoop, aFast, aAdx, AX, abxStat, abxLine, abxClean, LN, lnApi, lnCheck, lnFast, lnPoll, lnList, lnBoot, lnClean, lnAt, absStart, absStop, absText, ABSR, tgCmd, gHold, GSEE, GTRY, lwStarLoad, lwCalc, lwStat, lwSigTxt, lwTick, lwFast, lwEnter, lwClose, lwLoad, lwWatch, lwRun, LWC, load4, guardRes, guardCheck, guardTrip, guardReset, guardResumeTick, guardResumeCancel, closeWatch, GWS, gWsSync, gCheck, gCf, gpCheck, xTick, xSigOf, xLoad, XB, XP, userP, DLYDEF, XODEF, winOf, sName, flipOpp, ask, decide, pendExpire, rviA, cciA, adxA, oscOf, sigStrength, rviAlert, OSC, startApi, approve, apiStatus, PAIR, gTick, gEnter, gWatch, gBars, GC, GARM, GTR, gTrig, gSL, mergeGp, gFilter, gRvi, gRviWarm, GRV, GRVI, get C() { return C; }, set C(v) { C = v; }, get S() { return S; }, W, enter, watch, tick, sigBnf, sigPat, loadBars, statusText, saveCfg, G };
