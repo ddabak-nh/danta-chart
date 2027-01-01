@@ -166,7 +166,7 @@
   #lnChips.r .lnChip .gh { left:auto; right:calc(100% + 6px); }
   /* 끄는 동안 설명은 칩 위(맨 위 근처면 아래)에 띄워서 선과 지금 위치를 가리지 않게 */
   .lnChip .gh, #lnChips.r .lnChip .gh { top:auto; bottom:calc(100% + 7px); transform:none; left:0; right:auto; white-space:nowrap; background:rgba(19,23,34,.5); padding:4px 7px; font-size:11px; text-shadow:0 1px 2px rgba(0,0,0,.6); }
-  #lnChips.r .lnChip .gh { left:auto; right:0; } .lnChip .gh.dn { bottom:auto; top:calc(100% + 7px); }
+  #lnChips .lnChip .gh.go { background:var(--bg-f23645); font-weight:700; text-shadow:none; } #lnChips.r .lnChip .gh { left:auto; right:0; } .lnChip .gh.dn { bottom:auto; top:calc(100% + 7px); }
   @media (max-width:900px) { .lnChip { height:18px; font-size:10.5px; line-height:16px; } }
   #lnGrip .gh { position:absolute; left:0; bottom:calc(100% + 7px); white-space:nowrap; background:rgba(19,23,34,.88); color:var(--tx-ffffff); font:600 11.5px/1 sans-serif; padding:5px 8px; border-radius:5px; pointer-events:none; }
   #lnGrip.drag { transform:translateY(-2px) scale(1.1); box-shadow:0 8px 18px rgba(0,0,0,.45); }
@@ -464,7 +464,7 @@
 
 </script>
 <script>
-const BUILD = "2026-12-31 16:21", BUILD_NOTE = "\uc0c8 \ub514\uc790\uc778: \uc5b4\ub450\uc6b4 \ud654\uba74 (\uc601\uc0c1 \uc2a4\ud0c0\uc77c) \u00b7 \uc0c1\ud0dc \ud45c \u00b7 \ubcf4\uc720 \uad6c\uac04 \ud45c\uc2dc \u2014 \u2699 \uc124\uc815 \ub9e8 \uc704 '\ud654\uba74 \uc0c9'\uc5d0\uc11c \uc608\uc804 \ubc1d\uc740 \ud654\uba74\uc73c\ub85c";
+const BUILD = "2027-01-01 14:16", BUILD_NOTE = "\uc775\uc808 \ud0dc\uadf8\ub97c 3\ucd08 \ub4e4\uace0 \uc788\ub2e4\uac00 \uc9c0\uae08 \uac00\uaca9 \ub108\uba38\uc5d0 \ub193\uc73c\uba74 \ud655\uc778\ucc3d \uc5c6\uc774 \ubc14\ub85c \uc815\ub9ac";
 const EMB = (() => { try { const q = new URLSearchParams(location.search); return q.get('cell') ? { cell:+q.get('cell'), sym:q.get('sym'), tf:q.get('tf'), mini:q.get('mini') === '1' } : null; } catch (e) { return null; } })();
 // ====================================================================
 // 화면 색: "video"(어두운 영상 스타일) / "light"(예전 밝은 화면) — ⚙ 설정 맨 위에서 바꿈
@@ -3112,7 +3112,7 @@ async function oxRefresh(all) {
     const prevAlgos = OX.algos, prevOrds = OX.ords;
     OX.pos = pos.filter(p => +p.pos !== 0); OX.pos.forEach(p => lotsLoad(p)); OX.ords = ords; OX.algos = a1.concat(a2.filter(x => !a1.some(y => y.algoId === x.algoId)));
     if (fl) fillCheck(fl, prevAlgos, prevOrds);
-    if (all || OX.tick++ % 3 === 0) await oxBalNow(true);
+    OX.at = Date.now(); if (all || OX.tick++ % 3 === 0) await oxBalNow(true);
     OX.err = "";
   } catch (e) { OX.err = e.message; }
   finally { OX.busy = false; }
@@ -3184,8 +3184,8 @@ function chipsLayout() { const B = CHIPS; if (!B) return; const r = $("chart").g
 let chipsReq = 0; const chipsSoon = () => { if (!chipsReq) chipsReq = requestAnimationFrame(() => { chipsReq = 0; chipsLayout(); }); };
 // 마우스: 누르면 바로 끌기 (올리면 살짝 떠오름) · 손가락: 꾸욱(0.35초) 누르면 칩이 떠오르고 그때부터 끌기 — 스치기만 하면 안 움직임
 function chipDown(e, m) { if (e.button !== 0 || LD.drag) return; e.preventDefault(); e.stopPropagation(); const el = m.line._chip.el; try { el.setPointerCapture(e.pointerId); } catch (x) {}
-  const t = { x:e.clientX, y:e.clientY };
-  const go = () => { LD.drag = { m, rel:true, cy0:t.y, ly0:sC.priceToCoordinate(m.price), y0:0, moved:false }; el.classList.add("drag"); tagDown = null;
+  const t = { x:e.clientX, y:e.clientY }, t0 = Date.now();
+  const go = () => { const d = LD.drag = { m, rel:true, cy0:t.y, ly0:sC.priceToCoordinate(m.price), y0:0, moved:false, t0 }; d.iv = setInterval(() => { if (LD.drag !== d) return clearInterval(d.iv); if (d.moved) ldFrame(d, 1); }, 100); el.classList.add("drag"); tagDown = null;
     chart.applyOptions({ handleScroll:false, handleScale:false }); if (typeof coPlusHide === "function") coPlusHide(); };
   if (e.pointerType === "mouse") return go();
   el.classList.add("hold");
@@ -3747,7 +3747,7 @@ function oxRenderForm() {
     '<div class="osC" id="oCl"></div>' +
     '<details><summary>안전 한도 · 표시</summary><label>최대 레버리지 <input id="oMaxLev" inputmode="numeric" value="' + OXS.maxLev + '"></label>' +
 
-    '<label class="cb"><input type="checkbox" id="oLinesCb"' + (OXS.showLines ? " checked" : "") + "> 차트에 내 포지션·주문 선 표시</label></details></div>";
+    '<label class="cb"><input type="checkbox" id="oLinesCb"' + (OXS.showLines ? " checked" : "") + "> 차트에 내 포지션·주문 선 표시</label>" + '<label class="cb"><input type="checkbox" id="oHoldCb"' + (OXS.holdGo === false ? "" : " checked") + "> 익절 태그를 3초 들고 있다가 놓으면 확인 없이 바로 정리</label></details></div>";
   const upd = () => { oxSave(); oxSummary(); };
   F.querySelectorAll("[data-side]").forEach(b => b.onclick = () => { OXS.side = b.dataset.side; oxSave(); oxRenderForm(); });
   F.querySelectorAll("[data-ot]").forEach(b => b.onclick = () => { OXS.ordType = b.dataset.ot; if (OXS.ordType === "limit" && lastPx() > 0) OXS.px = fmtTick(lastPx(), OX.inst[P.sym + "-USDT-SWAP"] ? OX.inst[P.sym + "-USDT-SWAP"].tick : 0.1); oxSave(); oxRenderForm(); });
@@ -3762,6 +3762,7 @@ function oxRenderForm() {
   li.addEventListener("input", () => { lr.value = levPos(+li.value); levPaint(); });
   F.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { OXS.slBasis = b.dataset.b; oxSave(); oxRenderForm(); });
   instInfo(P.sym).then(ii => { if (ii.maxLev && ii.maxLev !== OX.levMax) { OX.levMax = ii.maxLev; lr.max = levSteps().length - 1; lr.value = levPos(+OXS.lev); } levPaint(); }).catch(() => levPaint());
+  const hg = $("oHoldCb"); if (hg) hg.onchange = () => { OXS.holdGo = hg.checked; oxSave(); };
   const cb = $("oLinesCb"); if (cb) cb.onchange = () => { OXS.showLines = cb.checked; oxSave(); oxLines(); };
   const nw = $("oNow"); if (nw) nw.onclick = () => { OXS.px = fmtTick(lastPx(), OX.inst[P.sym + "-USDT-SWAP"].tick); oxRenderForm(); };
   // 손절·익절 막대: 끄는 동안 가격 칸·설명이 바로 따라 바뀜 (증거금 %면 배율로 나눠 가격 움직임으로)
@@ -3968,31 +3969,41 @@ function oxConfirm(title, html, okTxt, fn, onNo) {
 // 가격 태그를 잡고 위아래로 끌어 놓으면 그 가격으로 익절·손절을 바꿈 (OKX amend-algos) — 점선은 잡히지 않음 (차트를 만지다 같이 끌려가던 문제)
 // 지금 가격을 넘어서 놓으면(롱 익절을 현재가 아래로, 숏 익절을 현재가 위로 등) 바로 닿는 자리라 → 확인 후 시장가 청산
 const LD = { drag:null };
+// 익절 태그를 3초 이상 들고 있다가 지금 가격 너머에 놓으면 확인창 없이 바로 정리 (급할 때용 · 손절·진입 지정가 태그는 늘 확인)
+//  3초 = 태그를 잡은 때부터 · 지금 가격을 넘은 자리에 0.5초는 머물러야 함 (끌다가 스친 것은 제외) · 끄기: 주문 창 '안전 한도 · 표시'
+const HOLDMS = 3000, ldIsTp = m => { if (OXS.holdGo === false) return false; if (m.kind === "tp") return true; if (m.kind !== "ord") return false; const it = ordIntent(m.ord); return !!it.close && it.kind !== "손절"; };
+function ldArm(d, cross) { const now = Date.now(); if (!cross || !ldIsTp(d.m)) { d.cx = 0; d.arm = false; return -1; } if (!d.cx) d.cx = now;
+  const left = Math.max(HOLDMS - (now - d.t0), 500 - (now - d.cx)), was = d.arm; d.arm = left <= 0; if (d.arm && !was) try { if (navigator.vibrate) navigator.vibrate(45); } catch (x) {}
+  if (!d.rf && left < 1600) { d.rf = 1; oxRefresh(false); }                 // 놓는 순간 기다리지 않게 포지션을 미리 새로 받아 둠
+  return Math.max(0, left); }
+window.addEventListener("keydown", e => { const d = LD.drag; if (e.key !== "Escape" || !d) return; e.preventDefault(); e.stopPropagation(); LD.drag = null; ldEnd(d); plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); chipsSoon(); toast("옮기기를 취소했어요 — 아무것도 안 바뀌었어요", "", null, 2500); }, true);
 function chartXY(e) { const r = $("chart").getBoundingClientRect(), H = chart.panes().length ? chart.panes()[0].getHeight() : r.height; const x = e.clientX - r.left - paneX0(), y = e.clientY - r.top;
   const cx = e.clientX - r.left; return { x, y, cx, ok:cx >= 0 && cx <= r.width && y >= 0 && y <= H }; }
 ["mousedown", "touchstart"].forEach(t => WRAP.addEventListener(t, e => { if (LD.drag) { e.preventDefault(); e.stopPropagation(); } }, { capture:true, passive:false }));
 // ---- 끄는 동안 ----
 WRAP.addEventListener("pointerleave", () => {});
-function ldEnd(d) { chart.applyOptions({ handleScroll:true, handleScale:true }); const el = d.m.line._chip && d.m.line._chip.el; if (el) { el.classList.remove("drag"); const g = el.querySelector(".gh"); if (g) g.remove(); } }
+function ldEnd(d) { clearInterval(d.iv); chart.applyOptions({ handleScroll:true, handleScale:true }); const el = d.m.line._chip && d.m.line._chip.el; if (el) { el.classList.remove("drag"); const g = el.querySelector(".gh"); if (g) g.remove(); } }
 window.addEventListener("pointercancel", () => { const d = LD.drag; if (!d) return; LD.drag = null; ldEnd(d); plSet(d.m.line, { price:d.m.price, color:d.m.color }); chipsSoon(); });
 window.addEventListener("pointermove", e => {
   const d = LD.drag; if (!d) return;
   d.qy = Math.max(0, d.ly0 + (e.clientY - d.cy0)); if (!d.moved && Math.abs(e.clientY - d.cy0) <= 5) return; d.moved = true;      // 5픽셀 넘게 움직여야 끌기로 봄
   if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (LD.drag !== d) return; ldFrame(d); }); }, { passive:true });
 // 끄는 칩만 따라오고(가격·설명 표시) 나머지 칩은 그대로라 화면이 떨리지 않음
-function ldFrame(d) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == null) return;
-  const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, px = roundTick(p, tk); if (px === d.px) return; d.px = px;
-  const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind], col = cross ? "#f5a623" : m.color;
+function ldFrame(d, tick) { const m = d.m, p = sC.coordinateToPrice(d.qy); if (p == null) return;
+  const ii = OX.inst[P.sym + "-USDT-SWAP"], tk = ii ? ii.tick : 0.1, px = roundTick(p, tk); if (px === d.px && !tick) return; d.px = px;
+  const cross = lineCross(m, px), nm = { tp:"익절", sl:"손절", ord:"지정가", atp:"지정가 익절", asl:"지정가 손절" }[m.kind], left = ldArm(d, cross), col = d.arm ? "#F23645" : cross ? "#f5a623" : m.color;
   m.line.applyOptions({ price:px, axisLabelVisible:false, title:"", color:col });
   const el = m.line._chip && m.line._chip.el; if (!el) return; const h = MOB ? 18 : 16, y = sC.priceToCoordinate(px);
   el.classList.add("drag"); el.style.setProperty("--c", col); el.style.top = Math.round((y != null ? y : d.qy) - h / 2) + "px"; el.querySelector(".cp").textContent = fmtTick(px, tk);
   let g = el.querySelector(".gh"); if (!g) { g = document.createElement("span"); g.className = "gh"; el.appendChild(g); } g.classList.toggle("dn", (y != null ? y : d.qy) < 44);       // 차트 맨 위 근처면 칩 아래로
   const t = cross ? "" : metaTxt(m, px);
-  const sc = m.algo ? d.sc || (d.sc = lineScope(m.algo)) : null, many = sc && sc.p && lotsOf(sc.p), who = !sc ? nm : sc.all ? nm + (many ? " 전체" : "") : (sc.n || "") + nm;
+  const sc = m.algo ? (d.sc && !tick ? d.sc : d.sc = lineScope(OX.algos.find(a => a.algoId === m.algo.algoId) || m.algo)) : null, many = sc && sc.p && lotsOf(sc.p), who = !sc ? nm : sc.all ? nm + (many ? " 전체" : "") : (sc.n || "") + nm;
+  const amt = sc ? (sc.all ? "전부 " : (sc.n || "") + " ") + +(+sc.sz).toFixed(6) + "계약" : m.ord ? +m.ord.sz + "계약" : ""; d.qs = sc ? { all:!!sc.all, sz:+sc.sz } : { all:false, sz:0 }; g.classList.toggle("go", d.arm);
+  if (left >= 0) { g.textContent = d.arm ? "⚡ 놓으면 확인 없이 바로 정리 · " + amt.trim() : "놓으면 " + (many && sc.all ? "고르기" : "확인창") + " · " + (left / 1000).toFixed(1) + "초 더 들면 바로 정리 (" + amt.trim() + ")"; return; }
   g.textContent = who + " → " + (cross ? (m.kind === "ord" ? "놓으면 바로 체결" : sc.all ? (many ? "놓으면 고르기 (전부·일부)" : "놓으면 전부 정리 " + +(+sc.sz).toFixed(6) + "계약") : "놓으면 " + +(+sc.sz).toFixed(6) + "계약만 정리") : "놓으면 변경") + (t ? " · " + t : ""); }
 window.addEventListener("pointerup", () => { const d = LD.drag; if (!d) return; LD.drag = null; ldEnd(d); chipsSoon();
   if (!d.moved || !(d.px > 0) || Math.abs(d.px - d.m.price) < 1e-9) { plSet(d.m.line, { price:d.m.price, title:d.m.title, color:d.m.color }); return; }
-  lineMove(d.m, d.px); });
+  lineMove(d.m, d.px, d.arm && lineCross(d.m, d.px) ? d.qs : null); });
 // 이 선이 닫는 범위: 번호 붙은 묶음 하나(③)인지, 포지션 전부인지
 function lineScope(a) { const p = algoPos(a); if (!p) return { p:null, all:!(+a.sz > 0) || +a.closeFraction === 1, sz:+a.sz || 0, n:"" };
   const tot = Math.abs(+p.pos), all = !(+a.sz > 0) || +a.closeFraction === 1 || +a.sz >= tot - 1e-9, t = lotTags(p).get("a" + a.algoId) || "";
@@ -4001,9 +4012,9 @@ function lineScope(a) { const p = algoPos(a); if (!p) return { p:null, all:!(+a.
 async function oxFresh() { for (let i = 0; OX.busy && i < 80; i++) await new Promise(r => setTimeout(r, 100)); if (OX.busy) throw new Error("OKX 응답이 늦어요"); await oxRefresh(true); if (OX.err) throw new Error(OX.err);
   for (let i = 0; i < 50 && OX.pos.some(q => (OX.lots[lotKey(q)] || {}).busy); i++) await new Promise(r => setTimeout(r, 100)); }
 // 선을 지금 가격 너머로 끌어 놓음 → 확인 후 시장가 정리. 묶음 선은 그 묶음 수량만, '전체' 선은 어디까지 정리할지 고르게 함
-async function lineClose(m, px, back) {
+async function lineClose(m, px, back, quick) {
   const id = m.algo.instId, ii = await instInfo(P.sym), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), nm = m.kind === "tp" ? "익절" : "손절", r6 = x => +(+x).toFixed(6);
-  try { await oxFresh(); } catch (e) { back(); return toast("지금 포지션을 다시 확인하지 못해 아무것도 보내지 않았어요: " + esc(e.message), "dn", null, 8000); }
+  if (!quick || OX.err || !(Date.now() - (OX.at || 0) < 4500) || OX.pos.some(q => (OX.lots[lotKey(q)] || {}).busy)) try { await oxFresh(); } catch (e) { back(); return toast("지금 포지션을 다시 확인하지 못해 아무것도 보내지 않았어요: " + esc(e.message), "dn", null, 8000); }
   const a = OX.algos.find(x => x.algoId === m.algo.algoId);
   if (!a) { back(); oxLines(); return toast("이 " + nm + " 주문은 이미 체결됐거나 취소됐어요 — 아무것도 보내지 않았어요", "dn", null, 8000); }
   const S = lineScope(a), p = S.p, last = lastPx(), lg = a.side === "sell", ls = lg ? "롱" : "숏", lsm = OX.posMode === "long_short_mode";
@@ -4021,6 +4032,8 @@ async function lineClose(m, px, back) {
       if (bad.length) toast("<b>" + (c.n || "") + " 정리는 보냈는데</b> 걸려 있던 익절·손절 취소가 안 됐어요 — 대기 주문에서 직접 취소해 주세요 (" + esc(bad[0]) + ")", "dn", null, 15000);
       if (pick) back(); }
     toast("<b>" + lab + "</b> 시장가 정리 보냈어요", "", null, 6000); oxMsg(lab + " 시장가 정리를 보냈어요"); oxAfter(); };
+  // 3초 들고 놓음: 놓기 전에 보여 준 수량과 지금 수량이 같을 때만 확인 없이 (그 사이 달라졌으면 아래 확인창으로)
+  if (quick && quick.all === !!S.all && Math.abs(quick.sz - S.sz) < 1e-9) { try { return await send({ all:S.all, sz:S.sz, n:S.n || "" }); } catch (e) { back(); oxMsg(e.message, 1); return toast("<b>정리 주문이 안 나갔어요</b> — " + esc(e.message), "dn", null, 12000); } }
   const T = OX.demo ? "모의투자 " : "⚠ 실거래 ", rest = sz => "나머지 " + r6(S.tot - sz) + "계약은 그대로 둬요.";
   if (!pick) return oxConfirm(T + (S.all ? ls + " 포지션 전부 정리" : (S.n || "") + ls + " " + r6(S.sz) + "계약만 정리"),
     where + "<br><b" + (S.all ? ' class="dn"' : "") + ">" + (S.all ? ls + " " + r6(S.tot) + "계약 전부" : (S.n ? S.n + " 묶음 " : "") + r6(S.sz) + "계약만") + "</b> 정리해요. " + (S.all ? "걸려 있던 익절·손절도 같이 취소돼요." : "여기 걸린 익절·손절은 취소하고, " + rest(S.sz)),
@@ -4031,12 +4044,12 @@ async function lineClose(m, px, back) {
   oxConfirm(T + ls + " 어디까지 정리할까요?", where + '<br>이 선은 번호가 없는 <b class="dn">포지션 전체(' + r6(S.tot) + "계약)</b>용이에요. 정리할 만큼 골라 주세요." +
     '<div class="lcp">' + opt.map((o, i) => '<label><input type="radio" name="lcp" value="' + i + '"><b>' + o.t + "</b><small>" + o.s + "</small></label>").join("") + "</div>", "골라 주세요", () => send(sel), back);
   $("mOk").disabled = true; $("oModal").querySelectorAll("[name=lcp]").forEach(r => r.onchange = () => { sel = opt[+r.value]; $("mOk").disabled = false; $("mOk").textContent = (sel.all ? "전부 " : sel.n + " ") + r6(sel.sz) + "계약" + (sel.all ? "" : "만") + " 정리"; }); }
-async function lineMove(m, px) {
-  if (m.kind === "ord" || m.kind === "atp" || m.kind === "asl") return lineMoveOrd(m, px);
+async function lineMove(m, px, quick) {
+  if (m.kind === "ord" || m.kind === "atp" || m.kind === "asl") return lineMoveOrd(m, px, quick);
   const a = m.algo, id = a.instId, ii = await instInfo(P.sym), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), last = lastPx(), lg = a.side === "sell", nm = m.title && /익절|손절/.test(m.title) ? m.title : m.kind === "tp" ? "익절" : "손절";
   const back = () => { plSet(m.line, { price:m.price, title:m.title, color:m.color }); };
   const cross = m.kind === "tp" ? (lg ? px <= last : px >= last) : (lg ? px >= last : px <= last);
-  if (cross) return lineClose(m, px, back);
+  if (cross) return lineClose(m, px, back, quick);
   const body = { instId:id, algoId:a.algoId }; const K = m.kind === "tp" ? "Tp" : "Sl";
   body["new" + K + "TriggerPx"] = f(px); body["new" + K + "OrdPx"] = "-1"; body["new" + K + "TriggerPxType"] = "last";
   try { await priv("POST", "/api/v5/trade/amend-algos", body); m.price = px; plSet(m.line, { price:px, title:m.title, color:m.color });
@@ -4044,7 +4057,7 @@ async function lineMove(m, px) {
   catch (e) { back(); toast(nm + " 변경 실패: " + esc(e.message), "dn", null, 8000); } }
 
 // 아직 안 체결된 지정가: 진입가 또는 거기 붙은 익절·손절 바꾸기 (OKX amend-order)
-async function lineMoveOrd(m, px) {
+async function lineMoveOrd(m, px, quick) {
   const o = m.ord, id = o.instId, ii = await instInfo(P.sym), f = x => fmtTick(roundTick(x, ii.tick), ii.tick), last = lastPx(), lg = o.side === "buy";
   const back = () => { plSet(m.line, { price:m.price, title:m.title, color:m.color }); };
   const send = async (body, done) => { try { await priv("POST", "/api/v5/trade/amend-order", body); m.price = px; plSet(m.line, { price:px, title:m.title, color:m.color }); toast(done, lg ? "up" : "dn", null, 5000); oxAfter(); }
@@ -4054,7 +4067,7 @@ async function lineMoveOrd(m, px) {
     // 붙어 있는 익절·손절이 새 진입가의 반대편이 되면 OKX가 거절 → 미리 알려줌
     const at = (o.attachAlgoOrds || [])[0] || o, tp = +at.tpTriggerPx, sl = +at.slTriggerPx;
     if ((tp > 0 && (lg ? tp <= px : tp >= px)) || (sl > 0 && (lg ? sl >= px : sl <= px))) { back(); return toast("새 진입가가 붙어 있는 " + (tp > 0 && (lg ? tp <= px : tp >= px) ? "익절" : "손절") + "가를 넘어요 — 익절·손절 선을 먼저 옮겨 주세요", "dn", null, 8000); }
-    if (lineCross(m, px)) return oxConfirm((OX.demo ? "모의투자 " : "⚠ 실거래 ") + it.txt + " 지정가 → 바로 체결",
+    if (lineCross(m, px) && !quick) return oxConfirm((OX.demo ? "모의투자 " : "⚠ 실거래 ") + it.txt + " 지정가 → 바로 체결",
       it.txt + "(" + it.act + ") 지정가를 지금 가격 " + f(last) + "보다 " + (lg ? "위" : "아래") + "(" + f(px) + ")로 옮겼어요.<br><b>" + o.sz + "계약" + (pAll ? "(포지션 전부)" : "") + "이 바로 " + (it.close ? "청산" : "체결") + "</b>돼요 (" + f(px) + "보다 " + (lg ? "비싸게 사지는" : "싸게 팔지는") + " 않아요)." +
       (((o.attachAlgoOrds || []).length || o.tpTriggerPx || o.slTriggerPx) ? "<br>붙어 있던 익절·손절은 체결되면서 그대로 걸려요." : ""), "바로 체결", () => send(body, done), back);
     return send(body, done); }
